@@ -1,0 +1,163 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #101e28;
+  color: #e8f0e9;
+  font-family: Inter, Arial, sans-serif;
+}
+main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 30px 36px;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #31434b;
+  padding-bottom: 23px;
+}
+.brand {
+  color: #e8f0e9;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+.brand span,
+h1 span {
+  color: #bce982;
+}
+.tag,
+.eyebrow,
+footer {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #a2b5b9;
+}
+.tag {
+  border: 1px solid #40544f;
+  border-radius: 20px;
+  padding: 9px 14px;
+  color: #bce982;
+}
+.intro {
+  padding: 34px 0 26px;
+}
+.eyebrow {
+  color: #bce982;
+}
+h1 {
+  font-size: 42px;
+  letter-spacing: -2px;
+  margin: 10px 0;
+}
+p {
+  color: #a2b5b9;
+  font-size: 14px;
+  margin: 0;
+}
+#game {
+  overflow: hidden;
+  border: 1px solid #425a52;
+  border-radius: 14px;
+  background: #1c3436;
+  box-shadow: 0 24px 70px #07131980;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 22px 0;
+  letter-spacing: 1px;
+  font-size: 9px;
+}
+footer b {
+  color: #bce982;
+  margin-right: 12px;
+}
+@media (max-width: 650px) {
+  main {
+    padding: 20px 12px;
+  }
+  .tag {
+    display: none;
+  }
+  h1 {
+    font-size: 34px;
+  }
+  footer {
+    flex-wrap: wrap;
+  }
+}
+
+.formula-editor {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid #425a52;
+  border-radius: 14px;
+  background: #182d30;
+}
+.formula-editor h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+}
+.formula-editor p {
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.formula-editor fieldset {
+  border: 1px solid #425a52;
+  border-radius: 8px;
+  margin: 16px 0;
+  min-width: 0;
+}
+.formula-editor legend {
+  color: #c9eaa4;
+  padding: 0 8px;
+}
+.formula-editor output {
+  display: block;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+  font: 18px monospace;
+}
+.formula-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.formula-editor button,
+.formula-editor input {
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid #56725c;
+  border-radius: 5px;
+  background: #314b47;
+  color: #e8f0e9;
+}
+.formula-editor input {
+  width: 105px;
+}
+.formula-editor button {
+  cursor: pointer;
+  margin: 3px;
+}
+.formula-editor button:hover {
+  background: #476447;
+}
+.formula-editor button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.formula-editor :focus-visible {
+  outline: 2px solid #bce982;
+  outline-offset: 3px;
+}
