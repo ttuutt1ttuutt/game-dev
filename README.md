@@ -1,10 +1,10 @@
-# Digit Frontier — Endless Frontier
+# Digit Frontier — Woodland Expedition
 
-A single-player Phaser 3 / TypeScript tower-defence game with an open battlefield, a central kingdom, movable polygon Digits, collectible calculation tiles and endless waves.
+A single-player Phaser 3 / TypeScript game: command movable numerical shooters, explore a wooded battlefield, gather physical loot and defend a central kingdom through endless waves.
 
-## Run and test
+## Run locally
 
-Install Node.js **24 LTS** (minimum 22.12). Open this project in VS Code, then **Terminal → New Terminal**:
+Install **Node.js 24 LTS** (minimum 22.12), open the folder in VS Code, then **Terminal → New Terminal**:
 
 ```sh
 npm ci
@@ -19,99 +19,108 @@ npm run build
 npm run preview
 ```
 
-In the cloud environment, use `npm ci --cache /workspace/.npm-cache` if the default cache is unavailable. No credentials, external artwork or services are required.
+In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the default cache is unavailable. No account, secret, external artwork or service is required.
 
-## Current update
+## Map controls
 
-- Stronger enemies: Marauders, Raiders, Bastions, ranged Hex Spitters, Breakers and War Heralds.
-- Three giant boss types: the charging **Null King**, area-attacking **Iron Colossus**, and kingdom-rushing **Crown of Ruin**. Boss waves occur on multiples of 3 or 5; level 9+ can contain multiple bosses, with individual health bars.
-- Towers have HP, can be attacked and permanently destroyed during an expedition. Balanced has 180 HP, Rapid 135 HP, Heavy 280 HP. Tower health does not regenerate automatically.
-- Hunters pursue nearby Digits. Spitters attack from range. Heralds and Crown of Ruin bypass towers and rush the kingdom while buffing nearby enemies. Buff auras are visible; multiple auras use the strongest bonus rather than multiplying together.
-- **5% total chance per kill** of one tile drop. Successful drops are 72% numbers / 28% symbols.
-- **Empty tile inventory at the start** of every expedition. Existing safe supplies can still be brought in explicitly before level 1.
-- Number tiles are integers **1–50**, and both operands are **permanently consumed** when a build is confirmed. Symbol tiles remain reusable. Spent numbers are not recovered on defeat.
-- One compact **Build power** calculation replaces the separate damage / speed / range editor tabs.
-- Deployment is in the **left shop sidebar**.
+- **Click a tower** to inspect it. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks and the kingdom.
+- Tower drag-and-drop is disabled. **Dragging the map pans the camera**, even if the drag begins over a tower. It does not relocate the tower.
+- **Scroll over the map** to zoom in/out. The + / − controls provide an alternative. **⌖ Recenter kingdom** pans back to your home.
+- The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. Trees and rocks are real movement obstacles; leaves/shadows are decoration. The world is larger than the viewport but is finite.
+- **Pause** freezes simulation, while **1× → 2× → 4× → 8×** cycles simulation speed. Previews also pause and restore the prior pause state. Speed affects movement, combat, loot collection, wave timers and cooldowns.
 
-## Core play
+The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The nine-unit limit includes collectors. Movement is free and uses class-specific speed, not dragging.
 
-Seven starts free near the kingdom, with 240 Energy and 100 base health. Use the left shop to select Balanced (70 Energy), Rapid (80) or Heavy (100), then click valid open ground to deploy. There is a nine-Digit limit. Destroyed towers free a team slot; replacing them costs Energy as usual.
+| Unit        |           Cost | Base damage | Move speed | Collection radius | Role                                                |
+| ----------- | -------------: | ----------: | ---------: | ----------------: | --------------------------------------------------- |
+| Rapid 3     |      80 Energy |           3 |        120 |                36 | Fast movement and firing                            |
+| Balanced 5  |      70 Energy |           5 |         85 |                36 | Flexible shooter                                    |
+| Heavy 7     |     100 Energy |           7 |         50 |                36 | Slow, durable; ignores 75% of armour                |
+| Collector 8 | **250 Energy** |           0 |    **155** |           **155** | Fastest unit; gathers every item in its larger area |
 
-Click a Digit to open its compact stat menu. Click ground to send it gliding along a translucent dotted route at 55 world pixels/second. Alternatively, hold for 180 ms or drag to pick it up, then release to place it. Held towers swing and stop firing, but **remain vulnerable to enemy attacks**. Invalid drops return to the previous position. Escape cancels movement/deployment. The numeral determines its polygon: 3 is a triangle, 7 a heptagon, 9 a nonagon.
+Towers have HP and can be destroyed. Collectors do not attack. Moving targets navigate static obstacles; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
 
-Towers target the enemy closest to the kingdom within range. Armour subtracts from each projectile hit, with minimum damage 1. Heavy ignores 75% of armour. Attacks already in flight can still land after their tower is destroyed, but destroyed towers gain no XP.
+## Start with the package
 
-Kills grant Energy and XP; wave completion grants bonus Energy and Research Points. Levels improve damage and firing speed, up to level 5. The **Upgrades** preview retains three damage ranks and the level-2 Precision / Reach specialisation choice. Upgrades do not repair health.
+The starting bag is empty. A **starter package sits to the left of the kingdom**, close to your free Balanced 5. Select your tower, click the package location and let it walk close enough to break it open.
 
-## Compact tile workshop
+The package contains **five number tiles** (2, 3, 5, 7, 10) and **three random distinct basic symbols**. Addition, subtraction, multiplication and division are available immediately. Exponents remain a Research Points discovery. Every fresh expedition, including resurrection, starts with a new package.
 
-Choose **Modify numbers** in a Digit's menu. The animated preview dims the background and pauses simulation, restoring the previous pause state when closed. Escape closes it, and reduced-motion preferences are respected.
+## Physical loot and experience
 
-The only expression grid is:
+Each enemy kill independently rolls:
 
-**[number] [symbol] [number] → Build power**
+- **50%** chance of a physical experience pickup, worth **1, 2 or 5 XP** (70% / 25% / 5% among successful XP drops).
+- **1%** chance of a physical random number tile.
 
-Choose a box, then an owned tile. No free-form expression input or separate attribute tabs remain. The result must be **1–50**, and a single recipe previews all three resulting combat stats using their icons. Equal operands require two number tiles. Invalid recipes, locked operators or missing tiles never spend resources.
+Neither is granted until a living tower is in collection range. Move a tower to the item, or use a Collector to gather a larger area. Loot does not disappear on a timer. Dropped number ranges increase with the current level, capped at 50: early levels give smaller values; higher levels have a higher minimum and maximum. Symbols come from the package or experience shop, not ordinary kill drops.
 
-**Apply build → Confirm** permanently consumes both number tiles. The middle symbol must be owned but remains reusable. Replacing a build requires two new number tiles; previous numbers never return. Example: `7 + 7 = 14` consumes two 7 tiles while retaining the + tile.
+Experience is a **shared spendable currency**, not automatic per-tower levelling. Energy rewards still arrive on kills; Research Points still arrive on wave completion. The HUD shows all currencies separately.
 
-The result P maps to raw attributes as follows:
+Open **Experience shop** to buy tiles with collected XP. Numbers cost `40 + 8 × value` XP, and available values expand with level. Basic symbols cost **600 XP**, and ^ costs **1200 XP**. Symbols cost more than even a 50 tile. Purchases require confirmation; owning a locked ^ does not bypass research.
 
-- Damage rating D = 4 + 0.72 × P.
-- Firing rating S = 3.6 / (1 + P / 10).
-- Range rating R = 100 + 2.8 × P.
+When a tower is destroyed, its slotted tiles drop onto the ground for another unit to collect. Shots already in flight can still land after the shooter dies.
 
-The existing trade-off mapping then applies:
+## Modify stats: damage only
 
-- Effective damage = D / sqrt(S / (1 / 0.65)) / sqrt(R / 162).
-- Attack interval = sqrt(D / 14) / S seconds.
-- Range = R pixels.
+Select a shooter and press **Modify stats**. The animated page currently contains **Damage** only:
 
-Class, level, rank and specialisation modifiers are included in the preview. Higher build power favours damage per hit and range over firing speed; it does not simply improve every stat. Current projectiles keep their captured damage, and changes preserve cooldown progress.
+**[number] [symbol] [number] → damage addition**
 
-Addition, subtraction and division are available initially. **Discoveries** spends Research Points on Multiplication (2) and then Exponents (4). A collected locked symbol cannot be used until discovered. Powers require a base in −16…16 and integer exponent 0…4, and still respect the build-power limit. All parsing is bounded and uses no executable player code.
+Drag number/symbol tiles from the inventory onto matching slots. Tiles stay in those slots when you close and reopen the page. Drag a slotted tile down into the inventory area to return it. You can also click a slot and then a tile, and use the small return button to return a tile; these are keyboard-friendly alternatives.
 
-Older browser saves preserve their safe inventory quantities: former 0 tiles become 1, and former 80/120/160 tiles become 50. New drops and recipes accept only 1–50.
+Tiles are **reserved while slotted, not consumed**. Equal operands require two owned copies. Slot swaps and returns do not duplicate tiles. Incomplete grids leave the result empty and give no bonus. Invalid/negative/over-limit expressions also give no bonus and explain the problem, while retaining the tiles so you can rearrange them.
 
-## Enemy roles and bosses
+A valid result **adds to raw base damage**. For example, a Balanced 5 with `2 + 3 = 5` deals **5 base + 5 addition = 10**, rather than replacing base damage. Attack rate, movement and range are not changed by this grid. Number tiles remain integers 1–50; expression results can include fractions if valid. Safe parsing never executes player code.
 
-Hunters aggro nearby towers and stop in attack range; they move towards the kingdom when there is no nearby living tower. Moving a tower can draw a hunter away, but holding it does not make it invulnerable. Ranged Spitters can attack outside melee distance.
+## Kingdom and global upgrades
 
-War Heralds move directly towards the kingdom and grant nearby enemies 1.25× speed and damage. Crown of Ruin has a larger, stronger aura and increases its pressure during its empowered phase. Prioritise them before they reach the kingdom.
+**Click the kingdom** to see its health and upgrades. The old per-tower Power upgrade and specialisation pages have been replaced by kingdom-wide progression.
 
-The Null King charges and hits harder after its gold warning. Iron Colossus winds up an empowered area strike that can damage several nearby towers, so spread your team. Bosses have large silhouettes, distinctive colours and separate named health bars. Enemy counts, health and mixed compositions continue scaling in the endless game; simultaneous wave membership is capped at 160 for memory bounds.
+**Increase damage input** starts at **40**, then increases by **10 per upgrade** (40 → 50 → 60…). This raises the maximum permitted equation addition for **all existing and future shooters**. It does not directly add 10 damage to every tower. A previously over-limit slotted equation activates as soon as the upgraded limit allows it. Upgrade cost is 100 Energy initially, then +100 Energy per level. Upgrades reset on a fresh expedition.
 
-## Wave controls and recovery
+## Enemies and endless waves
 
-Waves auto-start after a **30-second intermission**. **Start level now** skips the wait. **Pause every 5 levels** is optional and off by default; it can also be enabled during a fifth-level intermission to hold the remaining timer. Continue or uncheck it to resume. Normal Pause freezes combat, movement and timers. **1× / 2×** changes simulation speed. **Numerical Surge** grants 1.8× firing speed for six simulation seconds, with a 25-second cooldown.
+Enemies head for the kingdom first. A projectile hit records its attacker. An enemy switches towards a living tower that actually hit it **only when that tower is closer than the kingdom**; it checks distances again as positions change. Merely walking near an unprovoked enemy does not attract it.
 
-On defeat, recovery occurs once:
+At the kingdom, an enemy **stays alive and repeatedly attacks** on its cooldown. Each kingdom hit is deliberately smaller than its tower attack. Defenders must kill it; reaching the kingdom no longer makes it disappear or automatically completes its wave. Nearby Herald/Crown auras still buff enemies. Bosses retain charging, area strikes and aura roles, with distinct health bars.
 
-- `floor(unspent tile total × 0.30)` tiles across the bag;
-- `floor(remaining Energy × 0.30)`;
-- `floor(Research Points × 0.30)`.
+Waves auto-start after a **30-second interval** once the previous wave is cleared. **Start level now** skips the remaining wait. Optional **Pause every 5 levels** checkpoints remain off by default. Health, count and enemy mixtures scale over the endless expedition; three boss types appear on multiples of 3 or 5, with multiple bosses later.
 
-Consumed number tiles, destroyed or deployed Digits, levels, builds and discoveries are not recovered. Safe supplies and best level are saved locally in this browser. Use **Inventory → Bring saved supplies into this run** before level 1 to transfer them out of safety. New expeditions start empty unless you explicitly bring saved supplies. Abandoning a living run gives no recovery. If browser storage is blocked, safe supplies are kept only across restarts in the current tab; no in-progress battle is saved.
+**Numerical Surge** is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors receive no firing benefit.
 
-## Code layout and validation
+## New expedition, failure and resurrect
 
-- `src/data/campaign.ts`: class HP, enemy roles / damage / auras / bosses, generated waves, progression and loot rates.
-- `src/entities/`: Digit health/movement/progression, Enemy movement/combat clocks, projectile state.
-- `src/systems/CombatSystem.ts`: enemy targeting, aura application, tower destruction, projectiles and combat events.
-- `src/systems/TileSystem.ts`: the 1–50 pool, empty starting bag, 5% drops, strict recipes, number consumption and shared build mapping.
-- `src/systems/GameSession.ts`: validated purchases, build application, wave rewards and recovery.
-- `src/systems/InventoryStore.ts`: defensive persistence, legacy tile migration and recovery.
-- `src/ui/`: HUD, left shop, compact Digit menu and animated previews.
-- `src/scenes/BattleScene.ts`: procedural rendering, tower HP bars, boss bars, pointer movement and effects.
+The top control bar contains separate actions:
 
-Simulation uses fixed 60 Hz steps with a bounded catch-up interval. Tests cover damage / destruction / enemy cooldowns, ranged hunters, base-rushing buffers, boss area damage, empty inventory, exact 5% drop thresholds, consumable ownership, shared builds, storage migration, checkpoints and recovery. Seeded opening-wave runs are checked at 30/60/144 Hz. This is deliberately harder than the previous version; late-game balance is still initial.
+- **New expedition** abandons a living run without awarding recovery. Existing safe inventory is retained.
+- **Resurrect** deliberately explodes every tower and the kingdom, fades the map to black, then fades in to a fresh map with **30% of owned resources** carried over. The same action is available after defeat.
+
+Recovery is applied exactly once and rounded down: 30% of the combined bag + slotted tile count, remaining Energy, collected experience and Research Points. Ground loot has not been collected and is not owned. Towers, HP, global upgrades and the in-progress map reset. Fresh starting Energy is provided in addition to carried recovery. The new package is available again.
+
+Recovered resources first enter the safe inventory, then resurrection transfers **that recovery only** into the new expedition; older safe supplies stay safe. Normal New expedition does not automatically withdraw anything. The **Inventory** preview can explicitly bring older safe supplies into a run before level 1.
+
+Safe inventory and best level use this browser's local storage. If storage is unavailable, the game reports the limitation and retains safe supplies only across scene restarts in the current tab. In-progress battles are not saved. Existing browser saves load safely; old 0 tiles become 1 and old 80/120/160 tiles become 50.
+
+## Code and validation
+
+- `src/data/balance.ts`: large world, kingdom and deterministic tree/rock obstacle layout.
+- `src/data/campaign.ts`: classes, movement/collection radii, enemy roles, endless waves, loot odds, prices and global upgrade costs.
+- `src/systems/NavigationSystem.ts`: collision-aware A* routes, safe smoothing and route following.
+- `src/systems/LootSystem.ts`: physical XP/number drops, level-scaled number bands and starter package.
+- `src/systems/GameSession.ts`: ownership, slotted grids, purchases, global upgrades, collection and one-time recovery.
+- `src/systems/CombatSystem.ts`: provoked targeting, repeated kingdom attacks, projectiles and tower destruction.
+- `src/ui/`: compact tower menu, draggable tiles, kingdom preview, XP shop, inventory and controls.
+- `src/scenes/BattleScene.ts`: camera pan/zoom, ambience, loot/forest rendering and resurrection effects.
+
+Simulation uses fixed 60 Hz steps and caps large catch-up stalls. Tests cover A* segment safety, routes around the kingdom, viable opening defence at 30/60/144 Hz, independent drop rolls, collection ranges, package contents, reserved tile ownership, additive damage, kingdom-wide caps, provoked targeting, recurring base damage, shop costs, persistence and recovery.
 
 ## GitHub Pages
 
-Relative asset URLs support `/game-dev/`. The existing workflow validates pushes to `main` and pull requests. To publish or update the website:
+Relative assets support `/game-dev/`. To publish or update:
 
 1. Select **Settings → Pages → Source → GitHub Actions**.
 2. Open **Actions → Validate and publish Digit Frontier → Run workflow** on `main`.
-3. Open the URL from the successful deployment job.
+3. Open the successful deployment's URL.
 
-Pushing source does not publish the live website automatically. Known limits: one battlefield, desktop-focused play, no sound/native packaging/accounts, no in-progress save. Phaser's large production chunk triggers Vite's size advisory; the build remains valid.
+Pushing code does not publish the website automatically. Known limits: a finite large map, initial endless-game balance, static-obstacle navigation rather than unit-to-unit collision, no sound or native desktop package, no account/cloud save. Phaser's large chunk triggers Vite's size advisory; builds remain valid.

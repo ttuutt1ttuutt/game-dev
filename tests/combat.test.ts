@@ -1,98 +1,84 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { CombatSystem } from "../src/systems/CombatSystem";
 import { Enemy } from "../src/entities/Enemy";
 import { Digit } from "../src/entities/Digit";
-import { CombatSystem } from "../src/systems/CombatSystem";
 import { WORLD } from "../src/data/balance";
-test("enemies approach the central kingdom from any direction and never overshoot", () => {
-  for (const point of [
-    { x: 0, y: 340 },
-    { x: 1120, y: 340 },
-    { x: 560, y: 0 },
-    { x: 560, y: 680 },
-  ]) {
-    const e = new Enemy("basic", point);
-    const distance = e.distanceToHome;
-    e.update(1);
-    assert.ok(e.distanceToHome < distance);
-    e.update(1000);
-    assert.equal(e.escaped, true);
-    assert.ok(Math.abs(e.distanceToHome - WORLD.homeRadius) < 0.001);
-  }
+test("base damage is 3/5/7, collector is noncombat, movement is class-specific", () => {
+  assert.equal(new Digit("rapid").damage, 3);
+  assert.equal(new Digit().damage, 5);
+  assert.equal(new Digit("heavy").damage, 7);
+  assert.equal(new Digit("collector").damage, 0);
+  assert.ok(new Digit("collector").speed > new Digit("rapid").speed);
+  assert.ok(new Digit("rapid").speed > new Digit().speed);
+  assert.ok(new Digit().speed > new Digit("heavy").speed);
 });
-test("radial movement is independent of timestep", () => {
-  const a = new Enemy("basic", { x: 12, y: 24 }),
-    b = new Enemy("basic", { x: 12, y: 24 });
-  a.update(4);
-  for (let i = 0; i < 240; i++) b.update(1 / 60);
-  assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.001);
-});
-test("targets the enemy closest to the kingdom, not oldest travelled", () => {
+test("enemies ignore unprovoking nearby towers and walk toward kingdom", () => {
   const c = new CombatSystem();
-  c.digit.x = 460;
-  c.digit.y = 340;
-  const a = new Enemy("basic", { x: 360, y: 340 }),
-    b = new Enemy("basic", { x: 480, y: 340 });
-  a.travelled = 1000;
-  c.enemies = [a, b];
-  c.update(0);
-  assert.equal(c.projectiles[0].target, b);
-});
-test("damage, kills and experience resolve once", () => {
-  const c = new CombatSystem(),
-    e = new Enemy("basic", { x: 450, y: 340 });
+  c.digit.cooldown = 100;
+  const e = new Enemy("basic", { x: c.digit.x - 30, y: c.digit.y });
   c.enemies = [e];
-  let kills = 0;
-  for (let i = 0; i < 400; i++)
-    kills += c.update(1 / 60).filter((event) => event.type === "defeat").length;
-  assert.equal(kills, 1);
-  assert.equal(c.digit.xp, 1);
-  assert.equal(c.enemies.length, 0);
-});
-test("heavy shots pierce armour", () => {
-  for (const kind of ["balanced", "heavy"] as const) {
-    const c = new CombatSystem();
-    c.digits = [new Digit(kind)];
-    const e = new Enemy("armored", { x: c.digit.x, y: c.digit.y });
-    c.enemies = [e];
-    c.update(0);
-    assert.equal(
-      e.health,
-      e.maxHealth - Math.max(1, c.digit.damage - (kind === "heavy" ? 2 : 8)),
-    );
-  }
-});
-test("tower glides at a constant speed and lands exactly, independent of frames", () => {
-  const a = new Digit(),
-    b = new Digit();
-  a.destination = { x: 800, y: 340 };
-  b.destination = { x: 800, y: 340 };
-  a.move(2);
-  for (let i = 0; i < 120; i++) b.move(1 / 60);
-  assert.ok(Math.abs(a.x - 570) < 0.001);
-  assert.ok(Math.abs(a.x - b.x) < 0.001);
-  a.move(100);
-  assert.deepEqual({ x: a.x, y: a.y }, { x: 800, y: 340 });
-  assert.equal(a.destination, null);
-});
-test("held towers neither drift nor fire; they resume on release", () => {
-  const c = new CombatSystem();
-  c.digit.held = true;
-  c.digit.destination = { x: 600, y: 340 };
-  const x = c.digit.x;
-  c.enemies = [new Enemy("basic", { x: x - 20, y: 340 })];
   c.update(0.1);
-  assert.equal(c.digit.x, x);
-  assert.equal(c.projectiles.length, 0);
-  c.digit.held = false;
-  const events = c.update(0.1);
-  assert.ok(c.digit.x > x);
-  assert.ok(events.some((e) => e.type === "shot"));
+  assert.equal(c.digit.health, c.digit.maxHealth);
+  assert.ok(e.x > c.digit.x - 30);
 });
-test("boss telegraphs before charging", () => {
-  const boss = new Enemy("boss");
-  boss.update(5.1);
-  assert.equal(boss.warning, true);
-  boss.update(1.5);
-  assert.equal(boss.charging, true);
+test("a real hit provokes retaliation only while the attacker is closer than kingdom", () => {
+  const c = new CombatSystem(),
+    d = c.digit,
+    e = new Enemy("basic", { x: d.x - 100, y: d.y });
+  d.cooldown = 100;
+  c.enemies = [e];
+  c.projectiles = [{ x: e.x, y: e.y, target: e, damage: 1, source: d }];
+  c.update(0);
+  assert.ok(e.attackers.has(d));
+  e.x = d.x - 20;
+  e.y = d.y;
+  c.update(0);
+  assert.ok(d.health < d.maxHealth);
+  e.x = WORLD.center.x - 55;
+  e.y = WORLD.center.y;
+  const hp = d.health;
+  c.update(0);
+  assert.equal(d.health, hp);
+});
+test("enemies remain alive at the kingdom and repeatedly deal smaller damage on cooldown", () => {
+  const c = new CombatSystem();
+  c.digits = [];
+  const e = new Enemy("basic", { x: WORLD.center.x - 54, y: WORLD.center.y });
+  c.enemies = [e];
+  c.update(0);
+  assert.equal(c.enemies.length, 1);
+  assert.equal(e.health, e.maxHealth);
+  assert.equal(c.baseHealth, 99);
+  c.update(0.5);
+  assert.equal(c.baseHealth, 99);
+  c.update(1);
+  assert.equal(c.baseHealth, 98);
+  assert.equal(c.enemies.length, 1);
+});
+test("retaliating enemies destroy towers and clean up attacker references", () => {
+  const c = new CombatSystem(),
+    d = c.digit,
+    e = new Enemy("basic", { x: d.x - 20, y: d.y });
+  d.health = 1;
+  d.cooldown = 100;
+  e.attackers.add(d);
+  c.enemies = [e];
+  const events = c.update(0);
+  assert.equal(c.digits.length, 0);
+  assert.equal(events.filter((e) => e.type === "tower-defeat").length, 1);
+  c.update(0.1);
+  assert.equal(e.attackers.size, 0);
+});
+test("in-flight shots still resolve after their tower dies", () => {
+  const c = new CombatSystem(),
+    d = c.digit,
+    e = new Enemy("basic", { x: d.x - 100, y: d.y });
+  e.health = 1;
+  c.enemies = [e];
+  c.projectiles = [{ x: e.x, y: e.y, target: e, damage: 10, source: d }];
+  d.health = 0;
+  c.update(0);
+  assert.equal(c.defeated, 1);
+  assert.equal(c.digits.length, 0);
 });

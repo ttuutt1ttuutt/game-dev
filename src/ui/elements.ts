@@ -15,6 +15,7 @@ export function button(text: string, action: () => void, className = "") {
   return node;
 }
 export const ICONS = {
+  experience: "m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7",
   base: "M3 21V8h4V4h4v4h2V4h4v4h4v13H3Zm7 0v-7h4v7",
   energy: "m13 2-9 12h7l-1 8 10-13h-8l1-7",
   points: "M9 3h6M10 3v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 15h8",

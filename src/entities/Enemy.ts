@@ -1,29 +1,39 @@
 import { ENEMIES, type EnemyKind } from "../data/campaign";
 import { WORLD, type Point } from "../data/balance";
+import type { Digit } from "./Digit";
+import { NAVIGATION, followRoute } from "../systems/NavigationSystem";
 export class Enemy {
   x: number;
   y: number;
   health: number;
   age = 0;
-  travelled = 0;
-  escaped = false;
   attackClock = 0;
   speedBuff = 1;
   damageBuff = 1;
+  attackers = new Set<Digit>();
+  route: Point[] = [];
+  private routeGoal: Point | null = null;
+  private repath = 0;
   constructor(
     public kind: EnemyKind = "basic",
-    position: Point = { x: 10, y: WORLD.height / 2 },
+    point: Point = { x: 1100, y: 1200 },
     private scale = 1,
   ) {
-    this.x = position.x;
-    this.y = position.y;
+    this.x = point.x;
+    this.y = point.y;
     this.health = this.maxHealth;
   }
   get maxHealth() {
     return ENEMIES[this.kind].health * this.scale;
   }
+  get alive() {
+    return this.health > 0;
+  }
   get isBoss() {
     return ENEMIES[this.kind].boss;
+  }
+  get distanceToHome() {
+    return Math.hypot(this.x - WORLD.center.x, this.y - WORLD.center.y);
   }
   get warning() {
     return this.isBoss && this.age % 8 >= 5 && this.age % 8 < 6.5;
@@ -31,43 +41,57 @@ export class Enemy {
   get charging() {
     return this.isBoss && this.age % 8 >= 6.5;
   }
-  get alive() {
-    return this.health > 0 && !this.escaped;
-  }
-  get distanceToHome() {
-    return Math.hypot(this.x - WORLD.center.x, this.y - WORLD.center.y);
-  }
   advanceClock(dt: number) {
     this.age += dt;
     this.attackClock = Math.max(0, this.attackClock - dt);
+    this.repath = Math.max(0, this.repath - dt);
   }
-  moveTowards(point: Point, dt: number, stop: number) {
-    const dx = point.x - this.x,
-      dy = point.y - this.y,
-      distance = Math.hypot(dx, dy);
-    const step = Math.min(
-      Math.max(0, distance - stop),
-      ENEMIES[this.kind].speed *
-        this.speedBuff *
-        (this.charging
-          ? this.kind === "boss"
-            ? 2.4
-            : this.kind === "wraith"
-              ? 1.7
-              : 1
-          : 1) *
-        dt,
-    );
-    if (distance > 0) {
-      this.x += (dx / distance) * step;
-      this.y += (dy / distance) * step;
+  moveTowards(goal: Point, dt: number, stop: number) {
+    if (Math.hypot(goal.x - this.x, goal.y - this.y) <= stop) return;
+    const radius = ENEMIES[this.kind].radius;
+    if (
+      !this.routeGoal ||
+      Math.hypot(goal.x - this.routeGoal.x, goal.y - this.routeGoal.y) > 25 ||
+      (!this.route.length && this.repath === 0)
+    ) {
+      let approach = goal;
+      if (!NAVIGATION.valid(goal, radius)) {
+        const angle = Math.atan2(this.y - goal.y, this.x - goal.x);
+        for (let i = 0; i < 16; i++) {
+          const a = angle + (i * Math.PI) / 8,
+            p = {
+              x: goal.x + Math.cos(a) * (stop - 1),
+              y: goal.y + Math.sin(a) * (stop - 1),
+            };
+          if (NAVIGATION.valid(p, radius)) {
+            approach = p;
+            break;
+          }
+        }
+      }
+      this.route = NAVIGATION.findPath(this, approach, radius, false);
+      this.routeGoal = { ...goal };
+      this.repath = 0.8;
     }
-    this.travelled += step;
+    const speed =
+      ENEMIES[this.kind].speed *
+      this.speedBuff *
+      (this.charging
+        ? this.kind === "boss"
+          ? 2.4
+          : this.kind === "wraith"
+            ? 1.7
+            : 1
+        : 1);
+    followRoute(this, this.route, speed * dt, goal, stop);
   }
   update(dt: number) {
     if (!this.alive) return;
     this.advanceClock(dt);
-    this.moveTowards(WORLD.center, dt, WORLD.homeRadius);
-    if (this.distanceToHome <= WORLD.homeRadius + 0.001) this.escaped = true;
+    this.moveTowards(
+      WORLD.center,
+      dt,
+      WORLD.homeRadius + ENEMIES[this.kind].radius,
+    );
   }
 }

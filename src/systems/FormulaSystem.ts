@@ -1,10 +1,3 @@
-import {
-  FORMULA_RULES,
-  FORMULA_BALANCE,
-  type Attribute,
-  type FormulaConfig,
-} from "../data/formulas";
-
 /** Bounded arithmetic grammar. No identifiers, function calls, or executable code. */
 export function evaluateExpression(
   expression: string,
@@ -87,38 +80,4 @@ export function evaluateExpression(
       "Add an operator between numbers; only + − × ÷ and parentheses are supported.",
     );
   return result;
-}
-export interface FormulaPreview {
-  results: Record<Attribute, number>;
-  damage: number;
-  attackInterval: number;
-  range: number;
-}
-export function previewFormulas(
-  config: FormulaConfig,
-  exponents = false,
-): FormulaPreview {
-  const results = {} as Record<Attribute, number>;
-  for (const attribute of Object.keys(FORMULA_RULES) as Attribute[]) {
-    const rule = FORMULA_RULES[attribute];
-    try {
-      const value = evaluateExpression(config[attribute], exponents);
-      if (value < rule.min || value > rule.max)
-        throw new Error(`Result must be between ${rule.min} and ${rule.max}.`);
-      results[attribute] = value;
-    } catch (error) {
-      throw new Error(`${rule.label}: ${(error as Error).message}`);
-    }
-  }
-  const b = FORMULA_BALANCE;
-  return {
-    results,
-    damage:
-      results.damage /
-      ((results.speed / b.speedBaseline) ** b.tradeoffExponent *
-        (results.range / b.rangeBaseline) ** b.tradeoffExponent),
-    attackInterval:
-      (results.damage / b.damageBaseline) ** b.tradeoffExponent / results.speed,
-    range: results.range,
-  };
 }

@@ -1,3 +1,4 @@
+import { NAVIGATION } from "./NavigationSystem";
 import { createWave, INTERMISSION, type Wave } from "../data/campaign";
 import { WORLD } from "../data/balance";
 import { Enemy } from "../entities/Enemy";
@@ -48,16 +49,16 @@ export class WaveSystem {
     const result: Enemy[] = [];
     this.clock -= dt;
     while (this.clock <= 0 && this.spawned < this.current.enemies.length) {
-      const edge = Math.floor(this.random() * 4),
-        v = this.random(),
-        p =
-          edge === 0
-            ? { x: 8, y: v * WORLD.height }
-            : edge === 1
-              ? { x: WORLD.width - 8, y: v * WORLD.height }
-              : edge === 2
-                ? { x: v * WORLD.width, y: 8 }
-                : { x: v * WORLD.width, y: WORLD.height - 8 };
+      let p = { x: WORLD.center.x + 600, y: WORLD.center.y };
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const angle = this.random() * Math.PI * 2 + attempt * 2.39996,
+          radius = 570 + this.random() * 180;
+        p = {
+          x: WORLD.center.x + Math.cos(angle) * radius,
+          y: WORLD.center.y + Math.sin(angle) * radius,
+        };
+        if (NAVIGATION.valid(p, 48)) break;
+      }
       result.push(
         new Enemy(
           this.current.enemies[this.spawned++],

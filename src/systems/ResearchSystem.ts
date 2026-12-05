@@ -1,4 +1,3 @@
-import type { FormulaConfig } from "../data/formulas";
 export const DISCOVERIES = {
   addition: {
     name: "Addition",
@@ -33,14 +32,12 @@ export class ResearchSystem {
     this.points -= cost;
     this.unlocked.add(key);
   }
-  validate(config: FormulaConfig) {
-    for (const expression of Object.values(config)) {
-      if (expression.includes("+") && !this.unlocked.has("addition"))
-        throw new Error("Research Addition to use +.");
-      if (/[×*]/.test(expression) && !this.unlocked.has("multiplication"))
-        throw new Error("Research Multiplication to use ×.");
-      if (expression.includes("^") && !this.unlocked.has("exponents"))
-        throw new Error("Research Exponents to use ^.");
-    }
+  validateSymbol(expression: string) {
+    if (expression.includes("+") && !this.unlocked.has("addition"))
+      throw new Error("Research Addition to use +.");
+    if (/[×*]/.test(expression) && !this.unlocked.has("multiplication"))
+      throw new Error("Research Multiplication to use ×.");
+    if (expression.includes("^") && !this.unlocked.has("exponents"))
+      throw new Error("Research Exponents to use ^.");
   }
 }

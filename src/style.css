@@ -745,3 +745,135 @@ canvas {
   height: auto !important;
   margin: 0 !important;
 }
+.hud {
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.hud-actions {
+  flex-wrap: wrap;
+}
+.world-controls {
+  gap: 7px;
+}
+.ability-card {
+  margin-top: 10px;
+  border-top: 1px solid #3d5d55;
+  padding-top: 14px;
+}
+.ability-card h3 {
+  font-size: 9px;
+}
+.ability-card p {
+  font-size: 11px;
+  line-height: 1.6;
+}
+.ability-card button {
+  width: 100%;
+}
+.boss-list {
+  width: 100%;
+  display: grid;
+  gap: 5px;
+}
+.boss-row {
+  max-width: 540px;
+  margin: auto;
+  width: 100%;
+  font-size: 10px;
+  color: #edd69f;
+  text-align: center;
+}
+.boss-row progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 3px;
+  accent-color: #edc77c;
+}
+.slot-wrap {
+  position: relative;
+  min-width: 0;
+}
+.slot-wrap .expression-slot {
+  width: 100%;
+  height: 100%;
+  min-height: 78px;
+}
+.return-tile {
+  position: absolute;
+  bottom: -10px;
+  right: -4px;
+  padding: 2px 7px;
+  font-size: 12px;
+  border-radius: 20px;
+}
+.tile-return-zone {
+  padding: 18px 12px;
+  border: 1px dashed #5e795b;
+  border-radius: 12px;
+  margin-top: 18px;
+}
+.tile-return-zone:has(.tile:active) {
+  background: #243e34;
+}
+.tile[draggable="true"],
+.expression-slot[draggable="true"] {
+  cursor: grab;
+}
+.tile[draggable="true"]:active,
+.expression-slot[draggable="true"]:active {
+  cursor: grabbing;
+}
+.tile-return-zone h3 {
+  font-size: 14px;
+}
+.tile-return-zone .tile-bag {
+  margin-bottom: 0;
+}
+.mini-stats .stat small {
+  font-size: 8px;
+}
+.shop-sidebar button {
+  padding: 11px 6px;
+  font-size: 11px;
+}
+.workshop-content select {
+  font: inherit;
+  border: 1px solid #52745a;
+  border-radius: 6px;
+  background: #243c39;
+  color: #dcebd5;
+  padding: 10px;
+  margin-right: 10px;
+}
+.upgrade-card button {
+  margin: 6px 8px 0 0;
+}
+@media (max-width: 800px) {
+  .hud-actions {
+    width: 100%;
+  }
+  .hud-actions button {
+    font-size: 11px;
+    flex: 1;
+  }
+  .hud .stat {
+    min-width: 80px;
+  }
+  .world-controls > button {
+    font-size: 10px;
+    padding: 8px;
+  }
+  .shop-sidebar button {
+    font-size: 9px;
+  }
+  .ability-card p {
+    font-size: 9px;
+  }
+  .boss-row {
+    font-size: 9px;
+  }
+  .tile-return-zone {
+    padding: 12px 8px;
+  }
+}

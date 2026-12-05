@@ -1,116 +1,108 @@
-import { CLASSES } from "../data/campaign";
-
-import type { Digit } from "../entities/Digit";
-import { DISCOVERIES, type Discovery } from "../systems/ResearchSystem";
+import { CLASSES, EXPERIENCE_SHOP } from "../data/campaign";
 import { GameSession } from "../systems/GameSession";
+import type { Digit } from "../entities/Digit";
 import {
-  NUMBER_TILES,
-  SYMBOL_TILES,
-  readTile,
   tileKey,
+  readTile,
   tileCount,
   validateRecipe,
-  type Recipe,
-  type SymbolTile,
   type Tile,
+  type Recipe,
 } from "../systems/TileSystem";
+import { numberRange } from "../systems/LootSystem";
+import { DISCOVERIES, type Discovery } from "../systems/ResearchSystem";
 import { button, el, icon, stat } from "./elements";
+type Drag = { source: "bag" | "slot"; tile: Tile; index?: 0 | 1 | 2 };
+const MIME = "application/x-digit-frontier-tile";
 export class Workshop {
   readonly dialog = el("dialog", "workshop-dialog");
   private card = el("section", "workshop-card");
-  private content = el("div", "workshop-content");
   private title = el("h2");
+  private content = el("div", "workshop-content");
   private priorPause = false;
-  private draft: [number | null, SymbolTile | null, number | null] = [
-    null,
-    null,
-    null,
-  ];
-  private active: 0 | 1 | 2 = 0;
-  private digit?: Digit;
-  private disposed = false;
   private closing = false;
+  private disposed = false;
+  private digit?: Digit;
+  private active: 0 | 1 | 2 = 0;
   constructor(
     private game: GameSession,
     private restart: () => void,
+    private resurrect: () => void,
   ) {
-    this.dialog.setAttribute("aria-label", "Digit Frontier preview");
-    const header = el("header", "workshop-heading");
-    const title = el("div");
-    title.append(
-      el("small", "eyebrow", "DIGIT FRONTIER / WORKSHOP"),
+    const heading = el("header", "workshop-heading");
+    const group = el("div");
+    group.append(
+      el("small", "eyebrow", "DIGIT FRONTIER / PREVIEW"),
       this.title,
     );
     const close = button("×", () => this.close(), "close-button");
     close.setAttribute("aria-label", "Close preview");
-    header.append(title, close);
-    this.card.append(header, this.content);
+    heading.append(group, close);
+    this.card.append(heading, this.content);
     this.dialog.append(this.card);
+    this.dialog.setAttribute("aria-label", "Digit Frontier preview");
     document.body.append(this.dialog);
-    this.dialog.addEventListener("cancel", (event) => {
-      event.preventDefault();
+    this.dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
       this.close();
     });
-    this.dialog.addEventListener("click", (event) => {
-      if (event.target === this.dialog) this.close();
+    this.dialog.addEventListener("click", (e) => {
+      if (e.target === this.dialog) this.close();
     });
   }
   private show(title: string, origin?: DOMRect) {
     this.card.classList.remove("compact-workshop");
     this.title.textContent = title;
+    this.content.replaceChildren();
     if (!this.dialog.open) {
       this.priorPause = this.game.paused;
       this.game.paused = true;
-      this.dialog.showModal();
       this.closing = false;
-      const rect = this.card.getBoundingClientRect();
-      const dx = origin
-          ? origin.x + origin.width / 2 - (rect.x + rect.width / 2)
-          : 0,
-        dy = origin
-          ? origin.y + origin.height / 2 - (rect.y + rect.height / 2)
-          : 20;
+      this.dialog.showModal();
+      const r = this.card.getBoundingClientRect(),
+        x = origin ? origin.x + origin.width / 2 - r.x - r.width / 2 : 0,
+        y = origin ? origin.y + origin.height / 2 - r.y - r.height / 2 : 15;
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         this.card.animate(
           [
-            { opacity: 0, transform: `translate(${dx}px,${dy}px) scale(.16)` },
-            { opacity: 1, transform: "translate(0,0) scale(1)" },
+            { opacity: 0, transform: `translate(${x}px,${y}px) scale(.2)` },
+            { opacity: 1, transform: "scale(1)" },
           ],
-          { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" },
+          { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" },
         );
     }
-    this.content.replaceChildren();
+  }
+  dismiss() {
+    if (this.dialog.open) this.dialog.close();
+    this.game.paused = this.priorPause;
+    this.closing = false;
   }
   close() {
     if (!this.dialog.open || this.closing) return;
     this.closing = true;
     const finish = () => {
-      if (this.disposed) return;
-      this.dialog.close();
-      this.game.paused = this.priorPause;
-      this.closing = false;
+      if (!this.disposed) this.dismiss();
     };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      finish();
-      return;
-    }
-    this.card
-      .animate(
-        [
-          { opacity: 1, transform: "scale(1)" },
-          { opacity: 0, transform: "scale(.94)" },
-        ],
-        { duration: 140, easing: "ease-in" },
-      )
-      .finished.then(finish)
-      .catch(finish);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) finish();
+    else
+      this.card
+        .animate(
+          [
+            { opacity: 1, transform: "scale(1)" },
+            { opacity: 0, transform: "scale(.95)" },
+          ],
+          { duration: 130 },
+        )
+        .finished.then(finish)
+        .catch(finish);
   }
-  private attempt(action: () => void, success?: () => void) {
+  private attempt(action: () => void, render?: () => void) {
     try {
       action();
-      success?.();
-    } catch (error) {
-      this.content.append(el("p", "error", (error as Error).message));
+      render?.();
+    } catch (e) {
+      this.content.querySelector(".action-error")?.remove();
+      this.content.append(el("p", "error action-error", (e as Error).message));
     }
   }
   private confirm(text: string, action: () => void, back: () => void) {
@@ -124,266 +116,281 @@ export class Workshop {
     this.content.append(box);
     box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
-  openNumbers(digit: Digit, origin?: DOMRect) {
-    this.digit = digit;
-    this.game.selected = digit.id;
-    this.draft = [null, null, null];
+  private drag(node: HTMLElement, data: Drag) {
+    node.draggable = true;
+    node.ondragstart = (e) => {
+      e.dataTransfer?.setData(MIME, JSON.stringify(data));
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    };
+  }
+  private payload(e: DragEvent): Drag | null {
+    try {
+      const data = JSON.parse(e.dataTransfer?.getData(MIME) ?? "null");
+      if (
+        !data ||
+        !["bag", "slot"].includes(data.source) ||
+        readTile(tileKey(data.tile)) === null ||
+        (data.source === "slot" && ![0, 1, 2].includes(data.index))
+      )
+        return null;
+      return data;
+    } catch {
+      return null;
+    }
+  }
+  openNumbers(d: Digit, origin?: DOMRect) {
+    this.digit = d;
+    this.game.selected = d.id;
     this.active = 0;
-    this.show(`Digit ${CLASSES[digit.kind].numeral} · modify numbers`, origin);
+    this.show(`Digit ${CLASSES[d.kind].numeral} · modify stats`, origin);
     this.card.classList.add("compact-workshop");
-    this.renderNumbers();
+    this.renderStats();
   }
-  private recipe(): Recipe | null {
-    return this.draft.every((v) => v !== null) ? (this.draft as Recipe) : null;
-  }
-  private isLocked(symbol: SymbolTile) {
-    return (
-      (symbol === "×" && !this.game.research.unlocked.has("multiplication")) ||
-      (symbol === "^" && !this.game.research.unlocked.has("exponents"))
-    );
-  }
-  private renderNumbers() {
+  private renderStats() {
+    const d = this.digit!;
     this.content.replaceChildren();
-    const digit = this.digit!;
     this.content.append(
+      el("h3", "", "Damage"),
       el(
         "p",
         "muted",
-        "One build. All stats. Higher power favours damage and range over firing speed.",
+        `Base ${CLASSES[d.kind].damage} + equation bonus. Damage input limit: ${this.game.damageInputCap}. Upgrade the limit at the kingdom.`,
       ),
     );
     const grid = el("div", "expression-grid");
-    for (const index of [0, 1, 2] as const) {
-      const b = button(
+    for (const i of [0, 1, 2] as const) {
+      const wrap = el("div", "slot-wrap");
+      const slot = button(
         "",
         () => {
-          this.active = index;
-          this.renderNumbers();
+          this.active = i;
+          this.renderStats();
         },
-        `expression-slot ${this.active === index ? "selected" : ""}`,
+        `expression-slot ${this.active === i ? "selected" : ""}`,
       );
-      b.setAttribute(
+      slot.setAttribute(
         "aria-label",
-        `${index === 1 ? "Symbol" : index === 0 ? "Left number" : "Right number"} slot`,
+        `${i === 1 ? "Symbol" : i === 0 ? "Left number" : "Right number"} slot`,
       );
-      b.append(
-        el("small", "", index === 1 ? "SYMBOL" : "NUMBER"),
-        el(
-          "strong",
-          "",
-          this.draft[index] === null ? "?" : String(this.draft[index]),
-        ),
+      slot.append(
+        el("small", "", i === 1 ? "SYMBOL" : "NUMBER"),
+        el("strong", "", d.grid[i] === null ? "—" : String(d.grid[i])),
       );
-      grid.append(b);
+      if (d.grid[i] !== null)
+        this.drag(slot, { source: "slot", tile: d.grid[i]!, index: i });
+      wrap.ondragover = (e) => {
+        e.preventDefault();
+      };
+      wrap.ondrop = (e) => {
+        e.preventDefault();
+        const data = this.payload(e);
+        if (!data) return;
+        this.attempt(
+          () => {
+            if (data.source === "slot") this.game.moveGridTile(data.index!, i);
+            else this.game.setGridSlot(i, data.tile);
+          },
+          () => this.renderStats(),
+        );
+      };
+      wrap.append(slot);
+      if (d.grid[i] !== null) {
+        const remove = button(
+          "×",
+          () =>
+            this.attempt(
+              () => this.game.returnGridTile(i),
+              () => this.renderStats(),
+            ),
+          "return-tile",
+        );
+        remove.setAttribute(
+          "aria-label",
+          `Return ${i === 1 ? "symbol" : i === 0 ? "left number" : "right number"} tile`,
+        );
+        wrap.append(remove);
+      }
+      grid.append(wrap);
     }
     const result = el("output", "expression-result");
-    result.setAttribute("aria-label", "Build power");
-    const recipe = this.recipe();
-    let resultText = "?";
-    if (recipe)
-      try {
-        resultText = Number(validateRecipe(recipe).toFixed(2)).toString();
-      } catch {
-        resultText = "!";
-      }
+    result.setAttribute("aria-label", "Damage addition");
     result.append(
-      el("small", "", "POWER"),
-      el("strong", "", `= ${resultText}`),
-    );
-    grid.append(result);
-    this.content.append(grid);
-    const preview = el("section", "simple-preview build-preview");
-    let next: number[] | null = null,
-      error = "Choose number · symbol · number. Build power must be 1–50.";
-    if (recipe)
-      try {
-        const p = this.game.previewBuild(recipe);
-        next = [p.damage, 1 / p.attackInterval, p.range];
-        error = "";
-      } catch (e) {
-        error = (e as Error).message;
-      }
-    const current = [digit.damage, 1 / digit.attackInterval, digit.range];
-    for (const [i, key] of (["damage", "speed", "range"] as const).entries()) {
-      const value = `${current[i].toFixed(i === 2 ? 0 : 1)}${next ? " → " + next[i].toFixed(i === 2 ? 0 : 1) : ""}`;
-      const label =
-        key === "speed"
-          ? "Attacks per second"
-          : key === "damage"
-            ? "Damage"
-            : "Range";
-      const item = stat(key, label, value);
-      item.title = label;
-      item.setAttribute("aria-label", `${label}: ${value}`);
-      preview.append(item);
-    }
-    this.content.append(
-      preview,
+      el("small", "", "DAMAGE +"),
       el(
-        "p",
-        recipe && error ? "error" : "muted",
-        error || "Valid build. Both number tiles will be consumed.",
+        "strong",
+        "",
+        d.result === null ? "" : String(Number(d.result.toFixed(3))),
       ),
     );
+    grid.append(result);
     this.content.append(
-      el("h3", "", this.active === 1 ? "Symbol tiles" : "Number tiles"),
+      grid,
+      stat("damage", "Total damage", String(Number(d.damage.toFixed(2)))),
     );
-    const bag = el("div", "tile-bag");
-    const pool: readonly Tile[] =
-      this.active === 1
-        ? SYMBOL_TILES
-        : NUMBER_TILES.filter(
-            (n) => (this.game.tiles.bag[tileKey(n)] ?? 0) > 0,
-          );
-    for (const tile of pool) {
-      const count = this.game.tiles.bag[tileKey(tile)] ?? 0;
-      let reserved = 0;
-      this.draft.forEach((v, i) => {
-        if (i !== this.active && v === tile) reserved++;
-      });
-      const locked = typeof tile === "string" && this.isLocked(tile);
+    const error = this.game.gridError(d);
+    this.content.append(
+      el(
+        "p",
+        error ? "error" : "muted",
+        error ||
+          "Tiles stay in their slots. Drag them down to return them; changes take effect immediately.",
+      ),
+    );
+    const bag = el("section", "tile-return-zone");
+    bag.setAttribute("aria-label", "Tile inventory drop area");
+    bag.append(
+      el("h3", "", "Tile inventory"),
+      el(
+        "p",
+        "muted",
+        "Drag a tile onto a matching slot. Drag a slotted tile here to put it back. Clicking tiles and the small return buttons also works.",
+      ),
+    );
+    bag.ondragover = (e) => e.preventDefault();
+    bag.ondrop = (e) => {
+      e.preventDefault();
+      const data = this.payload(e);
+      if (data?.source === "slot")
+        this.attempt(
+          () => this.game.returnGridTile(data.index!),
+          () => this.renderStats(),
+        );
+    };
+    const tiles = el("div", "tile-bag");
+    for (const [key, n] of Object.entries(this.game.tiles.bag)) {
+      if (n <= 0) continue;
+      const tile = readTile(key);
+      if (tile === null) continue;
       const b = button(
         "",
-        () => {
-          if (this.active === 1) this.draft[1] = tile as SymbolTile;
-          else this.draft[this.active] = tile as number;
-          this.active = this.active === 0 ? 1 : this.active === 1 ? 2 : 0;
-          this.renderNumbers();
-        },
+        () =>
+          this.attempt(
+            () => {
+              let slot = this.active;
+              if (typeof tile === "string") slot = 1;
+              else if (slot === 1) slot = 0;
+              this.game.setGridSlot(slot, tile);
+              this.active = slot === 0 ? 1 : slot === 1 ? 2 : 0;
+            },
+            () => this.renderStats(),
+          ),
         `tile ${typeof tile === "string" ? "symbol-tile" : ""}`,
       );
-      b.append(
-        el("strong", "", String(tile)),
-        el("small", "", locked ? "LOCKED" : `×${count}`),
-      );
-      b.setAttribute("aria-label", `Tile ${tile}, ${count} owned`);
-      b.disabled = count - reserved <= 0 || locked;
-      b.title = locked
-        ? "Unlock with Research Points."
-        : `${count - reserved} available`;
-      bag.append(b);
+      b.append(el("strong", "", String(tile)), el("small", "", `×${n}`));
+      b.setAttribute("aria-label", `Tile ${tile}, ${n} owned`);
+      this.drag(b, { source: "bag", tile });
+      tiles.append(b);
     }
-    this.content.append(bag);
-    if (
-      !pool.length ||
-      (this.active === 1 &&
-        !SYMBOL_TILES.some(
-          (symbol) => (this.game.tiles.bag[tileKey(symbol)] ?? 0) > 0,
-        ))
-    )
-      this.content.append(
+    bag.append(tiles);
+    if (!tiles.childElementCount)
+      bag.append(
         el(
           "p",
           "muted",
-          `No ${this.active === 1 ? "symbol" : "number"} tiles yet. Each enemy kill has a 5% chance to drop one tile.`,
+          "Your bag is empty. Collect the starter package or physical loot, or buy tiles with experience.",
         ),
       );
-    const actions = el("div", "modal-actions");
-    const apply = button(
-      "Apply build",
-      () => {
-        if (!recipe) return;
+    this.content.append(bag);
+  }
+  openKingdom(origin?: DOMRect) {
+    this.show("Kingdom · health & upgrades", origin);
+    this.renderKingdom();
+  }
+  private renderKingdom() {
+    this.content.replaceChildren();
+    this.content.append(
+      stat("base", "Kingdom health", `${this.game.combat.baseHealth}/100`),
+    );
+    const card = el("section", "upgrade-card");
+    card.append(
+      el("h3", "", "Increase damage input"),
+      el(
+        "p",
+        "muted",
+        "Applies to all current and future towers. Every level raises the permitted equation addition by 10.",
+      ),
+      el(
+        "strong",
+        "",
+        `${this.game.damageInputCap} → ${this.game.damageInputCap + 10}`,
+      ),
+    );
+    const buy = button(
+      `Upgrade · ${this.game.upgradeCost} Energy`,
+      () =>
         this.confirm(
-          "Consume both number tiles and apply this build to all three stats? The symbol remains reusable. Spent number tiles cannot be recovered.",
-          () => this.game.applyBuild(recipe),
-          () => {
-            this.draft = [null, null, null];
-            this.active = 0;
-            this.renderNumbers();
-          },
+          `Spend ${this.game.upgradeCost} Energy to increase every tower’s damage input limit by 10?`,
+          () => this.game.upgradeDamageInput(),
+          () => this.renderKingdom(),
+        ),
+      "primary",
+    );
+    buy.disabled =
+      this.game.energy < this.game.upgradeCost || this.game.outcome === "lost";
+    card.append(buy);
+    this.content.append(card);
+  }
+  openExperienceShop(origin?: DOMRect) {
+    this.show("Experience shop", origin);
+    this.renderExperienceShop();
+  }
+  private renderExperienceShop() {
+    this.content.replaceChildren();
+    this.content.append(
+      stat("experience", "Experience", String(this.game.experience)),
+      el(
+        "p",
+        "muted",
+        "Experience pickups must be collected in the world. Number tiles are expensive; reusable symbol tiles cost more.",
+      ),
+    );
+    const section = el("section", "upgrade-card");
+    section.append(el("h3", "", "Number tiles"));
+    const choice = el("select");
+    choice.setAttribute("aria-label", "Number tile to buy");
+    const max = numberRange(Math.max(1, this.game.waves.index + 1)).max;
+    for (let n = 1; n <= max; n++) {
+      const option = el("option", "", String(n));
+      option.value = String(n);
+      choice.append(option);
+    }
+    const buy = button(
+      "",
+      () => {
+        const n = Number(choice.value);
+        this.confirm(
+          `Buy number ${n} for ${EXPERIENCE_SHOP.numberCost(n)} experience?`,
+          () => this.game.buyTile(n),
+          () => this.renderExperienceShop(),
         );
       },
       "primary",
     );
-    apply.disabled = !next || this.game.outcome === "lost";
-    actions.append(
-      apply,
-      button("Clear", () => {
-        this.draft = [null, null, null];
-        this.active = 0;
-        this.renderNumbers();
-      }),
-    );
-    this.content.append(actions);
-  }
-  openUpgrades(digit: Digit, origin?: DOMRect) {
-    this.digit = digit;
-    this.game.selected = digit.id;
-    this.show(`Digit ${CLASSES[digit.kind].numeral} · progression`, origin);
-    this.renderUpgrades();
-  }
-  private renderUpgrades() {
-    this.content.replaceChildren();
-    const d = this.digit!;
-    this.content.append(
-      el(
-        "p",
-        "muted",
-        `Level ${d.level} · XP ${d.xp}/${d.xpNeeded} · Rank ${d.rank}/3`,
-      ),
-    );
-    const upgrade = d.preview(d.formulas, d.rank + 1);
-    const box = el("section", "upgrade-card");
-    box.append(
-      el("h3", "", "Power upgrade"),
-      stat(
-        "damage",
-        "Damage",
-        `${d.damage.toFixed(1)} → ${upgrade.damage.toFixed(1)}`,
-      ),
-    );
-    const b = button(
-      `Upgrade · ${d.upgradeCost} Energy`,
-      () =>
-        this.confirm(
-          `Spend ${d.upgradeCost} Energy?`,
-          () => this.game.upgrade(),
-          () => this.renderUpgrades(),
-        ),
-      "primary",
-    );
-    b.disabled =
-      d.rank >= 3 ||
-      this.game.energy < d.upgradeCost ||
-      this.game.outcome === "lost";
-    box.append(b);
-    this.content.append(box);
-    for (const choice of ["precision", "reach"] as const) {
-      const p = d.preview(d.formulas, d.rank, choice),
-        card = el("section", "upgrade-card");
-      card.append(
-        el("h3", "", choice === "precision" ? "Precision" : "Reach"),
-        el(
-          "p",
-          "muted",
-          choice === "precision"
-            ? "Higher damage, slower firing."
-            : "Longer range, lower damage.",
-        ),
-        el(
-          "p",
-          "",
-          `⚔ ${d.damage.toFixed(1)} → ${p.damage.toFixed(1)} · ◎ ${d.range.toFixed(0)} → ${p.range.toFixed(0)} · ${(1 / p.attackInterval).toFixed(1)} attacks/s`,
-        ),
-      );
-      const choose = button(
-        d.specialization === choice ? "Equipped" : `Choose · 60 Energy`,
-        () =>
+    const sync = () => {
+      const cost = EXPERIENCE_SHOP.numberCost(Number(choice.value));
+      buy.textContent = `Buy number · ${cost} XP`;
+      buy.disabled =
+        this.game.experience < cost || this.game.outcome === "lost";
+    };
+    choice.onchange = sync;
+    sync();
+    section.append(choice, buy);
+    this.content.append(section);
+    const symbols = el("section", "upgrade-card");
+    symbols.append(el("h3", "", "Symbol tiles"));
+    for (const symbol of ["+", "−", "×", "÷", "^"] as const) {
+      const cost = EXPERIENCE_SHOP.symbolCost(symbol),
+        b = button(`${symbol} · ${cost} XP`, () =>
           this.confirm(
-            "This specialisation is permanent for the expedition. Spend 60 Energy?",
-            () => this.game.specialize(choice),
-            () => this.renderUpgrades(),
+            `Buy ${symbol} for ${cost} experience?`,
+            () => this.game.buyTile(symbol),
+            () => this.renderExperienceShop(),
           ),
-      );
-      choose.disabled =
-        !!d.specialization ||
-        d.level < 2 ||
-        this.game.energy < 60 ||
-        this.game.outcome === "lost";
-      card.append(choose);
-      this.content.append(card);
+        );
+      b.disabled = this.game.experience < cost || this.game.outcome === "lost";
+      symbols.append(b);
     }
-    this.content.append(el("p", "muted", "Specialisations unlock at level 2."));
+    this.content.append(symbols);
   }
   openResearch(origin?: DOMRect) {
     this.show("Research Points · discoveries", origin);
@@ -404,7 +411,7 @@ export class Workshop {
           : `Discover · ${info.cost} Research Points`,
         () =>
           this.confirm(
-            `Spend ${info.cost} Research Points to discover ${info.name}?`,
+            `Spend ${info.cost} Research Points?`,
             () => this.game.research.unlock(key),
             () => this.renderResearch(),
           ),
@@ -427,48 +434,50 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "On defeat, 30% of your unspent tiles, remaining Energy, and Research Points are recovered (rounded down). Deployed Digits reset. Saved supplies stay here until you bring them into a new run.",
+        "Recovery keeps 30% of owned bag and slotted tiles, Energy, experience and Research Points. Ground loot is not yet owned. In-progress maps and upgrades are not saved.",
       ),
     );
-    for (const [title, bag, energy, points] of [
+    for (const [name, bag, energy, points, xp] of [
       [
         "Expedition bag",
         this.game.tiles.bag,
         this.game.energy,
         this.game.research.points,
+        this.game.experience,
       ],
       [
         "Safe inventory",
         this.game.bank.tiles,
         this.game.bank.energy,
         this.game.bank.researchPoints,
+        this.game.bank.experience,
       ],
     ] as const) {
-      const section = el("section", "upgrade-card");
-      const resources = el("div", "simple-preview inventory-resources");
-      resources.append(
-        stat("energy", "Energy", String(energy)),
-        stat("points", "Research Points", String(points)),
-        stat("tiles", "Tiles", String(tileCount(bag))),
+      const card = el("section", "upgrade-card");
+      card.append(
+        el("h3", "", name),
+        el(
+          "p",
+          "muted",
+          `${energy} Energy · ${xp ?? 0} experience · ${points} Research Points · ${tileCount(bag)} tiles`,
+        ),
       );
-      section.append(el("h3", "", title), resources);
       const tiles = el("div", "tile-bag");
       for (const [key, n] of Object.entries(bag)) {
-        if (n <= 0) continue;
         const tile = readTile(key);
-        if (tile === null) continue;
+        if (tile === null || n <= 0) continue;
         const chip = el("div", "tile");
         chip.append(el("strong", "", String(tile)), el("small", "", `×${n}`));
         tiles.append(chip);
       }
-      section.append(tiles);
-      this.content.append(section);
+      card.append(tiles);
+      this.content.append(card);
     }
     const pack = button(
       "Bring saved supplies into this run",
       () =>
         this.confirm(
-          "Move all safe supplies into this expedition? Unrecovered supplies can be lost on defeat.",
+          "Bring all safe supplies into this expedition?",
           () => this.game.packSupplies(),
           () => this.renderInventory(),
         ),
@@ -477,16 +486,17 @@ export class Workshop {
     pack.disabled =
       this.game.waves.index !== -1 ||
       this.game.outcome === "lost" ||
-      tileCount(this.game.bank.tiles) +
-        this.game.bank.energy +
-        this.game.bank.researchPoints ===
+      this.game.bank.energy +
+        (this.game.bank.experience ?? 0) +
+        this.game.bank.researchPoints +
+        tileCount(this.game.bank.tiles) ===
         0;
     this.content.append(
       pack,
       el(
         "p",
         "muted",
-        `Best level reached: ${this.game.bank.bestLevel}. Supplies can be brought in before level 1 only.`,
+        `Best level: ${this.game.bank.bestLevel}. Safe inventory is local to this browser.`,
       ),
     );
     if (!this.game.storageAvailable)
@@ -494,49 +504,74 @@ export class Workshop {
         el(
           "p",
           "error",
-          "Browser storage is unavailable. Keep this tab open: safe inventory cannot be saved across reloads.",
+          "Storage is unavailable. Safe supplies are retained for this tab only.",
         ),
       );
   }
-  openDefeat() {
-    this.show("The kingdom has fallen");
-    const g = this.game,
-      r = g.recovered;
+  openRestart() {
+    this.show("New expedition");
     this.content.append(
       el(
         "p",
-        "eyebrow",
-        `LEVEL ${Math.max(1, g.waves.index + 1)} · ${g.combat.defeated} ENEMIES DEFEATED`,
+        "",
+        "Abandon this living run? No 30% recovery is awarded. Existing safe inventory remains.",
       ),
-      el("h3", "", "A little survives. A new frontier awaits."),
+      button(
+        "Start new",
+        () => {
+          this.dismiss();
+          this.restart();
+        },
+        "primary",
+      ),
     );
-    if (r) {
-      const stats = el("section", "simple-preview");
-      stats.append(
-        stat("tiles", "Recovered tiles", String(tileCount(r.tiles))),
-        stat("energy", "Recovered Energy", String(r.energy)),
-        stat("points", "Recovered Research Points", String(r.researchPoints)),
-      );
-      this.content.append(stats);
-    }
+  }
+  openResurrect() {
+    this.show("Resurrect");
+    this.content.append(
+      el(
+        "p",
+        "",
+        "Explode every tower and the kingdom, then return to a fresh map carrying 30% of your owned tiles, Energy, experience and Research Points. Upgrades reset; ground loot is not carried.",
+      ),
+      button(
+        "Confirm resurrection",
+        () => {
+          this.dismiss();
+          this.resurrect();
+        },
+        "primary",
+      ),
+    );
+  }
+  openDefeat() {
+    this.show("The kingdom has fallen");
+    const r = this.game.recovered;
     this.content.append(
       el(
         "p",
         "muted",
-        "30% of your supplies were sent to the safe inventory. Your deployed Digits reset.",
+        `Level ${Math.max(1, this.game.waves.index + 1)} · ${this.game.combat.defeated} enemies defeated.`,
       ),
     );
-    if (!g.storageAvailable)
+    if (r)
       this.content.append(
         el(
           "p",
-          "error",
-          "Storage is unavailable. Recovery is retained for this tab only.",
+          "",
+          `Recovered: ${tileCount(r.tiles)} tiles · ${r.energy} Energy · ${r.experience} experience · ${r.researchPoints} Research Points`,
         ),
       );
     this.content.append(
-      button("New expedition", () => this.restart(), "primary"),
-      button("View inventory", () => this.openInventory()),
+      button(
+        "Resurrect with recovered supplies",
+        () => {
+          this.dismiss();
+          this.resurrect();
+        },
+        "primary",
+      ),
+      button("View safe inventory", () => this.openInventory()),
     );
   }
   destroy() {

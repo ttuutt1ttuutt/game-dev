@@ -8,8 +8,8 @@ export type CombatEvent = {
     | "shot"
     | "hit"
     | "defeat"
-    | "escape"
-    | "level"
+    | "base-hit"
+    | "pickup"
     | "tower-hit"
     | "tower-defeat";
   x: number;
@@ -64,20 +64,14 @@ export class CombatSystem {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       const spec = ENEMIES[e.kind];
-      const target =
-        spec.behavior === "hunt"
-          ? this.digits
-              .filter(
-                (d) =>
-                  d.alive &&
-                  Math.hypot(d.x - e.x, d.y - e.y) <= spec.aggroRange,
-              )
-              .sort(
-                (a, b) =>
-                  Math.hypot(a.x - e.x, a.y - e.y) -
-                  Math.hypot(b.x - e.x, b.y - e.y),
-              )[0]
-          : undefined;
+      for (const d of e.attackers)
+        if (!d.alive || !this.digits.includes(d)) e.attackers.delete(d);
+      const target = [...e.attackers]
+        .filter((d) => Math.hypot(d.x - e.x, d.y - e.y) < e.distanceToHome)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y),
+        )[0];
       if (target) {
         e.advanceClock(dt);
         e.moveTowards(target, dt, spec.attackRange);
@@ -107,7 +101,6 @@ export class CombatSystem {
               amount,
             });
             if (!d.alive) {
-              d.held = false;
               d.destination = null;
               events.push({
                 type: "tower-defeat",
@@ -119,15 +112,31 @@ export class CombatSystem {
             }
           }
         }
-      } else e.update(dt);
-      if (e.escaped) {
-        this.baseHealth = Math.max(0, this.baseHealth - spec.leak);
-        events.push({ type: "escape", x: e.x, y: e.y, enemy: e });
+      } else {
+        e.update(dt);
+        if (
+          e.distanceToHome <= WORLD.homeRadius + spec.radius + 0.01 &&
+          e.attackClock === 0
+        ) {
+          e.attackClock = Math.max(1.2, spec.attackInterval);
+          const amount = Math.max(
+            1,
+            Math.round(spec.damage * 0.15 * e.damageBuff),
+          );
+          this.baseHealth = Math.max(0, this.baseHealth - amount);
+          events.push({
+            type: "base-hit",
+            x: WORLD.center.x,
+            y: WORLD.center.y,
+            enemy: e,
+            amount,
+          });
+        }
       }
     }
     this.digits = this.digits.filter((d) => d.alive);
     for (const d of this.digits) {
-      if (d.held) continue;
+      if (d.kind === "collector") continue;
       d.cooldown = Math.max(0, d.cooldown - dt * haste);
       const target = this.enemies
         .filter((e) => e.alive && Math.hypot(e.x - d.x, e.y - d.y) <= d.range)
@@ -155,24 +164,16 @@ export class CombatSystem {
             ENEMIES[p.target.kind].armor * (1 - CLASSES[p.source.kind].pierce),
         );
         p.target.health = Math.max(0, p.target.health - amount);
+        if (p.source.alive) p.target.attackers.add(p.source);
         events.push({ type: "hit", x: p.target.x, y: p.target.y, amount });
         if (!p.target.alive) {
           this.defeated++;
-          const before = p.source.level;
-          if (p.source.alive) p.source.gainXp(p.target.isBoss ? 8 : 1);
           events.push({
             type: "defeat",
             x: p.target.x,
             y: p.target.y,
             enemy: p.target,
           });
-          if (p.source.level > before)
-            events.push({
-              type: "level",
-              x: p.source.x,
-              y: p.source.y,
-              digit: p.source,
-            });
         }
         return false;
       }

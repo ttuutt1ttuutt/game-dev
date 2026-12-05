@@ -2,57 +2,69 @@ import {
   CLASSES,
   ENEMIES,
   PROGRESSION,
+  KINGDOM,
+  EXPERIENCE_SHOP,
   type DigitClass,
 } from "../data/campaign";
 import { WORLD, type Point } from "../data/balance";
-
-import { Digit, type Specialization } from "../entities/Digit";
+import { Digit } from "../entities/Digit";
 import { CombatSystem, type CombatEvent } from "./CombatSystem";
 import { WaveSystem } from "./WaveSystem";
 import { ResearchSystem } from "./ResearchSystem";
 import { AbilitySystem } from "./AbilitySystem";
 import {
   TileSystem,
-  buildConfig,
-  validateRecipe,
+  addTile,
+  tileKey,
+  readTile,
   recipeText,
+  validateRecipe,
   type Recipe,
-  type TileBag,
   type Tile,
+  type TileBag,
+  SYMBOL_TILES,
 } from "./TileSystem";
+import { LootSystem, numberRange } from "./LootSystem";
+import { NAVIGATION } from "./NavigationSystem";
 import {
   loadInventory,
   persistInventory,
   recoverSupplies,
   type StorageLike,
-  type Supplies,
   type SaveData,
+  type Supplies,
 } from "./InventoryStore";
 export class GameSession {
   combat = new CombatSystem();
   waves: WaveSystem;
   research = new ResearchSystem();
   ability = new AbilitySystem();
-  tiles: TileSystem;
+  tiles = new TileSystem();
+  loot: LootSystem;
   energy = PROGRESSION.startingEnergy;
+  experience = 0;
   selected = 1;
   paused = false;
-  speed: 1 | 2 = 1;
-  bank;
+  speed: 1 | 2 | 4 | 8 = 1;
+  damageInputRank = 0;
+  bank: SaveData;
   recovered: Supplies | null = null;
   storageAvailable: boolean;
-  lastDrop: Tile | null = null;
-  dropSerial = 0;
+  lastPickup = "";
+  pickupSerial = 0;
   constructor(
     random: () => number = Math.random,
     private storage?: StorageLike,
     retainedBank?: SaveData,
   ) {
     this.waves = new WaveSystem(random);
-    this.tiles = new TileSystem(random);
+    this.loot = new LootSystem(random);
     this.bank = retainedBank ?? loadInventory(storage);
+    this.bank.experience ??= 0;
     this.storageAvailable = !!storage;
     this.research.unlock("addition");
+    this.research.points = 2;
+    this.research.unlock("multiplication");
   }
   get digit() {
     return this.combat.digits.find((d) => d.id === this.selected);
@@ -60,98 +72,136 @@ export class GameSession {
   get outcome() {
     return this.combat.baseHealth <= 0 ? "lost" : "active";
   }
-  private editable() {
-    if (this.outcome !== "active")
-      throw new Error("Start a new expedition to continue.");
-  }
-  canPlace(point: Point, ignore?: Digit) {
+  get damageInputCap() {
     return (
-      Number.isFinite(point.x) &&
-      Number.isFinite(point.y) &&
-      point.x >= WORLD.margin &&
-      point.x <= WORLD.width - WORLD.margin &&
-      point.y >= WORLD.margin &&
-      point.y <= WORLD.height - WORLD.margin &&
-      Math.hypot(point.x - WORLD.center.x, point.y - WORLD.center.y) >=
-        WORLD.homeRadius + 40 &&
+      KINGDOM.initialDamageCap + this.damageInputRank * KINGDOM.damageCapStep
+    );
+  }
+  get upgradeCost() {
+    return KINGDOM.upgradeCost(this.damageInputRank);
+  }
+  private editable() {
+    if (this.outcome === "lost")
+      throw new Error("Resurrect or start a new expedition.");
+  }
+  canPlace(p: Point, ignore?: Digit) {
+    return (
+      NAVIGATION.valid(p, 27, true) &&
+      Math.hypot(p.x - WORLD.center.x, p.y - WORLD.center.y) >=
+        WORLD.homeRadius + 36 &&
       this.combat.digits.every(
         (d) =>
           d === ignore ||
-          (Math.hypot(
-            (d.destination?.x ?? d.x) - point.x,
-            (d.destination?.y ?? d.y) - point.y,
-          ) >= WORLD.towerSpacing &&
-            Math.hypot(d.x - point.x, d.y - point.y) >= WORLD.towerSpacing),
+          (Math.hypot(d.x - p.x, d.y - p.y) >= WORLD.towerSpacing &&
+            Math.hypot(
+              (d.destination?.x ?? d.x) - p.x,
+              (d.destination?.y ?? d.y) - p.y,
+            ) >= WORLD.towerSpacing),
       )
     );
   }
-  moveDigit(d: Digit, point: Point) {
+  moveDigit(d: Digit, p: Point) {
     this.editable();
-    if (!this.combat.digits.includes(d) || !this.canPlace(point, d))
+    if (!this.combat.digits.includes(d) || !this.canPlace(p, d))
       throw new Error(
-        "Choose open ground away from the kingdom and other Digits.",
+        "Choose clear ground, away from obstacles and other units.",
       );
-    d.destination = { ...point };
+    d.setDestination(p);
   }
-  deploy(kind: DigitClass, point: Point) {
+  deploy(kind: DigitClass, p: Point) {
     this.editable();
     if (this.combat.digits.length >= PROGRESSION.maxDigits)
-      throw new Error("Your team is full (9 Digits).");
-    if (!this.canPlace(point))
+      throw new Error("Team limit: 9 units.");
+    if (!this.canPlace(p))
       throw new Error(
-        "Choose open ground away from the kingdom and other Digits.",
+        "Choose clear ground away from obstacles and the kingdom.",
       );
-    const cost = CLASSES[kind].cost;
-    if (this.energy < cost) throw new Error("Not enough Energy.");
-    const id = Math.max(...this.combat.digits.map((d) => d.id), 0) + 1;
-    const d = new Digit(kind, point, id);
-    this.energy -= cost;
+    if (this.energy < CLASSES[kind].cost) throw new Error("Not enough Energy.");
+    const d = new Digit(
+      kind,
+      p,
+      Math.max(0, ...this.combat.digits.map((d) => d.id)) + 1,
+    );
+    d.inputCap = this.damageInputCap;
+    this.energy -= CLASSES[kind].cost;
     this.combat.digits.push(d);
     this.selected = d.id;
     return d;
   }
-  upgrade() {
+  upgradeDamageInput() {
+    this.editable();
+    if (this.energy < this.upgradeCost) throw new Error("Not enough Energy.");
+    this.energy -= this.upgradeCost;
+    this.damageInputRank++;
+    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+  }
+  private selectedUnit() {
     this.editable();
     const d = this.digit;
-    if (!d) throw new Error("Select a Digit.");
-    if (d.rank >= PROGRESSION.maxRank) throw new Error("Maximum rank reached.");
-    if (this.energy < d.upgradeCost) throw new Error("Not enough Energy.");
-    this.energy -= d.upgradeCost;
-    d.rank++;
-    d.recalculate();
+    if (!d) throw new Error("Select a living tower.");
+    if (d.kind === "collector")
+      throw new Error("Collectors gather loot; they do not deal damage.");
+    return d;
   }
-  specialize(choice: Specialization) {
+  setGridSlot(index: 0 | 1 | 2, tile: Tile) {
+    const d = this.selectedUnit();
+    if (
+      readTile(tileKey(tile)) === null ||
+      (index === 1 && typeof tile !== "string") ||
+      (index !== 1 && typeof tile !== "number")
+    )
+      throw new Error("Use number · symbol · number slots.");
+    if (typeof tile === "string") this.research.validateSymbol(tile);
+    this.tiles.take(tile);
+    const previous = d.grid[index];
+    if (previous !== null) addTile(this.tiles.bag, previous);
+    if (index === 1) d.grid[1] = tile as import("./TileSystem").SymbolTile;
+    else d.grid[index] = tile as number;
+  }
+  returnGridTile(index: 0 | 1 | 2) {
+    const d = this.selectedUnit(),
+      tile = d.grid[index];
+    if (tile !== null) {
+      addTile(this.tiles.bag, tile);
+      d.grid[index] = null;
+    }
+  }
+  moveGridTile(from: 0 | 1 | 2, to: 0 | 1 | 2) {
+    const d = this.selectedUnit();
+    if (from === to) return;
+    if ((from === 1) !== (to === 1))
+      throw new Error("Numbers and symbols need their matching slots.");
+    const old = d.grid[from];
+    (d.grid as (Tile | null)[])[from] = d.grid[to];
+    (d.grid as (Tile | null)[])[to] = old;
+  }
+  gridError(d = this.digit) {
+    if (!d) return "Select a tower.";
+    if (d.grid.some((t) => t === null)) return "";
+    try {
+      const n = validateRecipe(d.grid as Recipe);
+      return n < 0
+        ? "Damage addition cannot be negative."
+        : n > this.damageInputCap
+          ? `Damage input limit is ${this.damageInputCap}. Upgrade it at the kingdom.`
+          : "";
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
+  buyTile(tile: Tile) {
     this.editable();
-    const d = this.digit;
-    if (!d || d.level < 2 || d.specialization)
-      throw new Error("Reach level 2; choose one specialisation.");
-    if (this.energy < 60) throw new Error("Not enough Energy.");
-    this.energy -= 60;
-    d.specialization = choice;
-    d.recalculate();
-  }
-  previewBuild(recipe: Recipe) {
-    this.editable();
-    const d = this.digit;
-    if (!d) throw new Error("Select a living Digit.");
-    const config = buildConfig(recipe);
-    this.research.validate({
-      damage: recipeText(recipe),
-      speed: "1",
-      range: "100",
-    });
-    if (!this.tiles.available(recipe))
-      throw new Error("Not enough tiles; equal numbers need two copies.");
-    return d.preview(config);
-  }
-  applyBuild(recipe: Recipe) {
-    const preview = this.previewBuild(recipe),
-      d = this.digit!,
-      config = buildConfig(recipe);
-    this.tiles.consume(recipe);
-    d.applyFormulas(config, true);
-    d.buildPower = validateRecipe(recipe);
-    return preview;
+    if (readTile(tileKey(tile)) === null) throw new Error("Unknown tile.");
+    const max = numberRange(Math.max(1, this.waves.index + 1)).max;
+    if (typeof tile === "number" && tile > max)
+      throw new Error("Reach a higher level to buy this number.");
+    const cost =
+      typeof tile === "number"
+        ? EXPERIENCE_SHOP.numberCost(tile)
+        : EXPERIENCE_SHOP.symbolCost(tile);
+    if (this.experience < cost) throw new Error("Not enough experience.");
+    this.experience -= cost;
+    addTile(this.tiles.bag, tile);
   }
   startWave() {
     this.editable();
@@ -163,32 +213,108 @@ export class GameSession {
   }
   surge() {
     this.editable();
-    if (!this.waves.active) throw new Error("Surge is available during waves.");
+    if (!this.waves.active) throw new Error("Start a wave first.");
     this.ability.activate();
   }
   packSupplies() {
     this.editable();
     if (this.waves.index !== -1)
-      throw new Error("Bring saved supplies before the first wave.");
-    for (const [key, n] of Object.entries(this.bank.tiles))
-      this.tiles.bag[key] = (this.tiles.bag[key] ?? 0) + n;
-    this.energy += this.bank.energy;
-    this.research.points += this.bank.researchPoints;
+      throw new Error("Bring supplies before level 1.");
+    this.claim(this.bank);
     this.bank.tiles = {};
     this.bank.energy = 0;
     this.bank.researchPoints = 0;
+    this.bank.experience = 0;
+    this.save();
+  }
+  private claim(s: Supplies) {
+    for (const [key, n] of Object.entries(s.tiles))
+      this.tiles.bag[key] = (this.tiles.bag[key] ?? 0) + n;
+    this.energy += s.energy;
+    this.experience += s.experience ?? 0;
+    this.research.points += s.researchPoints;
+  }
+  claimRecovery(s: Supplies) {
+    const actual: Supplies = {
+      tiles: {},
+      energy: Math.min(s.energy, this.bank.energy),
+      experience: Math.min(s.experience ?? 0, this.bank.experience ?? 0),
+      researchPoints: Math.min(s.researchPoints, this.bank.researchPoints),
+    };
+    for (const [key, n] of Object.entries(s.tiles)) {
+      actual.tiles[key] = Math.min(n, this.bank.tiles[key] ?? 0);
+      this.bank.tiles[key] = (this.bank.tiles[key] ?? 0) - actual.tiles[key];
+    }
+    this.bank.energy -= actual.energy;
+    this.bank.experience -= actual.experience;
+    this.bank.researchPoints -= actual.researchPoints;
+    this.claim(actual);
+    this.save();
+  }
+  private save() {
     this.storageAvailable = persistInventory(this.bank, this.storage);
   }
   private recover() {
     if (this.recovered) return;
     const owned: TileBag = { ...this.tiles.bag };
-    this.recovered = recoverSupplies(owned, this.energy, this.research.points);
+    for (const d of this.combat.digits)
+      for (const tile of d.grid) if (tile !== null) addTile(owned, tile);
+    this.recovered = recoverSupplies(
+      owned,
+      this.energy,
+      this.research.points,
+      this.experience,
+    );
     for (const [key, n] of Object.entries(this.recovered.tiles))
       this.bank.tiles[key] = (this.bank.tiles[key] ?? 0) + n;
     this.bank.energy += this.recovered.energy;
+    this.bank.experience =
+      (this.bank.experience ?? 0) + this.recovered.experience;
     this.bank.researchPoints += this.recovered.researchPoints;
     this.bank.bestLevel = Math.max(this.bank.bestLevel, this.waves.index + 1);
-    this.storageAvailable = persistInventory(this.bank, this.storage);
+    this.save();
+  }
+  resurrect() {
+    this.combat.baseHealth = 0;
+    this.recover();
+    for (const d of this.combat.digits) d.health = 0;
+    this.combat.digits = [];
+    this.combat.projectiles = [];
+    return this.recovered!;
+  }
+  private collect(): CombatEvent[] {
+    const events: CombatEvent[] = [];
+    for (let i = this.loot.items.length - 1; i >= 0; i--) {
+      const item = this.loot.items[i],
+        d = this.combat.digits.find(
+          (d) =>
+            d.alive && Math.hypot(d.x - item.x, d.y - item.y) <= d.pickupRadius,
+        );
+      if (!d) continue;
+      this.loot.items.splice(i, 1);
+      if (item.kind === "experience") {
+        this.experience += item.amount;
+        this.lastPickup = `+${item.amount} experience`;
+      } else if (item.kind === "tile") {
+        addTile(this.tiles.bag, item.tile);
+        this.lastPickup = `+${item.tile} tile`;
+      } else {
+        const contents = this.loot.starter();
+        for (const tile of [...contents.numbers, ...contents.symbols])
+          addTile(this.tiles.bag, tile);
+        this.lastPickup =
+          "Starter package opened · 5 numbers + 3 random symbols";
+      }
+      events.push({
+        type: "pickup",
+        x: item.x,
+        y: item.y,
+        amount: item.kind === "experience" ? item.amount : 0,
+        drop: item.kind === "tile" ? item.tile : undefined,
+      });
+      this.pickupSerial++;
+    }
+    return events;
   }
   update(dt: number): CombatEvent[] {
     if (this.outcome === "lost") {
@@ -199,16 +325,18 @@ export class GameSession {
     this.ability.update(dt);
     this.combat.enemies.push(...this.waves.update(dt));
     const events = this.combat.update(dt, this.ability.haste);
-    for (const e of events)
+    for (const e of events) {
       if (e.type === "defeat" && e.enemy) {
         this.energy += ENEMIES[e.enemy.kind].reward;
-        const drop = this.tiles.drop();
-        if (drop !== null) {
-          e.drop = drop;
-          this.lastDrop = drop;
-          this.dropSerial++;
-        }
+        this.loot.drops(e, Math.max(1, this.waves.index + 1));
       }
+      if (e.type === "tower-defeat" && e.digit) {
+        for (const tile of e.digit.grid)
+          if (tile !== null) this.loot.tile(e.digit, tile);
+        e.digit.grid = [null, null, null];
+      }
+    }
+    events.push(...this.collect());
     if (this.combat.baseHealth <= 0) this.recover();
     else if (this.waves.allSpawned && !this.combat.enemies.length) {
       this.energy += this.waves.current.energy;

@@ -3,6 +3,7 @@ export interface Supplies {
   tiles: TileBag;
   energy: number;
   researchPoints: number;
+  experience: number;
 }
 export interface SaveData extends Supplies {
   version: 1;
@@ -14,6 +15,7 @@ export const emptySave = (): SaveData => ({
   energy: 0,
   researchPoints: 0,
   bestLevel: 0,
+  experience: 0,
 });
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -33,6 +35,7 @@ export function loadInventory(storage?: StorageLike): SaveData {
     save.energy = bounded(data.energy);
     save.researchPoints = bounded(data.researchPoints);
     save.bestLevel = bounded(data.bestLevel);
+    save.experience = bounded(data.experience);
     if (data.tiles && typeof data.tiles === "object")
       for (const [key, value] of Object.entries(data.tiles)) {
         const tile = readTile(key);
@@ -63,6 +66,7 @@ export function recoverSupplies(
   tiles: TileBag,
   energy: number,
   researchPoints: number,
+  experience = 0,
 ): Supplies {
   const retained: TileBag = {};
   let total = 0,
@@ -77,5 +81,6 @@ export function recoverSupplies(
     tiles: retained,
     energy: Math.floor(energy * 0.3),
     researchPoints: Math.floor(researchPoints * 0.3),
+    experience: Math.floor(experience * 0.3),
   };
 }
