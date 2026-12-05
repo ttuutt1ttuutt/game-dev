@@ -1,3 +1,4 @@
+import { FrontierSystem } from "./FrontierSystem";
 import { Wall } from "../entities/Wall";
 import { SupportSystem } from "./SupportSystem";
 import { CalculatorSystem } from "./CalculatorSystem";
@@ -5,6 +6,7 @@ import {
   CLASSES,
   WALL,
   LAUNCHER,
+  RICOCHET,
   ENEMIES,
   PROGRESSION,
   KINGDOM,
@@ -47,7 +49,11 @@ export class GameSession {
   calculator = new CalculatorSystem(this);
   support = new SupportSystem();
   loot: LootSystem;
+  frontier = new FrontierSystem();
+  group = new Set<number>();
+  conqueredCapacity = 0;
   navigation = NAVIGATION;
+  private enemyNavigation = NAVIGATION;
   private wallCount = 0;
   private boxWave = -1;
   surgeUnlocked = false;
@@ -75,6 +81,8 @@ export class GameSession {
     this.bank.pendingTiles ??= {};
     this.storageAvailable = !!storage;
     this.research.unlock("addition");
+    this.frontier.install(this);
+    this.refreshWalls();
   }
   get digit() {
     return this.combat.digits.find((d) => d.id === this.selected);
@@ -93,7 +101,11 @@ export class GameSession {
     return KINGDOM.upgradeCost(this.damageInputRank);
   }
   get towerLimit() {
-    return PROGRESSION.maxDigits + this.towerLimitRank * KINGDOM.towerLimitStep;
+    return (
+      PROGRESSION.maxDigits +
+      this.towerLimitRank * KINGDOM.towerLimitStep +
+      this.conqueredCapacity
+    );
   }
   get towerLimitCost() {
     return KINGDOM.towerLimitCost(this.towerLimitRank);
@@ -104,6 +116,70 @@ export class GameSession {
       throw new Error("Not enough Energy.");
     this.energy -= this.towerLimitCost;
     this.towerLimitRank++;
+  }
+  roll() {
+    return this.random();
+  }
+  setGroup(ids: number[], toggle = false) {
+    if (!toggle) this.group.clear();
+    for (const id of ids)
+      if (this.combat.digits.some((d) => d.id === id && d.alive)) {
+        if (toggle && this.group.has(id)) this.group.delete(id);
+        else this.group.add(id);
+      }
+  }
+  moveGroup(p: Point) {
+    this.editable();
+    const units = this.combat.digits.filter(
+      (d) => d.alive && this.group.has(d.id),
+    );
+    const assigned: { d: Digit; point: Point; route: Point[] }[] = [];
+    for (const d of units) {
+      let found = false;
+      for (let ring = 0; ring < 10 && !found; ring++)
+        for (let k = 0; k < Math.max(1, ring * 8); k++) {
+          const a = (k * Math.PI * 2) / Math.max(1, ring * 8),
+            point = {
+              x: p.x + Math.cos(a) * ring * 66,
+              y: p.y + Math.sin(a) * ring * 66,
+            };
+          if (
+            !this.navigation.valid(point, 27, true) ||
+            assigned.some(
+              (x) => Math.hypot(x.point.x - point.x, x.point.y - point.y) < 60,
+            ) ||
+            this.combat.digits.some(
+              (other) =>
+                !this.group.has(other.id) &&
+                Math.hypot(other.x - point.x, other.y - point.y) < 60,
+            )
+          )
+            continue;
+          const route = this.navigation.findPath(d, point, 27, true);
+          if (!route.length) continue;
+          assigned.push({ d, point, route });
+          found = true;
+          break;
+        }
+      if (!found)
+        throw new Error("Not enough reachable clear ground for the group.");
+    }
+    for (const { d, point, route } of assigned) {
+      d.destination = point;
+      d.route = route;
+    }
+    return assigned.length;
+  }
+  get ricochetCost() {
+    return RICOCHET.costs[this.combat.ricochetRank] ?? null;
+  }
+  upgradeRicochet() {
+    this.editable();
+    const cost = this.ricochetCost;
+    if (cost === null) throw new Error("Ricochet is fully upgraded.");
+    if (this.energy < cost) throw new Error("Not enough Energy.");
+    this.energy -= cost;
+    this.combat.ricochetRank++;
   }
   get launcherCost() {
     return LAUNCHER.costs[this.combat.launcherRank] ?? null;
@@ -168,6 +244,7 @@ export class GameSession {
     const wall = new Wall(p.x, p.y, angle, WALL.health[tier]);
     this.energy -= cost;
     this.combat.walls.push(wall);
+    this.syncResearch();
     this.refreshWalls();
     return wall;
   }
@@ -175,9 +252,12 @@ export class GameSession {
     this.combat.walls = this.combat.walls.filter((w) => w.alive);
     this.wallCount = this.combat.walls.length;
     this.navigation = new NavigationSystem([
-      ...OBSTACLES,
+      ...this.frontier.obstacles,
       ...this.combat.walls.flatMap((w) => w.blocks),
     ]);
+    const enemyNav = new NavigationSystem(this.frontier.obstacles);
+    this.enemyNavigation = enemyNav;
+    for (const e of this.combat.enemies) e.setNavigation(enemyNav);
     for (const d of this.combat.digits) {
       d.navigation = this.navigation;
       if (d.destination) {
@@ -263,6 +343,42 @@ export class GameSession {
   }
   moveDigit(d: Digit, p: Point) {
     this.editable();
+    const tree =
+      d.kind === "lumberjack"
+        ? this.frontier.trees.find(
+            (t) =>
+              t.health > 0 && Math.hypot(t.x - p.x, t.y - p.y) <= t.radius + 18,
+          )
+        : undefined;
+    const outpost = this.frontier.outposts.find(
+      (o) => !o.conquered && Math.hypot(o.x - p.x, o.y - p.y) <= 65,
+    );
+    const target = tree ?? outpost;
+    if (target) {
+      const radius = tree
+        ? tree.radius + 39
+        : d.kind === "lumberjack"
+          ? 95
+          : Math.max(95, Math.min(190, d.range * 0.85));
+      const start = Math.atan2(d.y - target.y, d.x - target.x);
+      let approach: Point | undefined;
+      for (let i = 0; i < 24; i++) {
+        const a = start + (i * Math.PI) / 12,
+          q = {
+            x: target.x + Math.cos(a) * radius,
+            y: target.y + Math.sin(a) * radius,
+          };
+        if (
+          this.canPlace(q, d) &&
+          this.navigation.findPath(d, q, 27, true).length
+        ) {
+          approach = q;
+          break;
+        }
+      }
+      if (!approach) throw new Error("No clear approach to that target.");
+      p = approach;
+    }
     if (!this.combat.digits.includes(d) || !this.canPlace(p, d))
       throw new Error(
         "Choose clear ground, away from obstacles and other units.",
@@ -289,6 +405,7 @@ export class GameSession {
     d.navigation = this.navigation;
     this.energy -= CLASSES[kind].cost;
     this.combat.digits.push(d);
+    this.syncResearch();
     this.selected = d.id;
     return d;
   }
@@ -364,7 +481,18 @@ export class GameSession {
   discover(id: string) {
     this.editable();
     this.research.unlock(id);
+    this.syncResearch();
     for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+  }
+  private syncResearch() {
+    const hp = this.research.unlocked.has("healingParadise") ? 10 : 0;
+    for (const d of this.combat.digits) {
+      const change = hp - d.bonusHealth;
+      d.bonusHealth = hp;
+      if (d.alive) d.health = Math.min(d.maxHealth, d.health + change);
+    }
+    this.support.healingMultiplier =
+      1 + 0.02 * Math.min(4, this.research.rank("safe"));
   }
   buyTile(tile: Tile) {
     this.editable();
@@ -501,18 +629,47 @@ export class GameSession {
     if (this.combat.walls.filter((w) => w.alive).length !== this.wallCount)
       this.refreshWalls();
     this.ability.update(dt);
-    this.combat.enemies.push(...this.waves.update(dt));
+    const spawned = this.waves.update(dt);
+    for (const e of spawned) e.setNavigation(this.enemyNavigation);
+    this.combat.enemies.push(...spawned);
     this.waveLoot();
     this.combat.formationRank = this.research.formationRank;
     for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
     const events = this.combat.update(dt, this.ability.haste);
+    for (const id of this.group)
+      if (!this.combat.digits.some((d) => d.id === id && d.alive))
+        this.group.delete(id);
+    const frontier = this.frontier.update(dt, this);
+    events.push(...frontier.events);
+    if (frontier.changed) this.refreshWalls();
     events.push(...this.support.update(dt, this.combat));
     for (const e of events) {
       if (e.type === "defeat" && e.enemy) {
+        if (this.frontier.conquer(e.enemy, this)) continue;
         this.energy += ENEMIES[e.enemy.kind].reward;
-        const level = Math.max(1, this.waves.index + 1);
+        const level =
+          Math.max(1, this.waves.index + 1, e.enemy.lootLevel) +
+          (e.enemy.kind === "sentinel"
+            ? 7
+            : e.enemy.kind === "brute"
+              ? 3
+              : e.enemy.kind === "armored"
+                ? 2
+                : 0);
         if (e.enemy.isBoss) this.loot.bossDrops(e, level);
-        else this.loot.drops(e, level);
+        else
+          this.loot.drops(
+            e,
+            level,
+            SYMBOL_TILES.filter((s) => {
+              try {
+                this.research.validateSymbol(s);
+                return true;
+              } catch {
+                return false;
+              }
+            }),
+          );
         if (
           this.research.unlocked.has("extraExperience") &&
           this.random() < 0.1
@@ -527,7 +684,10 @@ export class GameSession {
     }
     events.push(...this.collect());
     if (this.combat.baseHealth <= 0) this.recover();
-    else if (this.waves.allSpawned && !this.combat.enemies.length) {
+    else if (
+      this.waves.allSpawned &&
+      !this.combat.enemies.some((e) => e.outpostId === null)
+    ) {
       this.energy += this.waves.current.energy;
       this.research.points += this.waves.current.research;
       events.push(...this.support.endWave(this.combat));

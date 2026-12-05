@@ -4,25 +4,25 @@ import { LootSystem, numberRange } from "../src/systems/LootSystem";
 import { GameSession } from "../src/systems/GameSession";
 import { Enemy } from "../src/entities/Enemy";
 import { WORLD } from "../src/data/balance";
-test("50 percent experience roll and independent 1 percent number roll", () => {
+test("two 80-percent XP rolls, independent four-percent numbers and half-percent symbols", () => {
   let xp = 0,
-    tiles = 0;
+    numbers = 0,
+    symbols = 0;
   for (let i = 0; i < 1000; i++) {
-    const sequence = [i / 1000, 0.5, i / 1000, 0.5];
-    let c = 0;
-    const l = new LootSystem(() => sequence[c++]);
-    l.items = []; // account for the weighted XP draw only on successful XP rolls
-    const values =
-      i < 500 ? [i / 1000, 0.5, i / 1000, 0.5] : [i / 1000, i / 1000, 0.5];
-    c = 0;
-    const t = new LootSystem(() => values[c++]);
-    t.items = [];
-    t.drops({ x: 1000, y: 1000 }, 1);
-    xp += t.items.filter((x) => x.kind === "experience").length;
-    tiles += t.items.filter((x) => x.kind === "tile").length;
+    const l = new LootSystem(() => i / 1000);
+    l.items = [];
+    l.drops({ x: 1000, y: 1000 }, 1);
+    xp += l.items.filter((x) => x.kind === "experience").length;
+    numbers += l.items.filter(
+      (x) => x.kind === "tile" && typeof x.tile === "number",
+    ).length;
+    symbols += l.items.filter(
+      (x) => x.kind === "tile" && typeof x.tile === "string",
+    ).length;
   }
-  assert.equal(xp, 500);
-  assert.equal(tiles, 10);
+  assert.equal(xp, 1600);
+  assert.equal(numbers, 40);
+  assert.equal(symbols, 5);
 });
 test("XP drops are worth 1, 2 or 5 and number bands increase with level", () => {
   for (const [roll, amount] of [

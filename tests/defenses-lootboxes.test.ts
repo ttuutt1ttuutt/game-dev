@@ -87,13 +87,14 @@ test("wall placement is rotated, rejects overlaps atomically, uses fixed prices 
   assert.throws(() => g.placeWall({ x: 1250, y: 1400 }, 0, 1));
   assert.equal(g.energy, 900);
   g.research.points = 30;
+  g.discover("healingParadise");
   g.discover("walls-1");
   g.discover("walls-2");
   g.discover("walls-3");
   const strong = g.placeWall({ x: 1300, y: 1400 }, 0, 3);
   assert.equal(strong.maxHealth, 800);
   assert.equal(g.energy, 550);
-  g.placeWall({ x: 1300, y: 1000 }, 0);
+  g.placeWall({ x: 1700, y: 1400 }, 0);
   assert.equal(g.energy, 450);
 });
 test("enemies stop at and destroy blocking walls before advancing to kingdom", () => {
@@ -119,7 +120,7 @@ test("enemies stop at and destroy blocking walls before advancing to kingdom", (
 test("friendly towers reroute around new walls and gain a clear route after their destruction", () => {
   const g = new GameSession();
   const d = g.digit!;
-  g.moveDigit(d, { x: 1270, y: 1230 });
+  g.moveDigit(d, { x: 1300, y: 1230 });
   const w = g.placeWall({ x: 1360, y: 1230 }, Math.PI / 2);
   assert.ok(d.route.length > 1);
   let p = { x: d.x, y: d.y };

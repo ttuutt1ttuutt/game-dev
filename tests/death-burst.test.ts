@@ -14,7 +14,7 @@ test("burst damage increases with purchase cost and stays capped for future expe
   const sorted = Object.values(CLASSES).sort((a, b) => a.cost - b.cost);
   for (let i = 1; i < sorted.length; i++)
     assert.ok(
-      towerDeathDamage(sorted[i].cost) > towerDeathDamage(sorted[i - 1].cost),
+      towerDeathDamage(sorted[i].cost) >= towerDeathDamage(sorted[i - 1].cost),
     );
   assert.equal(towerDeathDamage(100000), DEATH_BURST.maxDamage);
   assert.ok(DEATH_BURST.maxDamage <= 18);

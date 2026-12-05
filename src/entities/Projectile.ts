@@ -6,4 +6,8 @@ export interface Projectile {
   target: Enemy;
   damage: number;
   source: Digit;
+  bounceTargets?: number;
+  bounceFraction?: number;
+  bounceDamage?: number;
+  visited?: Set<Enemy>;
 }

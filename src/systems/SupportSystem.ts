@@ -42,10 +42,14 @@ export function applyFormations(digits: Digit[], rank: number) {
   }
 }
 export class SupportSystem {
+  healingMultiplier = 1;
   private clocks = new WeakMap<Digit, number>();
   private heal(d: Digit, percent: number, events: CombatEvent[]) {
     if (!d.alive) return;
-    const amount = Math.min(d.maxHealth - d.health, d.maxHealth * percent);
+    const amount = Math.min(
+      d.maxHealth - d.health,
+      d.maxHealth * percent * this.healingMultiplier,
+    );
     if (amount > 0) {
       d.health += amount;
       events.push({ type: "heal", x: d.x, y: d.y, digit: d, amount });
@@ -83,7 +87,7 @@ export class SupportSystem {
         ) {
           const amount = Math.min(
             100 - combat.baseHealth,
-            100 * SUPPORT.healerKingdomPercent,
+            100 * SUPPORT.healerKingdomPercent * this.healingMultiplier,
           );
           if (amount > 0) {
             combat.baseHealth += amount;

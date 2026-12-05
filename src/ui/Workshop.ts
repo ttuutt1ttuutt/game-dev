@@ -330,7 +330,11 @@ export class Workshop {
   private renderKingdom() {
     this.content.replaceChildren();
     this.content.append(
-      stat("base", "Kingdom health", `${this.game.combat.baseHealth}/100`),
+      stat(
+        "base",
+        "Kingdom health",
+        `${Math.ceil(this.game.combat.baseHealth)}/100`,
+      ),
     );
     const card = el("section", "upgrade-card");
     card.append(
@@ -382,6 +386,32 @@ export class Workshop {
       this.game.energy < this.game.towerLimitCost ||
       this.game.outcome === "lost";
     capacity.append(expand);
+    const ricochet = el("section", "upgrade-card");
+    ricochet.append(
+      el("h3", "", "Ricochet rounds"),
+      el(
+        "p",
+        "muted",
+        "Bullets bounce to the closest unhit enemy within four tower widths (224 world units). Rank I: one bounce at 25% damage. Rank II: two bounces at 50% damage per jump. Armour still applies; ice and melee do not ricochet.",
+      ),
+    );
+    const cost = this.game.ricochetCost;
+    const bounce = button(
+      cost === null ? "Ricochet complete" : `Upgrade ricochet · ${cost} Energy`,
+      () =>
+        this.confirm(
+          `Spend ${cost} Energy for the next ricochet upgrade?`,
+          () => this.game.upgradeRicochet(),
+          () => this.renderKingdom(),
+        ),
+      "primary",
+    );
+    bounce.disabled =
+      cost === null ||
+      this.game.energy < (cost ?? Infinity) ||
+      this.game.outcome === "lost";
+    ricochet.append(bounce);
+    this.content.append(ricochet);
     const launcher = el("section", "upgrade-card");
     launcher.append(
       el("h3", "", "Automated launcher"),
@@ -415,7 +445,7 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "Three blocks form one wall with shared health. Rotate freely before placing. Enemies strike walls obstructing their route; friendly towers navigate around them. Research unlocks stronger tiers up to 800 HP.",
+        "Three blocks form one wall with shared health. Rotate freely before placing. Enemies strike walls obstructing their route; friendly towers navigate around them. The Healing Paradise research branch unlocks stronger tiers up to 800 HP.",
       ),
     );
     const tier = el("select");

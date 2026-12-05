@@ -24,15 +24,17 @@ In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the defaul
 ## Map controls
 
 - **Click a tower** to expand a compact stats panel **over the upper-right corner of the map**. Opening it keeps the map dimensions and camera unchanged. Close it with ×, or press **Move tower** to dismiss it and choose a destination. On narrow screens the panel scrolls within the map height. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks and the kingdom.
+- **Right-click towers** to toggle them into a movement group without opening previews. **Right-drag** draws a selection box. **Left-click clear ground** to give the group spaced, reachable destinations; Escape clears the selection. Group commands validate every route before moving any unit.
 - Tower drag-and-drop is disabled. **Dragging the map pans the camera**, even if the drag begins over a tower. It does not relocate the tower.
 - **Scroll over the map** to zoom in/out. The + / − controls provide an alternative. **⌖ Recenter kingdom** pans back to your home.
 - The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. Trees and rocks are real movement obstacles; leaves/shadows are decoration. The world is larger than the viewport but is finite.
 - **Pause** freezes simulation, while **1× → 2× → 4× → 8×** cycles simulation speed. Previews also pause and restore the prior pause state. Speed affects movement, combat, loot collection, wave timers and cooldowns.
 
-The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The initial nine-unit limit includes support units; kingdom upgrades add two spaces per level. Movement is free and uses class-specific speed, not dragging.
+The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The initial nine-unit limit includes support units; kingdom upgrades and each conquered rival kingdom add two spaces. Movement is free and uses class-specific speed, not dragging.
 
 | Unit          |       Cost | Base damage | Move speed | Role                                                                |
 | ------------- | ---------: | ----------: | ---------: | ------------------------------------------------------------------- |
+| Lumberjack 4  |  60 Energy |   4 (melee) |         85 | Cuts trees for physical XP, paying Energy per slice                 |
 | Rapid 3       |  50 Energy |           3 |        120 | Fast shooter                                                        |
 | Balanced 5    |  60 Energy |           5 |         85 | Flexible shooter                                                    |
 | Heavy 7       |  90 Energy |           8 |         50 | Durable; ignores 75% of armour                                      |
@@ -52,12 +54,13 @@ The package contains **ten number tiles**, all from **1–7** (one of each plus 
 
 ## Physical loot and experience
 
-Each enemy kill independently rolls:
+Ordinary enemy kills now leave more physical experience. Each kill independently rolls:
 
-- **50%** chance of a physical experience pickup, worth **1, 2 or 5 XP** (70% / 25% / 5% among successful XP drops).
-- **1%** chance of a physical random number tile.
+- **Two 80% XP-drop rolls** initially; additional rolls unlock at higher loot levels, up to five. Each bob is worth **1, 2 or 5 XP** initially (60% / 30% / 10%), with a higher minimum at later levels.
+- **4%** chance of a physical random number tile.
+- **0.5%** chance of a physical unlocked symbol tile.
 
-Neither is granted until a living tower is in collection range. Move a tower to the item, or use a Collector to gather a larger area. Loot does not disappear on a timer. Dropped number ranges increase with the current level, capped at 50: early levels give smaller values; higher levels have a higher minimum and maximum. Symbols come from the package or experience shop, not ordinary kill drops.
+Neither is granted until a living tower is in collection range. Move a tower to the item, or use a Collector to gather a larger area. Loot does not disappear on a timer. Dropped number ranges increase with the current level, capped at 50: early levels give smaller values; higher levels have a higher minimum and maximum. Stronger enemy roles use higher loot levels for better number bands and XP; Sentinels have a substantial loot-level bonus.
 
 Experience is a **shared spendable currency**, not automatic per-tower levelling. Energy rewards still arrive on kills; Research Points still arrive on wave completion. The HUD shows all currencies separately.
 
@@ -89,12 +92,13 @@ The kingdom has a **200-radius inner aura** and a **400-radius outer aura**. At 
 
 ## Discoveries and calculator
 
-**Discoveries** opens a connected research map. Drag to pan; the mouse wheel zooms around the cursor instead of scrolling vertically. The + / − buttons also zoom (25%–200%). Selecting a node shows its prerequisites, cost and effect. Repeatable branches extend as you purchase tiers:
+**Discoveries** opens a connected research map. Drag to pan; the mouse wheel zooms around the cursor instead of scrolling vertically. The + / − buttons also zoom (25%–200%). Selecting a node shows its prerequisites, cost and effect. Stage I discoveries cost **1–2 RP**, stage II **2–3 RP**, and each further stage adds one to that range. Repeated discovery names use **Roman numerals**. Repeatable branches extend as you purchase tiers:
 
 - **Multiplication → Division → Exponents → Applied mathematics** (repeatable +1 damage-input cap).
 - **Multiplication → Divide a digit → Precise calculation** (repeatable calculator cost reduction).
 - **Experience echoes** adds a separate 10% kill roll for an extra physical 1-XP bob; branches into **Tile economy** (−1 number-shop XP cost per tier) and **Collector windfall** (initial 2% chance to collect +3 XP per bob).
 - **Stronger allies** gives each connected group of three nearby towers +1 base damage and +0.1 shots/second. A grey-yellow aura indicates the formation; links reach 135 units. Repeatable formation research strengthens the bonus.
+- **Healing Paradise** gives all existing and future towers **+10 maximum HP**, adding 10 current HP to living towers when researched. Its **Safe and sound I–IV** branch boosts every healing amount by **2% / 4% / 6% / 8%** in total (multipliers 1.02–1.08). Its other branch unlocks the **400 / 600 / 800 HP wall tiers**. Wall HP uses these tiers, without flat +10 HP bonuses.
 
 **Calculator** creates owned number tiles independently of tower damage grids. Drag tiles from the inventory into matching slots, drag number slots onto each other to swap, or drag slotted tiles down into the inventory to return them. Clicking tiles and using × remain available. The merge/split action has adjacent **Energy cost / owned** and **XP cost / owned** counters. Merge two numbers with an unlocked symbol into a whole-number tile from 1–50. Inputs are consumed, while the symbol stays reserved and reusable. Energy and XP costs increase with operand/result values and operation tier; the preview shows both prices before confirmation. Incomplete, invalid or unaffordable calculations consume nothing.
 
@@ -112,13 +116,21 @@ Waves auto-start after a **30-second interval** once the previous wave is cleare
 
 **Numerical Surge** must first be **unlocked for 200 XP** in the Experience shop, once per expedition. The unlock resets on resurrection. Its reusable button is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors and Healers receive no firing benefit.
 
+## Lumberjacks, forests and conquest
+
+The **Lumberjack** costs **60 Energy**, has **190 HP**, and deals **4 melee damage** once per second within 64 units. Click a tree to assign a clear approach position. When no enemy is in melee range, it automatically cuts a nearby tree. Trees have **30 HP**; each slice deals 4 damage and costs **4 Energy**. The final slice leaves **2–4 physical XP** at the stump. With less than 4 Energy, it stops cutting and continues fighting enemies. Felled trees stop blocking routes and regenerate after **120 simulation seconds**, waiting if a unit or wall occupies the trunk. The forest and research bonuses reset with the expedition.
+
+Two rival kingdoms stand at **(550, 450)** in the northwest and **(2650, 1950)** in the southeast. Each has **850 HP** and five strong **Sentinels**. Guards defend a **240-radius territory**, attack approaching allies and return to their posts rather than chasing outside the area. Click a rival kingdom with a selected tower to approach within attack range, or move a group nearby. Send allies there to destroy the kingdom; conquest pays **3 Research Points, 150 XP and +2 tower capacity**, exactly once. Surviving defenders disperse. Remote guards and kingdoms do not block wave completion. Conquests reset on resurrection.
+
 ## Kingdom defenses and wave lootboxes
 
 **Automated launcher** costs **1000 Energy** to install. Every eight simulation seconds it targets the enemy furthest from the kingdom and throws a bomb at that location. After 0.9 seconds it explodes within **125 radius**, dealing **28 damage** to all enemies there. The second upgrade costs **5000 Energy** and adds another bomb targeting the closest enemy. Bombs do not home after launch; blast kills use the normal reward rules. Both launchers reset with the expedition.
 
+**Ricochet rounds** cost **500 Energy**, then **2500 Energy**. Rank I adds one bounce at **25%** of the original projectile damage. Rank II reaches two distinct additional enemies, each at **50%** of original damage. Each jump chooses the closest unhit enemy within **four tower widths (224 units)**; armour still applies. Ice bursts and melee attacks do not ricochet.
+
 **Walls** are purchased from the kingdom: one horizontal line of three blocks with a shared **200 HP** pool for **100 Energy**, with no price escalation. Choose a tier, press Place wall, rotate using the **0–359° slider** or ±15° buttons, and click clear ground. The placement ghost shows green/red validity; Energy is charged only on successful placement. **Cancel wall** or Escape exits without charging. Walls cannot overlap units, loot, the kingdom or other obstacles.
 
-Enemies attack walls blocking their planned route and continue once the wall falls. Friendly towers replan around newly placed walls, and paths reopen when walls are destroyed. **Reinforced walls → Steel walls → Citadel walls** research unlocks **400 / 600 / 800 HP** versions for **175 / 250 / 350 Energy** each. Existing walls retain their original health. Walls reset on resurrection.
+Enemies attack walls blocking their planned route and continue once the wall falls. Friendly towers replan around newly placed walls, and paths reopen when walls are destroyed. **Healing Paradise → Reinforced walls → Steel walls → Citadel walls** research unlocks **400 / 600 / 800 HP** versions for **175 / 250 / 350 Energy** each. Existing walls retain their original health. Walls reset on resurrection.
 
 Each wave start independently has a **25% chance** to spawn a blue **supply lootbox** at a random reachable clear location. The roll happens once for manual and automatic starts. Move a tower into collection range to open it. Level 1 boxes contain **3 numbers, 1 symbol and 13 XP**, less than the starter package. Number and symbol counts and XP increase with wave level (up to 20 numbers and 8 symbols). Symbols are selected only from discoveries already unlocked when the box spawns. Unopened boxes stay on the ground and are lost on resurrection.
 
@@ -143,6 +155,7 @@ Safe inventory and best level use this browser's local storage. If storage is un
 - `src/systems/LootSystem.ts`: physical XP/number drops, level-scaled number bands and starter package.
 - `src/systems/GameSession.ts`: ownership, slotted grids, purchases, global upgrades, collection and one-time recovery.
 - `src/systems/CombatSystem.ts`: provoked targeting, muzzle projectiles, frost fields and tower destruction.
+- `src/systems/FrontierSystem.ts`: regenerating trees, Lumberjack harvesting, guarded kingdoms and one-time conquest rewards.
 - `src/systems/SupportSystem.ts`: timed healing, kingdom wave healing and formation buffs.
 - `src/systems/ResearchSystem.ts`: connected prerequisites and extending repeatable branches.
 - `src/systems/CalculatorSystem.ts`: atomic tile merging/splitting and scaled costs.

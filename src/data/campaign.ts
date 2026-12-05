@@ -1,4 +1,19 @@
 export const CLASSES = {
+  lumberjack: {
+    name: "Lumberjack",
+    numeral: "4",
+    color: 0xe4b987,
+    cost: 60,
+    health: 190,
+    damage: 4,
+    interval: 1,
+    range: 64,
+    pierce: 0,
+    speed: 85,
+    pickup: 36,
+    description:
+      "Melee: 4 damage. Click trees to approach and cut (30 HP): 4 Energy per slice, 2–4 XP per tree. Regrows in 120s.",
+  },
   balanced: {
     name: "Balanced",
     numeral: "5",
@@ -122,6 +137,25 @@ const enemy = (
   ...data,
 });
 export const ENEMIES = {
+  fortress: enemy({
+    name: "Rival Kingdom",
+    health: 850,
+    speed: 0,
+    color: 0xd5a76d,
+    radius: 48,
+    damage: 0,
+    reward: 0,
+  }),
+  sentinel: enemy({
+    name: "Kingdom Sentinel",
+    health: 230,
+    armor: 3,
+    damage: 14,
+    speed: 40,
+    color: 0xe2a2bc,
+    radius: 18,
+    reward: 24,
+  }),
   basic: enemy({ name: "Marauder", health: 32, speed: 26, color: 0xe18b70 }),
   fast: enemy({
     name: "Raider",
@@ -270,7 +304,11 @@ export function createWave(level: number): Wave {
     healthScale: 1 + (level - 1) * 0.22,
   };
 }
-export const LOOT = { experienceChance: 0.5, numberChance: 0.01 };
+export const LOOT = {
+  experienceChance: 0.8,
+  numberChance: 0.04,
+  symbolChance: 0.005,
+};
 export const EXPERIENCE_SHOP = {
   numberCost: (value: number) =>
     value <= 5 ? 7 + value * 3 : 22 + (value - 5) * 5,
@@ -334,4 +372,11 @@ export const LAUNCHER = {
 export const WALL = {
   health: [200, 400, 600, 800],
   costs: [100, 175, 250, 350],
+};
+
+export const RICOCHET = {
+  costs: [500, 2500],
+  radius: 224,
+  fractions: [0, 0.25, 0.5],
+  targets: [0, 1, 2],
 };

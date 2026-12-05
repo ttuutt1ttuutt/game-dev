@@ -15,6 +15,14 @@ export function button(text: string, action: () => void, className = "") {
   return node;
 }
 export const ICONS = {
+  calculator: "M5 2h14v20H5V2Zm3 4h8M8 11h1m5 0h1m-7 4h1m5 0h1m-7 4h1m5 0h1",
+  shop: "m3 9 2-6h14l2 6M4 9v12h16V9M8 21v-7h8v7M3 9q3 5 6 0 3 5 6 0 3 5 6 0",
+  inventory: "M3 7h18v14H3V7Zm-1-4h20v4H2V3Zm7 9h6",
+  play: "m8 4 12 8-12 8V4",
+  pause: "M7 4h3v16H7V4Zm7 0h3v16h-3V4",
+  restart: "M4 10a8 8 0 1 1 1 8M4 3v7h7",
+  resurrect: "M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5",
+
   experience: "m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7",
   base: "M3 21V8h4V4h4v4h2V4h4v4h4v13H3Zm7 0v-7h4v7",
   energy: "m13 2-9 12h7l-1 8 10-13h-8l1-7",
@@ -38,4 +46,20 @@ export function stat(name: Icon, label: string, value: string) {
   info.append(el("small", "", label), el("strong", "", value));
   node.append(icon(name), info);
   return node;
+}
+
+export function actionLabel(node: HTMLButtonElement, text: string, name: Icon) {
+  let label = node.querySelector<HTMLElement>(".button-label");
+  if (!label) {
+    node.replaceChildren();
+    label = el("span", "button-label");
+    node.append(icon(name), label);
+    node.classList.add("icon-button");
+    node.dataset.icon = name;
+  }
+  if (node.dataset.icon !== name) {
+    node.querySelector(".icon")?.replaceWith(icon(name));
+    node.dataset.icon = name;
+  }
+  if (label.textContent !== text) label.textContent = text;
 }

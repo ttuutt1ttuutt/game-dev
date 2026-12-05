@@ -22,6 +22,7 @@ export class BattleScene extends Phaser.Scene {
   private ui!: GameUI;
   private ink!: Phaser.GameObjects.Graphics;
   private labels = new Map<Digit, Phaser.GameObjects.Text>();
+  private outpostLabels: Phaser.GameObjects.Text[] = [];
   private lootLabels = new Map<number, Phaser.GameObjects.Text>();
   private bank?: SaveData;
   private accumulator = 0;
@@ -35,10 +36,13 @@ export class BattleScene extends Phaser.Scene {
     scrollX: number;
     scrollY: number;
     moved: boolean;
+    right: boolean;
+    worldStart: Point;
   } | null = null;
   private lossShown = false;
   private transitioning = false;
   private wave = -1;
+  private preventContext = (e: Event) => e.preventDefault();
   private preventWheel = (e: WheelEvent) => e.preventDefault();
   constructor() {
     super("battle");
@@ -53,6 +57,7 @@ export class BattleScene extends Phaser.Scene {
     if (data?.carry) this.session.claimRecovery(data.carry);
     this.labels = new Map();
     this.lootLabels = new Map();
+    this.outpostLabels = [];
     this.accumulator = 0;
     this.gesture = null;
     this.placing = null;
@@ -75,6 +80,7 @@ export class BattleScene extends Phaser.Scene {
       },
       () => this.resurrect(),
       (kind) => {
+        this.session.group.clear();
         this.wallPlacement = null;
         this.ui.hideWallPlacement();
         this.placing = kind;
@@ -93,6 +99,7 @@ export class BattleScene extends Phaser.Scene {
       },
       {
         placeWall: (tier) => {
+          this.session.group.clear();
           this.placing = null;
           this.moving = null;
           this.ui.hideDigit();
@@ -127,11 +134,13 @@ export class BattleScene extends Phaser.Scene {
     this.input.on("pointerup", this.up, this);
     this.input.on("pointerupoutside", this.cancelGesture, this);
     this.input.on("wheel", this.wheel, this);
+    this.game.canvas.addEventListener("contextmenu", this.preventContext);
     this.game.canvas.addEventListener("wheel", this.preventWheel, {
       passive: false,
     });
     this.input.keyboard?.on("keydown-ESC", () => {
       this.gesture = null;
+      this.session.group.clear();
       this.wallPlacement = null;
       this.ui.hideWallPlacement();
       this.placing = null;
@@ -146,6 +155,7 @@ export class BattleScene extends Phaser.Scene {
       this.input.off("pointerup", this.up, this);
       this.input.off("pointerupoutside", this.cancelGesture, this);
       this.input.off("wheel", this.wheel, this);
+      this.game.canvas.removeEventListener("contextmenu", this.preventContext);
       this.game.canvas.removeEventListener("wheel", this.preventWheel);
       this.input.keyboard?.removeAllListeners("keydown-ESC");
     });
@@ -171,6 +181,8 @@ export class BattleScene extends Phaser.Scene {
       scrollX: c.scrollX,
       scrollY: c.scrollY,
       moved: false,
+      right: p.button === 2 || p.rightButtonDown(),
+      worldStart: this.world(p),
     };
     this.cursor = this.world(p);
   }
@@ -180,7 +192,7 @@ export class BattleScene extends Phaser.Scene {
     const dx = p.x - this.gesture.x,
       dy = p.y - this.gesture.y;
     if (Math.hypot(dx, dy) > 6) this.gesture.moved = true;
-    if (this.gesture.moved)
+    if (this.gesture.moved && !this.gesture.right)
       this.cameras.main.setScroll(
         this.gesture.scrollX - dx / this.cameras.main.zoom,
         this.gesture.scrollY - dy / this.cameras.main.zoom,
@@ -194,13 +206,43 @@ export class BattleScene extends Phaser.Scene {
     this.gesture = null;
     if (
       !gesture ||
-      gesture.moved ||
+      (!gesture.right && gesture.moved) ||
       this.transitioning ||
       this.ui.workshop.dialog.open
     )
       return;
     const point = this.world(p);
     this.cursor = point;
+    if (gesture.right) {
+      this.ui.hideDigit();
+      this.moving = null;
+      this.placing = null;
+      this.wallPlacement = null;
+      this.ui.hideWallPlacement();
+      if (gesture.moved) {
+        const a = gesture.worldStart;
+        this.session.setGroup(
+          this.session.combat.digits
+            .filter(
+              (d) =>
+                d.x >= Math.min(a.x, point.x) &&
+                d.x <= Math.max(a.x, point.x) &&
+                d.y >= Math.min(a.y, point.y) &&
+                d.y <= Math.max(a.y, point.y),
+            )
+            .map((d) => d.id),
+        );
+      } else {
+        const hit = this.session.combat.digits.find(
+          (d) => Math.hypot(d.x - point.x, d.y - point.y) <= 33,
+        );
+        if (hit) this.session.setGroup([hit.id], true);
+      }
+      this.ui.toast(
+        `${this.session.group.size} towers selected · left-click clear ground to move together. Right-click toggles; right-drag selects an area.`,
+      );
+      return;
+    }
     try {
       if (this.wallPlacement) {
         this.session.placeWall(
@@ -223,6 +265,7 @@ export class BattleScene extends Phaser.Scene {
       if (
         Math.hypot(point.x - WORLD.center.x, point.y - WORLD.center.y) <= 55
       ) {
+        this.session.group.clear();
         const canvas = this.game.canvas.getBoundingClientRect(),
           center = this.project(WORLD.center);
         this.ui.workshop.openKingdom(
@@ -239,9 +282,15 @@ export class BattleScene extends Phaser.Scene {
         .reverse()
         .find((d) => Math.hypot(d.x - point.x, d.y - point.y) <= 33);
       if (d) {
+        this.session.group.clear();
         this.session.selected = d.id;
         this.moving = null;
         this.ui.showDigit(d);
+        return;
+      }
+      if (this.session.group.size) {
+        this.session.moveGroup(point);
+        this.ui.toast("Group route set.");
         return;
       }
       const selected = this.moving ?? this.session.digit;
@@ -388,6 +437,8 @@ export class BattleScene extends Phaser.Scene {
                 onComplete: () => particle.destroy(),
               });
             }
+          } else if ((e.type === "chop" || e.type === "melee") && e.digit) {
+            this.pulse(e.x, e.y, e.type === "chop" ? 0xe4c08c : 0xf2b6a4);
           } else if (e.type === "shot" && e.digit) {
             if (e.digit.kind === "ice") {
               for (let i = 0; i < 7; i++) {
@@ -497,7 +548,10 @@ export class BattleScene extends Phaser.Scene {
         g.fillStyle(0x789b78, 0.15);
         g.fillCircle(x, y, 1.4);
       }
-    for (const o of OBSTACLES) {
+    for (const o of [
+      ...OBSTACLES.filter((o) => o.kind === "rock"),
+      ...s.frontier.trees,
+    ]) {
       if (
         o.x < view.x - 80 ||
         o.x > view.right + 80 ||
@@ -508,6 +562,18 @@ export class BattleScene extends Phaser.Scene {
       g.fillStyle(0x091c20, 0.4);
       g.fillEllipse(o.x + 9, o.y + 15, o.radius * 3, o.radius * 1.7);
       if (o.kind === "tree") {
+        const tree = o as import("../systems/FrontierSystem").TreeState;
+        if (tree.health <= 0) {
+          g.fillStyle(0x75634c);
+          g.fillEllipse(tree.x, tree.y, 18, 11);
+          g.lineStyle(1, 0xa58d69);
+          g.strokeEllipse(tree.x, tree.y, 10, 6);
+          continue;
+        }
+        if (tree.health < 30) {
+          g.fillStyle(0xc0d58e);
+          g.fillRect(tree.x - 18, tree.y + 30, (36 * tree.health) / 30, 3);
+        }
         g.fillStyle(0x6f6650);
         g.fillRect(o.x - 5, o.y - 5, 10, 24);
         g.fillStyle(0x315344);
@@ -649,6 +715,10 @@ export class BattleScene extends Phaser.Scene {
           d.kind === "healer" ? SUPPORT.healerRadius : d.pickupRadius,
         );
       }
+      if (s.group.has(d.id)) {
+        g.lineStyle(3, 0x83d9ee, 0.9);
+        g.strokeCircle(d.x, d.y, 38);
+      }
       if (d.formationActive) {
         g.fillStyle(0xb8b58a, 0.09);
         g.fillCircle(d.x, d.y, 39);
@@ -662,7 +732,11 @@ export class BattleScene extends Phaser.Scene {
       g.fillPoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
       g.lineStyle(s.selected === d.id ? 3 : 2, c.color);
       g.strokePoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
-      if (d.kind !== "collector" && d.kind !== "healer") {
+      if (
+        d.kind !== "collector" &&
+        d.kind !== "healer" &&
+        d.kind !== "lumberjack"
+      ) {
         for (const tip of d.muzzles()) {
           const dx = Math.cos(d.aim),
             dy = Math.sin(d.aim);
@@ -673,6 +747,14 @@ export class BattleScene extends Phaser.Scene {
           g.fillStyle(0xe2f6ef);
           g.fillCircle(tip.x, tip.y, 2);
         }
+      }
+      if (d.kind === "lumberjack") {
+        const x = d.x + Math.cos(d.aim) * 34,
+          y = d.y + Math.sin(d.aim) * 34;
+        g.lineStyle(5, 0xa78b62);
+        g.lineBetween(d.x, d.y, x, y);
+        g.fillStyle(0xc7ded8);
+        g.fillTriangle(x - 8, y - 10, x + 10, y, x - 8, y + 10);
       }
       if (
         s.ability.remaining > 0 &&
@@ -764,7 +846,64 @@ export class BattleScene extends Phaser.Scene {
         }
       }
     }
+    for (const o of s.frontier.outposts) {
+      const color = o.conquered ? 0x91d8a2 : 0xe0a3a0;
+      g.lineStyle(1, color, 0.2);
+      g.strokeCircle(o.x, o.y, 240);
+      g.fillStyle(o.conquered ? 0x355d49 : 0x654b58);
+      g.fillRoundedRect(o.x - 44, o.y - 35, 88, 74, 5);
+      g.fillStyle(color);
+      for (let n = 0; n < 3; n++)
+        g.fillRect(o.x - 44 + n * 34, o.y - 49, 20, 27);
+      g.fillStyle(0x19292c);
+      g.fillRect(o.x - 10, o.y + 10, 20, 29);
+      if (!o.conquered) {
+        g.fillStyle(0x25353b);
+        g.fillRect(o.x - 48, o.y + 51, 96, 6);
+        g.fillStyle(color);
+        g.fillRect(
+          o.x - 48,
+          o.y + 51,
+          (96 * o.castle.health) / o.castle.maxHealth,
+          6,
+        );
+      }
+      let label = this.outpostLabels[o.id];
+      if (!label) {
+        label = this.add
+          .text(o.x, o.y - 175, "", {
+            fontFamily: "Arial",
+            fontSize: 12,
+            align: "center",
+            color: "#ebd1bb",
+          })
+          .setOrigin(0.5);
+        this.outpostLabels[o.id] = label;
+      }
+      label.setText(
+        `${o.name}\n${o.conquered ? "CONQUERED · +2 team spaces" : `${Math.ceil(o.castle.health)}/${o.castle.maxHealth} HP · +3 RP / +150 XP / +2 spaces`}`,
+      );
+    }
+    if (this.gesture?.right && this.gesture.moved) {
+      const a = this.gesture.worldStart,
+        b = this.cursor;
+      g.fillStyle(0x8cd9e9, 0.1);
+      g.fillRect(
+        Math.min(a.x, b.x),
+        Math.min(a.y, b.y),
+        Math.abs(a.x - b.x),
+        Math.abs(a.y - b.y),
+      );
+      g.lineStyle(2, 0x8cd9e9, 0.8);
+      g.strokeRect(
+        Math.min(a.x, b.x),
+        Math.min(a.y, b.y),
+        Math.abs(a.x - b.x),
+        Math.abs(a.y - b.y),
+      );
+    }
     for (const e of s.combat.enemies) {
+      if (e.kind === "fortress") continue;
       const c = ENEMIES[e.kind],
         r = c.radius;
       if (c.auraRadius) {

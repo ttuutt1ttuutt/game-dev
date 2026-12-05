@@ -1,3 +1,26 @@
+export function roman(n: number) {
+  let text = "";
+  for (const [value, letters] of [
+    [1000, "M"],
+    [900, "CM"],
+    [500, "D"],
+    [400, "CD"],
+    [100, "C"],
+    [90, "XC"],
+    [50, "L"],
+    [40, "XL"],
+    [10, "X"],
+    [9, "IX"],
+    [5, "V"],
+    [4, "IV"],
+    [1, "I"],
+  ] as const)
+    while (n >= value) {
+      text += letters;
+      n -= value;
+    }
+  return text;
+}
 export interface ResearchNode {
   id: string;
   name: string;
@@ -68,7 +91,7 @@ const fixed: ResearchNode[] = [
     name: "Stronger allies",
     description:
       "Each group of 3 nearby allies gives its connected formation +1 base damage and +0.1 shots/s. Grey-yellow aura; 135-pixel link range.",
-    cost: 3,
+    cost: 2,
     parent: null,
     x: 70,
     y: 750,
@@ -80,10 +103,32 @@ for (let tier = 1; tier <= 3; tier++)
     id: `walls-${tier}`,
     name: ["Reinforced walls", "Steel walls", "Citadel walls"][tier - 1],
     description: `Unlock ${200 + tier * 200}-HP walls for ${[175, 250, 350][tier - 1]} Energy each. Existing walls stay unchanged.`,
-    cost: [3, 6, 10][tier - 1],
-    parent: tier === 1 ? null : `walls-${tier - 1}`,
-    x: 70 + (tier - 1) * 260,
-    y: 980,
+    cost: tier + 1,
+    parent: tier === 1 ? "healingParadise" : `walls-${tier - 1}`,
+    x: 330 + (tier - 1) * 260,
+    y: 1340,
+    branch: "formation",
+  });
+fixed.push({
+  id: "healingParadise",
+  name: "Healing Paradise",
+  description:
+    "Increase maximum and current health of all living towers by 10. New towers also receive +10 maximum HP.",
+  cost: 2,
+  parent: null,
+  x: 70,
+  y: 1160,
+  branch: "formation",
+});
+for (let rank = 1; rank <= 4; rank++)
+  fixed.push({
+    id: `safe-${rank}`,
+    name: `Safe and sound ${roman(rank)}`,
+    description: `All healing amounts are boosted by ${rank * 2}% in total (×${(1 + 0.02 * rank).toFixed(2)}). Includes Collector, Healer and end-of-wave kingdom healing.`,
+    cost: rank + 1,
+    parent: rank === 1 ? "healingParadise" : `safe-${rank - 1}`,
+    x: 330 + (rank - 1) * 260,
+    y: 1110,
     branch: "formation",
   });
 export type Discovery = string;
@@ -119,28 +164,28 @@ export function researchNode(id: string): ResearchNode | undefined {
               : "split";
   const properties = {
     discount: {
-      name: `Tile economy ${rank}`,
+      name: `Tile economy ${roman(rank)}`,
       description: "Reduce every number-tile shop price by 1 XP (minimum 1).",
       x: 330 + (rank - 1) * 260,
       y: 350,
       branch: "fortune",
     },
     collectorLuck: {
-      name: `Collector windfall ${rank}`,
+      name: `Collector windfall ${roman(rank)}`,
       description: `Collector XP bobs have ${(100 * (1 - 0.98 ** rank)).toFixed(2)}% chance to grant +3 XP. First rank: 2%.`,
       x: 330 + (rank - 1) * 260,
       y: 500,
       branch: "fortune",
     },
     formation: {
-      name: `United front ${rank}`,
+      name: `United front ${roman(rank)}`,
       description: `Formation bonus per trio becomes +${rank + 1} base damage and +${((rank + 1) * 0.1).toFixed(1)} shots/s.`,
       x: 330 + (rank - 1) * 260,
       y: 750,
       branch: "formation",
     },
     math: {
-      name: `Applied mathematics ${rank}`,
+      name: `Applied mathematics ${roman(rank)}`,
       description:
         "Increase every tower’s damage-input limit by 1. Repeatable without a final tier.",
       x: 850 + (rank - 1) * 260,
@@ -148,7 +193,7 @@ export function researchNode(id: string): ResearchNode | undefined {
       branch: "math",
     },
     splitEfficiency: {
-      name: `Precise calculation ${rank}`,
+      name: `Precise calculation ${roman(rank)}`,
       description: `Calculator costs reduced by ${(100 * (1 - 0.98 ** rank)).toFixed(2)}%. First rank: 2%; diminishing returns.`,
       x: 590 + (rank - 1) * 260,
       y: 170,
@@ -159,7 +204,7 @@ export function researchNode(id: string): ResearchNode | undefined {
     id,
     parent: previous,
     rank,
-    cost: 2 + rank * rank,
+    cost: rank + (kind === "math" ? 4 : kind === "splitEfficiency" ? 2 : 1),
     ...properties,
   } as ResearchNode;
 }

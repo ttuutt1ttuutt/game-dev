@@ -4,6 +4,11 @@ import { WORLD, type Point } from "../data/balance";
 import type { Digit } from "./Digit";
 import { NAVIGATION, followRoute } from "../systems/NavigationSystem";
 export class Enemy {
+  navigation = NAVIGATION;
+  guardHome: Point | null = null;
+  guardPost: Point | null = null;
+  guardRadius = 240;
+  outpostId: number | null = null;
   x: number;
   y: number;
   health: number;
@@ -24,6 +29,14 @@ export class Enemy {
     this.x = point.x;
     this.y = point.y;
     this.health = this.maxHealth;
+  }
+  setNavigation(nav: typeof NAVIGATION) {
+    this.navigation = nav;
+    this.route = [];
+    this.routeGoal = null;
+  }
+  get lootLevel() {
+    return Math.max(1, Math.round(1 + (this.scale - 1) / 0.22));
   }
   get maxHealth() {
     return ENEMIES[this.kind].health * this.scale;
@@ -63,7 +76,7 @@ export class Enemy {
       (!this.route.length && this.repath === 0)
     ) {
       let approach = goal;
-      if (!NAVIGATION.valid(goal, radius)) {
+      if (!this.navigation.valid(goal, radius)) {
         const angle = Math.atan2(this.y - goal.y, this.x - goal.x);
         for (let i = 0; i < 16; i++) {
           const a = angle + (i * Math.PI) / 8,
@@ -71,13 +84,13 @@ export class Enemy {
               x: goal.x + Math.cos(a) * (stop - 1),
               y: goal.y + Math.sin(a) * (stop - 1),
             };
-          if (NAVIGATION.valid(p, radius)) {
+          if (this.navigation.valid(p, radius)) {
             approach = p;
             break;
           }
         }
       }
-      this.route = NAVIGATION.findPath(this, approach, radius, false);
+      this.route = this.navigation.findPath(this, approach, radius, false);
       this.routeGoal = { ...goal };
       this.repath = 0.8;
     }

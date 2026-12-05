@@ -9,7 +9,7 @@ import { GameSession } from "../systems/GameSession";
 import type { Digit } from "../entities/Digit";
 import { tileCount } from "../systems/TileSystem";
 import { Workshop } from "./Workshop";
-import { button, el, icon, stat } from "./elements";
+import { button, el, icon, stat, actionLabel } from "./elements";
 export interface CameraControls {
   placeWall: (tier: number) => void;
   recenter: () => void;
@@ -75,6 +75,10 @@ export class GameUI {
     const calculator = button("Calculator", () =>
       this.workshop.openCalculator(calculator.getBoundingClientRect()),
     );
+    actionLabel(calculator, "Calculator", "calculator");
+    actionLabel(xp, "Experience shop", "shop");
+    actionLabel(research, "Discoveries", "points");
+    actionLabel(inventory, "Inventory", "inventory");
     actions.append(calculator, xp, research, inventory);
     this.hud.append(actions);
     const waveInfo = el("div", "wave-info");
@@ -103,6 +107,8 @@ export class GameUI {
       into = button("+", () => camera.zoom(1));
     out.setAttribute("aria-label", "Zoom out");
     into.setAttribute("aria-label", "Zoom in");
+    actionLabel(fresh, "New expedition", "restart");
+    actionLabel(rebirth, "Resurrect", "resurrect");
     const check = el("input");
     check.type = "checkbox";
     check.onchange = () => game.waves.setCheckpointPause(check.checked);
@@ -228,7 +234,7 @@ export class GameUI {
   }
   sync() {
     const g = this.game;
-    this.values[0].textContent = `${g.combat.baseHealth}/100`;
+    this.values[0].textContent = `${Math.ceil(g.combat.baseHealth)}/100`;
     this.values[1].textContent = String(g.energy);
     this.values[2].textContent = String(g.experience);
     this.values[3].textContent = String(g.research.points);
@@ -244,20 +250,26 @@ export class GameUI {
       : g.waves.checkpoint
         ? "Checkpoint paused"
         : `Next wave in ${Math.ceil(g.waves.countdown)} seconds`;
-    this.advance.textContent = g.waves.checkpoint
+    const advanceLabel = g.waves.checkpoint
       ? "Continue expedition"
       : `Start level ${g.waves.index + 2} now`;
+    actionLabel(this.advance, advanceLabel, "play");
     this.advance.disabled = g.waves.active || g.outcome === "lost";
-    this.pause.textContent = g.paused ? "Resume" : "Pause";
+    actionLabel(
+      this.pause,
+      g.paused ? "Resume" : "Pause",
+      g.paused ? "play" : "pause",
+    );
     this.pause.disabled = g.outcome === "lost";
-    this.speed.textContent = `${g.speed}×`;
-    this.surge.textContent = !g.surgeUnlocked
+    actionLabel(this.speed, `${g.speed}×`, "speed");
+    const surgeLabel = !g.surgeUnlocked
       ? "Surge · unlock for 200 XP"
       : g.ability.remaining > 0
         ? `Surge · ${Math.ceil(g.ability.remaining)}s`
         : g.ability.cooldown > 0
           ? `Surge · ${Math.ceil(g.ability.cooldown)}s`
           : "Numerical Surge";
+    actionLabel(this.surge, surgeLabel, "energy");
     this.surge.disabled =
       !g.surgeUnlocked ||
       !g.waves.active ||

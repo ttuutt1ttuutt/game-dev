@@ -55,7 +55,7 @@ test("experience echo research creates a separate physical bob; collector windfa
     },
   ];
   g.update(0);
-  assert.equal(g.loot.items.filter((i) => i.kind === "experience").length, 2);
+  assert.equal(g.loot.items.filter((i) => i.kind === "experience").length, 3);
 });
 test("calculator merge spends only on a valid affordable confirmation and preserves symbol", () => {
   const g = new GameSession();

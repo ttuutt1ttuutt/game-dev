@@ -17,6 +17,7 @@ export class Digit {
   cooldown = 0;
   aim = 0;
   barrelCount = 1;
+  bonusHealth = 0;
   formationDamage = 0;
   formationRate = 0;
   formationActive = false;
@@ -35,7 +36,7 @@ export class Digit {
     return this.health > 0;
   }
   get maxHealth() {
-    return CLASSES[this.kind].health;
+    return CLASSES[this.kind].health + this.bonusHealth;
   }
   get range() {
     return CLASSES[this.kind].range;

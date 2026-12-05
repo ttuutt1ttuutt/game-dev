@@ -47,24 +47,34 @@ export class LootSystem {
       amount,
     });
   }
-  drops(point: Point, level: number) {
-    if (this.random() < LOOT.experienceChance) {
-      const roll = this.random();
-      this.items.push({
-        id: this.next++,
-        x: point.x,
-        y: point.y,
-        kind: "experience",
-        amount: roll < 0.7 ? 1 : roll < 0.95 ? 2 : 5,
-      });
-    }
+  drops(point: Point, level: number, symbols: SymbolTile[] = ["+", "−"]) {
+    const rolls = Math.min(5, 2 + Math.floor((level - 1) / 8));
+    for (let i = 0; i < rolls; i++)
+      if (this.random() < LOOT.experienceChance) {
+        const roll = this.random(),
+          amount =
+            (roll < 0.6 ? 1 : roll < 0.9 ? 2 : 5) +
+            Math.floor((level - 1) / 10);
+        this.experience(
+          {
+            x: point.x + Math.cos(i * 2.4) * 14,
+            y: point.y + Math.sin(i * 2.4) * 14,
+          },
+          amount,
+        );
+      }
     if (this.random() < LOOT.numberChance) {
-      const range = numberRange(level);
+      const band = numberRange(level);
       this.tile(
         { x: point.x + 12, y: point.y + 8 },
-        range.min + Math.floor(this.random() * (range.max - range.min + 1)),
+        band.min + Math.floor(this.random() * (band.max - band.min + 1)),
       );
     }
+    if (this.random() < LOOT.symbolChance)
+      this.tile(
+        { x: point.x - 12, y: point.y + 8 },
+        symbols[Math.floor(this.random() * symbols.length)] ?? "+",
+      );
   }
   bossDrops(point: Point, level: number) {
     // Guaranteed physical rewards, collected by moving a tower into range.

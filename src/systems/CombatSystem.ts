@@ -7,6 +7,7 @@ import {
   DEATH_BURST,
   ICE,
   LAUNCHER,
+  RICOCHET,
   towerDeathDamage,
 } from "../data/campaign";
 import { Digit } from "../entities/Digit";
@@ -18,6 +19,8 @@ export type CombatEvent = {
     | "bomb-explode"
     | "wall-hit"
     | "wall-defeat"
+    | "chop"
+    | "melee"
     | "heal"
     | "shot"
     | "hit"
@@ -36,6 +39,7 @@ export type CombatEvent = {
   drop?: import("./TileSystem").Tile;
 };
 export class CombatSystem {
+  ricochetRank = 0;
   walls: Wall[] = [];
   launcherRank = 0;
   private launcherClock = 0;
@@ -150,26 +154,40 @@ export class CombatSystem {
       const spec = ENEMIES[e.kind];
       for (const d of e.attackers)
         if (!d.alive || !this.digits.includes(d)) e.attackers.delete(d);
+      if (e.kind === "fortress") continue;
+      const guardCandidates = e.guardHome
+        ? this.digits.filter(
+            (d) =>
+              d.alive &&
+              Math.hypot(d.x - e.guardHome!.x, d.y - e.guardHome!.y) <=
+                e.guardRadius,
+          )
+        : null;
       const supports = this.digits.filter(
         (d) =>
           d.alive &&
           (d.kind === "collector" || d.kind === "healer") &&
           Math.hypot(d.x - e.x, d.y - e.y) < e.distanceToHome,
       );
-      const target = (
-        supports.length
+      const candidates =
+        guardCandidates ??
+        (supports.length
           ? supports
           : [...e.attackers].filter(
               (d) => Math.hypot(d.x - e.x, d.y - e.y) < e.distanceToHome,
-            )
-      ).sort(
+            ));
+      const target = candidates.sort(
         (a, b) =>
           Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y),
       )[0];
       e.advanceClock(dt);
-      const stop = target ? spec.attackRange : WORLD.homeRadius + spec.radius;
+      const stop = target
+        ? spec.attackRange
+        : e.guardHome
+          ? 4
+          : WORLD.homeRadius + spec.radius;
       const wall = e.moveTowards(
-        target ?? WORLD.center,
+        target ?? e.guardPost ?? WORLD.center,
         dt,
         stop,
         this.walls,
@@ -220,6 +238,7 @@ export class CombatSystem {
         }
       } else {
         if (
+          !e.guardHome &&
           e.distanceToHome <= WORLD.homeRadius + spec.radius + 0.01 &&
           e.attackClock === 0
         ) {
@@ -280,11 +299,24 @@ export class CombatSystem {
       if (d.kind === "collector" || d.kind === "healer") continue;
       d.cooldown = Math.max(0, d.cooldown - dt * haste);
       const target = this.enemies
-        .filter((e) => e.alive && Math.hypot(e.x - d.x, e.y - d.y) <= d.range)
+        .filter(
+          (e) =>
+            e.alive &&
+            Math.hypot(e.x - d.x, e.y - d.y) <=
+              d.range + (d.kind === "lumberjack" ? ENEMIES[e.kind].radius : 0),
+        )
         .sort((a, b) => a.distanceToHome - b.distanceToHome)[0];
       if (target && d.cooldown <= 0) {
         d.aim = Math.atan2(target.y - d.y, target.x - d.x);
-        if (d.kind === "ice") {
+        if (d.kind === "lumberjack") {
+          this.damageEnemy(
+            target,
+            Math.max(1, d.damage - ENEMIES[target.kind].armor),
+            events,
+            d,
+          );
+          events.push({ type: "melee", x: target.x, y: target.y, digit: d });
+        } else if (d.kind === "ice") {
           for (const e of this.enemies)
             if (
               e.alive &&
@@ -306,12 +338,16 @@ export class CombatSystem {
               target,
               damage: d.damage,
               source: d,
+              bounceTargets: RICOCHET.targets[this.ricochetRank],
+              bounceFraction: RICOCHET.fractions[this.ricochetRank],
+              visited: new Set([target]),
             });
         d.cooldown = d.attackInterval;
         const muzzle = d.muzzles()[0];
         events.push({ type: "shot", x: muzzle.x, y: muzzle.y, digit: d });
       }
     }
+    const bounces: Projectile[] = [];
     this.projectiles = this.projectiles.filter((p) => {
       if (!p.target.alive) return false;
       const distance = Math.hypot(p.target.x - p.x, p.target.y - p.y),
@@ -323,12 +359,44 @@ export class CombatSystem {
             ENEMIES[p.target.kind].armor * (1 - CLASSES[p.source.kind].pierce),
         );
         this.damageEnemy(p.target, amount, events, p.source);
+        if ((p.bounceTargets ?? 0) > 0) {
+          const visited = p.visited ?? new Set([p.target]);
+          const next = this.enemies
+            .filter(
+              (e) =>
+                e.alive &&
+                !visited.has(e) &&
+                Math.hypot(e.x - p.target.x, e.y - p.target.y) <=
+                  RICOCHET.radius,
+            )
+            .sort(
+              (a, b) =>
+                Math.hypot(a.x - p.target.x, a.y - p.target.y) -
+                Math.hypot(b.x - p.target.x, b.y - p.target.y),
+            )[0];
+          if (next) {
+            visited.add(next);
+            bounces.push({
+              x: p.target.x,
+              y: p.target.y,
+              target: next,
+              source: p.source,
+              damage: p.bounceDamage ?? p.damage * (p.bounceFraction ?? 0),
+              bounceDamage:
+                p.bounceDamage ?? p.damage * (p.bounceFraction ?? 0),
+              bounceTargets: (p.bounceTargets ?? 0) - 1,
+              bounceFraction: p.bounceFraction,
+              visited,
+            });
+          }
+        }
         return false;
       }
       p.x += ((p.target.x - p.x) * step) / distance;
       p.y += ((p.target.y - p.y) * step) / distance;
       return true;
     });
+    this.projectiles.push(...bounces);
     this.enemies = this.enemies.filter((e) => e.alive);
     return events;
   }
