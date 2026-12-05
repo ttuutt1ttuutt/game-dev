@@ -88,7 +88,6 @@ test("applying is atomic, copies formulas, and preserves cooldown progress", () 
 });
 test("combat uses applied interval, range and damage; airborne shots retain damage", () => {
   const c = new CombatSystem();
-  c.spawnClock = 100;
   c.digit.applyFormulas({
     ...DEFAULT_FORMULAS,
     damage: "28",

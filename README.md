@@ -1,59 +1,92 @@
 # Digit Frontier
 
-A small, single-player tower defence game using Phaser 3, TypeScript and Vite. **Milestones 1–2** implement the first playable battlefield and formula workshop; this is not the full five-wave MVP.
+A single-player 2D tower-defence MVP built with Phaser 3, TypeScript, Vite and npm. Milestones **1–5** are implemented: battlefield, safe formulas, resources and progression, five-wave campaign, procedural visuals, controls and hosting preparation. No external art, accounts, secrets or services are needed.
 
-## Develop
+## Run on your computer
 
-Use Node.js 22.12+ (Node 24 recommended) and npm.
+1. Install **Node.js 24 LTS** and open this folder in VS Code (Node 22.12+ is also supported).
+2. Open **Terminal → New Terminal** and run:
+
+   ```sh
+   npm ci
+   npm run dev
+   ```
+
+3. Open the local address printed by Vite. It is a playable browser game, not a native desktop executable.
 
 ```sh
-npm ci
-npm run dev
+npm test        # campaign, combat, economy, formulas, progression and abilities
+npm run build   # TypeScript checks and production build in dist/
+npm run preview # serve the production build locally
 ```
 
-Open the address Vite prints. Seven automatically attacks the scout furthest along the path within range. Twelve scouts enter the pass; destroy them before they reach the base. Click Seven to toggle the range indicator. Pause/resume and restart use the right-hand controls. The scene reports patrol completion or base defeat.
+In the Codex cloud machine, if npm's default cache is unavailable, use `npm ci --cache /workspace/.npm-cache` instead.
 
-```sh
-npm test       # combat, frame-rate independence, formulas and validation
-npm run build # strict TypeScript checking and production bundle
-npm run preview
-```
+## Play
 
-If npm's default cache is unavailable, append `--cache /workspace/.npm-cache` to `npm ci`.
+- Seven (Balanced) starts free at **site 2**. You begin with **200 Energy** and 10 base health. Select one of seven sites on the battlefield or in the deployment menu below it.
+- Deploy Balanced (70 Energy), Rapid (80) or Heavy (100). Every purchase has a cost confirmation. Placement lasts for the expedition; Digits cannot be sold or attacked.
+- Click **Start wave** when ready. There are five waves with a preview and unlimited preparation time between them. Digits automatically target the living enemy furthest along the path within range.
+- Kills grant Energy and XP to the Digit delivering the final hit. Wave completion awards bonus Energy and Research Points. XP increases damage and attack speed, up to level 5. Upgrades increase damage, up to rank 3.
+- At level 2, spend 60 Energy on one permanent specialisation: **Precision** increases damage ×1.4 but interval ×1.2; **Reach** increases range ×1.25 but damage ×0.85. Review the stat preview before confirming.
+- Research **Addition** for free, then **Multiplication** for 2 RP, then **Exponents** for 4 RP. Subtraction, division and parentheses are available initially. The formula workshop below the field operates on the selected Digit only.
+- **Numerical Surge** gives every Digit 1.8× attack speed for 6 simulation seconds, with a 25-second cooldown. Use it during waves. **Pause** freezes simulation; **Speed: 2×** doubles simulation and cooldown timers. Preparation time also recharges Surge.
+- Clear all five waves to win. Base health reaching zero loses. Boss escape deals 10 base damage. **Restart expedition** resets all run progress after confirmation.
 
-## Structure
+### Enemies and strategy
 
-- `src/data/balance.ts`: path geometry and tuning values.
-- `src/entities/`: renderer-independent Digit, Enemy and projectile state.
-- `src/systems/CombatSystem.ts`: spawning, movement, first-along-path targeting, homing projectiles, damage, base health and patrol outcome.
-- `src/data/formulas.ts`: attribute limits, default formulas and trade-off tuning.
-- `src/systems/FormulaSystem.ts`: bounded arithmetic parser and effective-stat previews.
-- `src/ui/FormulaEditor.ts`: keyboard-accessible structured formula controls and confirmation.
-- `src/scenes/BattleScene.ts`: procedural battlefield, status display and visual feedback.
-- `src/main.ts`, `src/style.css`: Phaser boot and responsive page shell.
+| Enemy     |   HP | Speed | Armour | Energy | Base damage | Identity                                         |
+| --------- | ---: | ----: | -----: | -----: | ----------: | ------------------------------------------------ |
+| Scout     |   48 |    57 |      0 |      9 |           1 | Steady opening enemy                             |
+| Runner    |   30 |   105 |      0 |      8 |           1 | Fast purple triangle; Rapid excels               |
+| Bastion   |  155 |    39 |      8 |     18 |           2 | Steel square; Heavy ignores 75% of armour        |
+| Null King | 1400 |    27 |      6 |    120 |          10 | Gold crown; ring warns of a 2.8× movement charge |
 
-Combat uses a fixed 60 Hz simulation and seconds-based movement/cooldowns. Long browser stalls are capped to prevent a burst of simulation on resume. No external artwork or services are required.
+Armour subtracts from each hit after piercing, with minimum damage 1. The boss telegraphs at seconds 5–6.5 of each 8-second cycle, then charges until the cycle ends. A boss health bar appears at the top of the battlefield. Digits have no health because enemies attack only the base.
 
-## Current scope and next milestone
+A verified starting approach is Heavy at site 1 and Rapid at site 4, then add coverage near the upper and final turns with earned Energy. Both this mixed team and a different class/placement arrangement complete the campaign in automated tests. Formula builds and specialisations offer further choices; this is initial prototype balance, not exhaustive balance certification.
 
-One battlefield, one path, one fixed Balanced Digit and one scout patrol. Placement, resources, research, levels, the other classes, boss and five-wave campaign are deliberately deferred. The automatic opening patrol demonstrates combat and can be restarted. No persistence or audio yet. The canvas scales to fit; this first desktop-focused interface uses a fixed logical resolution.
+## Formula workshop
 
-Next: Milestone 3, Energy, Research Points, experience, upgrades and mathematical discoveries. Exponents remain locked out of the parser until that progression is implemented.
+Use **Clear**, type a number and **Add number**, then append operators and more numbers. **Undo** removes the last token. Parentheses override precedence. The editor never executes player code; a bounded recursive-descent parser validates the constructed expression. Unsupported syntax, missing operands, division by zero and out-of-bounds stats disable review without changing the active build.
 
-`npm run build` produces `dist/` with relative asset URLs suitable for eventual GitHub Pages hosting; deployment automation is deferred to Milestone 5.
+For example, after unlocking Multiplication, build damage `5 × 3 + 2` for raw result 17. The preview displays raw results and current → proposed effective combat stats. Press **Review changes → Confirm formulas** to apply; Cancel leaves combat unchanged. Editing is free and does not pause combat. Use Pause to experiment without enemies advancing. Selecting another Digit discards the unconfirmed draft.
 
-## Formula workshop (Milestone 2)
+Raw-result limits are damage 4–40, attacks/second 0.5–4, range 80–240. Expressions allow 120 characters and 40 tokens, with intermediate magnitudes at most one billion. Exponents are right-associative, bind before unary minus, and require each base in −16…16 and an integer power in 0…4. Research unlocks the syntax; it does not bypass stat bounds. For example, `2 ^ 4` yields damage 16.
 
-Scroll below the battlefield to edit Seven's independent damage, attacks-per-second and range formulas. Use **Clear**, enter a number and press **Add number**, then append operators and more numbers. **Undo** removes the last token. The displayed expression is constructed with controls rather than executable input. Addition, subtraction, multiplication, division, decimals, negative numbers and parentheses are supported; multiplication and division take precedence. Exponents and other discoveries are deferred.
-
-Try damage `5 × 3 + 2`: clear damage, add 5, press ×, add 3, press +, add 2. The raw result is 17. The preview shows all effective stats before **Review changes → Confirm formulas** applies them. Cancel closes confirmation without applying. Reverting the draft restores Seven's current formulas. Invalid formulas disable review and leave combat unchanged. Try dividing by zero or leaving a trailing operator to see validation. Restart resets formulas and the patrol; builds are not saved between sessions. Combat continues while editing; use Pause for uninterrupted experimentation.
-
-Limits: damage 4–40, attacks/s 0.5–4, range 80–240. Expressions are capped at 120 characters and 40 tokens, with intermediate magnitudes at most one billion. No `eval`, functions or identifiers are accepted.
-
-Trade-offs use raw formula results D, S, R:
+For raw formula results D, S and R:
 
 - Effective damage = D / sqrt(S / (1 / 0.65)) / sqrt(R / 162).
-- Attack interval in seconds = sqrt(D / 14) / S.
-- Effective range = R in battlefield pixels.
+- Attack interval = sqrt(D / 14) / S seconds.
+- Range = R pixels.
 
-Thus damage increases slow attacks, and speed/range increases reduce per-hit damage. Defaults preserve Milestone 1 stats exactly. Values are tuned in `src/data/formulas.ts`; these are initial prototype balance rules. Formula editing is free until resources arrive in Milestone 3. Applying preserves cooldown progress and does not modify damage already captured by airborne projectiles. Sidebar stats and the range circle update immediately.
+Class multipliers, levels, upgrade ranks and specialisation are then applied, and the preview includes them. Balanced uses these values directly. Rapid uses ×0.5 damage, ×0.42 interval, ×0.95 range. Heavy uses ×2.7 damage, ×2 interval, ×1.1 range. Higher damage slows attacks; greater speed/range reduces per-hit damage. Applying preserves cooldown progress and the damage already captured by airborne projectiles.
+
+## Architecture and working together
+
+- `src/data/`: path, class, enemy, economy, wave, ability and formula tuning.
+- `src/entities/`: renderer-independent Digit, Enemy and Projectile state.
+- `src/systems/CombatSystem.ts`: targeting, movement, projectiles, armour and combat events.
+- `src/systems/GameSession.ts`: campaign orchestration and validated purchases/actions.
+- `src/systems/WaveSystem.ts`, `ResearchSystem.ts`, `AbilitySystem.ts`: independent reusable gameplay systems.
+- `src/systems/FormulaSystem.ts`: safe arithmetic and base stat mapping.
+- `src/ui/`: keyboard-accessible DOM deployment, confirmation, research and formula controls.
+- `src/scenes/`: Phaser battlefield, range circles, enemy silhouettes, boss telegraphs, hit, upgrade and level feedback.
+- `tests/`: rule tests and full campaign simulations at 30/60/144 Hz, including alternative builds and loss conditions.
+
+Combat uses a fixed 60 Hz simulation with seconds-based movement and cooldowns. Long browser stalls are capped rather than causing a large catch-up burst. All game resources are local. For two developers, work on separate branches and run `npm test` and `npm run build` before merging; data/systems and scenes/UI are natural areas to divide.
+
+## GitHub Pages
+
+The Vite build uses relative asset URLs so it works under `/game-dev/`. `.github/workflows/pages.yml` validates every push to `main` and pull request. Publication is **manual**:
+
+1. Push this project to GitHub.
+2. In the repository, open **Settings → Pages → Build and deployment → Source**, select **GitHub Actions**.
+3. Open **Actions → Validate and publish Digit Frontier → Run workflow**, choose **main**, then **Run workflow**.
+4. Wait for the build and deploy jobs to succeed. Open the URL reported by the deploy job / Pages settings.
+
+Repository permissions or GitHub plan restrictions can affect Pages availability. No live site is claimed until the workflow actually succeeds. These instructions prepare hosting without making every development push publish a new version.
+
+## Known limits
+
+This is a complete small MVP, with one battlefield and five fixed waves. The first interface is desktop-focused, while DOM controls wrap on narrow screens and the battlefield scales. There is no sound, native PC packaging, or saved in-progress run. Local victory count is optional and may be blocked by browser privacy settings; restarting still resets the run. Phaser's production chunk triggers Vite's size advisory; builds remain valid. Advanced mathematics beyond bounded powers, equipment, multiplayer and additional maps are outside this MVP.

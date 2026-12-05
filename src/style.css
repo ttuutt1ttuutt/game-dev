@@ -161,3 +161,62 @@ footer b {
   outline: 2px solid #bce982;
   outline-offset: 3px;
 }
+.command-bar {
+  padding: 16px 0;
+}
+.command-bar p {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+.command-bar h2:empty {
+  display: none;
+}
+.command-bar button,
+select {
+  font: inherit;
+  padding: 10px 13px;
+  border: 1px solid #56725c;
+  border-radius: 5px;
+  background: #314b47;
+  color: #e8f0e9;
+  cursor: pointer;
+}
+.command-bar button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.command-bar button:focus-visible,
+select:focus-visible {
+  outline: 2px solid #bce982;
+  outline-offset: 3px;
+}
+.command-bar h2 {
+  color: #c9eaa4;
+  font-size: 22px;
+}
+.battle-panel select {
+  max-width: 100%;
+}
+dialog {
+  max-width: 520px;
+  width: 90%;
+  border: 1px solid #bce982;
+  border-radius: 12px;
+  background: #182d30;
+  color: #e8f0e9;
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #071319bc;
+}
+.formula-editor dialog p {
+  color: #e8f0e9;
+}
+summary {
+  cursor: pointer;
+  color: #c9eaa4;
+  padding: 16px 0 0;
+}
+.intro {
+  padding: 24px 0 10px;
+}

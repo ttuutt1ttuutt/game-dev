@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Enemy } from "../src/entities/Enemy";
+import { Digit } from "../src/entities/Digit";
 import { CombatSystem } from "../src/systems/CombatSystem";
-import { BALANCE } from "../src/data/balance";
-test("movement follows corners and reaches the base with large or small steps", () => {
+
+test("movement follows corners and reaches base across timestep sizes", () => {
   const a = new Enemy(),
     b = new Enemy();
   a.update(12);
@@ -12,10 +13,9 @@ test("movement follows corners and reaches the base with large or small steps", 
   a.update(100);
   assert.equal(a.escaped, true);
 });
-test("digit targets the furthest enemy within range", () => {
-  const c = new CombatSystem();
-  c.spawnClock = 100;
-  const a = new Enemy(),
+test("targets the furthest living enemy in range", () => {
+  const c = new CombatSystem(),
+    a = new Enemy(),
     b = new Enemy();
   a.x = 320;
   a.y = 300;
@@ -27,24 +27,56 @@ test("digit targets the furthest enemy within range", () => {
   c.update(0);
   assert.equal(c.projectiles[0].target, b);
 });
-test("patrol completes through real movement, targeting, projectiles and damage", () => {
-  for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
+test("real projectiles kill, reward XP once, and remove dead targets", () => {
+  const c = new CombatSystem(),
+    e = new Enemy();
+  e.x = 320;
+  e.y = 300;
+  c.enemies = [e];
+  let kills = 0;
+  for (let i = 0; i < 400; i++)
+    kills += c.update(1 / 60).filter((e) => e.type === "defeat").length;
+  assert.equal(kills, 1);
+  assert.equal(c.defeated, 1);
+  assert.equal(c.digit.xp, 1);
+  assert.equal(c.enemies.length, 0);
+});
+test("heavy shots pierce 75 percent of armour", () => {
+  for (const kind of ["balanced", "heavy"] as const) {
     const c = new CombatSystem();
-    let hits = 0;
-    for (let i = 0; i < 120 / dt && c.outcome === "active"; i++)
-      hits += c.update(dt).filter((e) => e.type === "hit").length;
-    assert.equal(c.outcome, "won");
-    assert.equal(c.defeated, BALANCE.enemyCount);
-    assert.equal(c.baseHealth, 10);
-    assert.ok(hits >= 36);
+    c.digits = [new Digit(kind)];
+    const e = new Enemy("armored");
+    e.x = 330;
+    e.y = 300;
+    c.enemies = [e];
+    c.update(0);
+    assert.equal(
+      e.health,
+      155 - Math.max(1, c.digit.damage - (kind === "heavy" ? 2 : 8)),
+    );
   }
 });
-test("undefended base loses and terminal states stop simulation", () => {
+test("enemy types have distinct movement, and boss telegraphs before charge", () => {
+  const basic = new Enemy(),
+    fast = new Enemy("fast"),
+    armored = new Enemy("armored"),
+    boss = new Enemy("boss");
+  for (const e of [basic, fast, armored]) e.update(1);
+  assert.ok(
+    fast.travelled > basic.travelled && basic.travelled > armored.travelled,
+  );
+  boss.update(5.1);
+  assert.equal(boss.warning, true);
+  boss.update(1.5);
+  assert.equal(boss.charging, true);
+  assert.equal(boss.warning, false);
+});
+test("base defeat freezes combat and prevents duplicate leaks", () => {
   const c = new CombatSystem();
-  c.digit.range = 0;
-  for (let i = 0; i < 120 * 60 && c.outcome === "active"; i++) c.update(1 / 60);
+  c.digits = [];
+  c.enemies = [new Enemy("boss")];
+  c.update(100);
+  assert.equal(c.baseHealth, 0);
   assert.equal(c.outcome, "lost");
-  const health = c.baseHealth;
   assert.deepEqual(c.update(1), []);
-  assert.equal(c.baseHealth, health);
 });

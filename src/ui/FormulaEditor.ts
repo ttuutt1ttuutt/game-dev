@@ -4,7 +4,7 @@ import {
   type FormulaConfig,
 } from "../data/formulas";
 import { Digit } from "../entities/Digit";
-import { previewFormulas } from "../systems/FormulaSystem";
+import { GameSession } from "../systems/GameSession";
 
 /** DOM controls keep the structured editor keyboard-accessible independently of Phaser. */
 export class FormulaEditor {
@@ -15,17 +15,20 @@ export class FormulaEditor {
   private feedback = document.createElement("p");
   private apply = document.createElement("button");
   private confirmation = document.createElement("div");
-  constructor(private digit: Digit) {
+  constructor(
+    private digit: Digit,
+    private session: GameSession,
+  ) {
     this.draft = { ...digit.formulas };
     const root = this.element;
     root.className = "formula-editor";
-    root.setAttribute("aria-label", "Seven formula workshop");
+    root.setAttribute("aria-label", `${digit.kind} Digit formula workshop`);
     const title = document.createElement("h2");
-    title.textContent = "Seven’s formula workshop";
+    title.textContent = `${digit.kind.toUpperCase()} ${digit.site + 1} · formula workshop`;
     root.append(title);
     const help = document.createElement("p");
     help.textContent =
-      "Build each expression with number and operator buttons. Multiplication and division happen before addition and subtraction. Parentheses change the order. Editing does not pause combat.";
+      "Build each expression with number and operator buttons. Powers, then multiplication/division, then addition/subtraction. Research unlocks +, × and ^. Parentheses change the order. Editing does not pause combat.";
     root.append(help);
     for (const attribute of Object.keys(FORMULA_RULES) as Attribute[]) {
       const rule = FORMULA_RULES[attribute];
@@ -66,8 +69,26 @@ export class FormulaEditor {
         }
         append(number.value);
       });
-      for (const op of ["+", "−", "×", "÷", "(", ")"])
-        this.button(controls, op, () => append(op), `${rule.label}: ${op}`);
+      for (const op of ["+", "−", "×", "÷", "^", "(", ")"]) {
+        const b = this.button(
+          controls,
+          op,
+          () => append(op),
+          `${rule.label}: ${op}`,
+        );
+        const key =
+          op === "+"
+            ? "addition"
+            : op === "×"
+              ? "multiplication"
+              : op === "^"
+                ? "exponents"
+                : null;
+        if (key) {
+          b.dataset.discovery = key;
+          b.title = `Requires ${key} research`;
+        }
+      }
       this.button(controls, "Undo", () => {
         this.draft[attribute] = this.draft[attribute]
           .trim()
@@ -83,7 +104,7 @@ export class FormulaEditor {
     }
     const tradeoffs = document.createElement("p");
     tradeoffs.textContent =
-      "Trade-offs: higher damage slows firing. Faster firing and longer range reduce damage per hit. All effective stats are shown below. No Energy costs in this milestone.";
+      "Trade-offs: higher damage slows firing. Faster firing and longer range reduce damage per hit. All effective stats are shown below. Formula changes are free; deploys and upgrades cost Energy.";
     root.append(tradeoffs);
     this.preview.setAttribute("aria-live", "polite");
     this.feedback.setAttribute("role", "status");
@@ -97,13 +118,13 @@ export class FormulaEditor {
     this.confirmation.hidden = true;
     const warning = document.createElement("p");
     warning.textContent =
-      "Apply the previewed build to Seven? Existing projectiles keep their original damage.";
+      "Apply the previewed build to the selected Digit? Existing projectiles keep their original damage.";
     this.confirmation.append(warning);
     this.button(this.confirmation, "Confirm formulas", () => {
       try {
-        this.digit.applyFormulas(this.draft);
+        this.session.setFormulas(this.draft);
         this.refresh();
-        this.feedback.textContent = "Build applied to Seven.";
+        this.feedback.textContent = "Build applied to the selected Digit.";
       } catch (e) {
         this.feedback.textContent = (e as Error).message;
       }
@@ -116,8 +137,8 @@ export class FormulaEditor {
       this.draft = { ...digit.formulas };
       this.refresh();
     });
-    document.querySelector("#game")!.after(root);
-    this.refresh();
+    document.querySelector(".battle-panel")!.after(root);
+    this.sync();
   }
   private button(
     parent: HTMLElement,
@@ -131,23 +152,46 @@ export class FormulaEditor {
     button.onclick = action;
     if (label) button.setAttribute("aria-label", label);
     parent.append(button);
+    return button;
   }
   private refresh() {
     this.confirmation.hidden = true;
     for (const [attribute, output] of this.expressions)
       output.value = this.draft[attribute] || "(empty)";
     try {
-      const next = previewFormulas(this.draft);
+      this.session.research.validate(this.draft);
+      const next = this.digit.preview(this.draft);
+      if (this.session.outcome !== "active")
+        throw new Error("Restart to edit a new expedition.");
       const fmt = (v: number) => v.toFixed(2);
       this.preview.textContent = `Results: damage ${fmt(next.results.damage)}, attacks/s ${fmt(next.results.speed)}, range ${fmt(next.results.range)}. Effective current → preview: damage ${fmt(this.digit.damage)} → ${fmt(next.damage)}; interval ${fmt(this.digit.attackInterval)} s → ${fmt(next.attackInterval)} s; range ${fmt(this.digit.range)} → ${fmt(next.range)}.`;
       this.feedback.textContent = "Valid build. Review and confirm to apply.";
       this.apply.disabled = false;
     } catch (error) {
       this.preview.textContent =
-        "Preview unavailable. Seven keeps the current build.";
+        "Preview unavailable. The selected Digit keeps its current build.";
       this.feedback.textContent = (error as Error).message;
       this.apply.disabled = true;
     }
+  }
+  private signature = "";
+  sync() {
+    const signature = JSON.stringify([
+      this.digit.damage,
+      this.digit.attackInterval,
+      this.digit.range,
+      [...this.session.research.unlocked],
+      this.session.outcome,
+    ]);
+    if (signature === this.signature) return;
+    this.signature = signature;
+    for (const b of this.element.querySelectorAll<HTMLButtonElement>(
+      "[data-discovery]",
+    ))
+      b.disabled = !this.session.research.unlocked.has(
+        b.dataset.discovery as import("../systems/ResearchSystem").Discovery,
+      );
+    this.refresh();
   }
   destroy() {
     this.element.remove();
