@@ -254,3 +254,17 @@ export const KINGDOM = {
 export const PROGRESSION = { startingEnergy: 240, maxDigits: 9 };
 export const SURGE = { duration: 6, cooldown: 25, multiplier: 1.8 };
 export const INTERMISSION = 30;
+
+/** A small secondary effect, independent of a tower's slotted damage bonus. */
+export const DEATH_BURST = {
+  radius: 90,
+  costFactor: 0.06,
+  minDamage: 4,
+  maxDamage: 18,
+};
+export function towerDeathDamage(cost: number) {
+  return Math.min(
+    DEATH_BURST.maxDamage,
+    Math.max(DEATH_BURST.minDamage, Math.round(cost * DEATH_BURST.costFactor)),
+  );
+}

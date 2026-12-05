@@ -75,7 +75,6 @@ export class BattleScene extends Phaser.Scene {
       (d) => {
         this.moving = d;
         this.placing = null;
-        this.ui.hideDigit();
         this.ui.toast(
           "Click a destination. Towers navigate around trees and rocks.",
         );
@@ -87,7 +86,7 @@ export class BattleScene extends Phaser.Scene {
             x: WORLD.viewWidth / 2,
             y: WORLD.viewHeight / 2,
           }),
-        project: (p) => this.project(p),
+        refresh: () => this.scale.refresh(),
       },
     );
     this.scale.refresh();
@@ -204,7 +203,6 @@ export class BattleScene extends Phaser.Scene {
       if (selected) {
         this.session.moveDigit(selected, point);
         this.moving = null;
-        this.ui.hideDigit();
         this.ui.toast("Route set. Drag empty ground to pan; scroll to zoom.");
       }
     } catch (e) {
@@ -292,7 +290,33 @@ export class BattleScene extends Phaser.Scene {
       this.accumulator += Math.min(delta / 1000, 0.25) * s.speed;
       while (this.accumulator >= 1 / 60) {
         for (const e of s.update(1 / 60)) {
-          if (e.type === "shot" && e.digit) {
+          if (e.type === "tower-explosion") {
+            const radius = e.radius ?? 90,
+              color = e.digit ? CLASSES[e.digit.kind].color : 0xf4bc76;
+            const ring = this.add
+              .circle(e.x, e.y, 12, color, 0.18)
+              .setStrokeStyle(2, color, 0.9);
+            this.tweens.add({
+              targets: ring,
+              scale: radius / 12,
+              alpha: 0,
+              duration: 340,
+              onComplete: () => ring.destroy(),
+            });
+            for (let i = 0; i < 6; i++) {
+              const angle = (i * Math.PI) / 3,
+                particle = this.add.circle(e.x, e.y, 4, color);
+              this.tweens.add({
+                targets: particle,
+                x: e.x + Math.cos(angle) * radius * 0.7,
+                y: e.y + Math.sin(angle) * radius * 0.7,
+                alpha: 0,
+                scale: 0.25,
+                duration: 300,
+                onComplete: () => particle.destroy(),
+              });
+            }
+          } else if (e.type === "shot" && e.digit) {
             const label = this.labels.get(e.digit);
             if (label)
               this.tweens.add({
@@ -487,7 +511,6 @@ export class BattleScene extends Phaser.Scene {
       g.fillRect(d.x - 24, d.y + 34, 48, 4);
       g.fillStyle(d.health / d.maxHealth > 0.4 ? c.color : 0xef9477);
       g.fillRect(d.x - 24, d.y + 34, (48 * d.health) / d.maxHealth, 4);
-      this.ui.positionMenu(d);
     }
     const ids = new Set(s.loot.items.map((i) => i.id));
     for (const [id, label] of this.lootLabels)

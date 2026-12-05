@@ -1,5 +1,10 @@
-import { CLASSES, ENEMIES, type DigitClass } from "../data/campaign";
-import { WORLD } from "../data/balance";
+import {
+  CLASSES,
+  ENEMIES,
+  DEATH_BURST,
+  towerDeathDamage,
+  type DigitClass,
+} from "../data/campaign";
 import { GameSession } from "../systems/GameSession";
 import type { Digit } from "../entities/Digit";
 import { tileCount } from "../systems/TileSystem";
@@ -8,10 +13,10 @@ import { button, el, icon, stat } from "./elements";
 export interface CameraControls {
   recenter: () => void;
   zoom: (direction: number) => void;
-  project: (p: { x: number; y: number }) => { x: number; y: number };
+  refresh: () => void;
 }
 export class GameUI {
-  readonly popup = el("aside", "digit-menu");
+  readonly popup = el("aside", "digit-menu tower-inspector");
   readonly workshop: Workshop;
   private hud = el("section", "hud");
   private controls = el("section", "world-controls");
@@ -31,6 +36,8 @@ export class GameUI {
   private layout = el("div", "battle-layout");
   private battlefield: HTMLElement;
   private pickup = el("p", "drop-notice");
+  private resizeObserver: ResizeObserver;
+  private resizeFrame = 0;
   private seenPickup = 0;
   private pickupUntil = 0;
   constructor(
@@ -133,7 +140,13 @@ export class GameUI {
     this.battlefield = document.querySelector("#game")!;
     this.battlefield.before(this.hud, this.controls, this.layout);
     this.layout.append(dock, this.battlefield);
-    this.battlefield.append(this.popup);
+    this.layout.append(this.popup);
+    this.popup.setAttribute("aria-label", "Tower preview");
+    this.resizeObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = requestAnimationFrame(() => camera.refresh());
+    });
+    this.resizeObserver.observe(this.battlefield);
     this.popup.hidden = true;
     this.workshop = new Workshop(game, restart, resurrect);
   }
@@ -152,56 +165,12 @@ export class GameUI {
     this.popupDigit = d;
     this.signature = "";
     this.popup.hidden = false;
+    this.layout.classList.add("inspecting");
     this.sync();
   }
   hideDigit() {
     this.popup.hidden = true;
-  }
-  positionMenu(d: Digit) {
-    if (this.popup.hidden || d !== this.popupDigit) return;
-    const canvas = this.battlefield.querySelector("canvas");
-    if (!canvas) return;
-    const p = this.camera.project(d),
-      width = canvas.clientWidth,
-      height = canvas.clientHeight,
-      x = (p.x / WORLD.viewWidth) * width,
-      y = (p.y / WORLD.viewHeight) * height;
-    this.popup.style.visibility =
-      x < 0 || x > width || y < 0 || y > height ? "hidden" : "visible";
-    const boxWidth = Math.min(240, width - 16);
-    this.popup.style.width = `${boxWidth}px`;
-    const boxHeight = this.popup.offsetHeight,
-      home = this.camera.project(WORLD.center),
-      hx = (home.x / WORLD.viewWidth) * width,
-      hy = (home.y / WORLD.viewHeight) * height;
-    const raw =
-      d.x < WORLD.center.x
-        ? [
-            [x - boxWidth - 38, y - 70],
-            [x + 38, y - 70],
-            [x - boxWidth / 2, y - boxHeight - 40],
-            [x - boxWidth / 2, y + 40],
-          ]
-        : [
-            [x + 38, y - 70],
-            [x - boxWidth - 38, y - 70],
-            [x - boxWidth / 2, y - boxHeight - 40],
-            [x - boxWidth / 2, y + 40],
-          ];
-    const positions = raw
-      .map(([left, top], i) => {
-        left = Math.max(8, Math.min(width - boxWidth - 8, left));
-        top = Math.max(8, Math.min(height - boxHeight - 8, top));
-        const coversHome =
-          hx > left - 50 &&
-          hx < left + boxWidth + 50 &&
-          hy > top - 50 &&
-          hy < top + boxHeight + 50;
-        return { left, top, score: i + (coversHome ? 1000 : 0) };
-      })
-      .sort((a, b) => a.score - b.score);
-    this.popup.style.left = `${positions[0].left}px`;
-    this.popup.style.top = `${positions[0].top}px`;
+    this.layout.classList.remove("inspecting");
   }
   sync() {
     const g = this.game;
@@ -289,7 +258,14 @@ export class GameUI {
           stat("speed", "Move speed", String(d.speed)),
           stat("tiles", "Collect radius", String(d.pickupRadius)),
         );
-        this.popup.append(stats);
+        this.popup.append(
+          stats,
+          el(
+            "small",
+            "muted",
+            `Death burst: ${towerDeathDamage(CLASSES[d.kind].cost)} damage · ${DEATH_BURST.radius} radius`,
+          ),
+        );
         if (d.kind !== "collector") {
           const modify = button(
             "Modify stats",
@@ -301,7 +277,6 @@ export class GameUI {
         this.popup.append(
           button("Move tower", () => {
             this.move(d);
-            this.hideDigit();
           }),
         );
       }
@@ -309,10 +284,11 @@ export class GameUI {
         this.healthLabel.textContent = `♥ ${Math.ceil(d.health)}/${d.maxHealth} HP`;
       const damage = this.popup.querySelector(".mini-stats .stat strong");
       if (damage) damage.textContent = String(Number(d.damage.toFixed(2)));
-      this.positionMenu(d);
     }
   }
   destroy() {
+    this.resizeObserver.disconnect();
+    cancelAnimationFrame(this.resizeFrame);
     this.workshop.destroy();
     this.popup.remove();
     this.hud.remove();

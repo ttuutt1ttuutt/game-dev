@@ -23,7 +23,7 @@ In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the defaul
 
 ## Map controls
 
-- **Click a tower** to inspect it. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks and the kingdom.
+- **Click a tower** to expand its stats and controls in the **right sidebar**. The inspector stays docked there while you pan or move the unit; its close button collapses it. On narrow screens it opens as a right-edge drawer. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks and the kingdom.
 - Tower drag-and-drop is disabled. **Dragging the map pans the camera**, even if the drag begins over a tower. It does not relocate the tower.
 - **Scroll over the map** to zoom in/out. The + / − controls provide an alternative. **⌖ Recenter kingdom** pans back to your home.
 - The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. Trees and rocks are real movement obstacles; leaves/shadows are decoration. The world is larger than the viewport but is finite.
@@ -38,7 +38,7 @@ The left **Digit shop** deploys units onto clear ground after you choose a class
 | Heavy 7     |     100 Energy |           7 |         50 |                36 | Slow, durable; ignores 75% of armour                |
 | Collector 8 | **250 Energy** |           0 |    **155** |           **155** | Fastest unit; gathers every item in its larger area |
 
-Towers have HP and can be destroyed. Collectors do not attack. Moving targets navigate static obstacles; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
+Towers have HP and can be destroyed. On combat death, a tower emits a small 90-radius explosion that damages nearby enemies but not friendly towers or the kingdom. Flat damage is `clamp(round(purchase cost × 0.06), 4, 18)`: Balanced 4, Rapid 5, Heavy 6, Collector 15. Slotted damage bonuses do not increase it. Each tower explodes once, and explosion kills use the normal reward/drop rules. Collectors do not attack. Moving targets navigate static obstacles; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
 
 ## Start with the package
 

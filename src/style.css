@@ -877,3 +877,83 @@ canvas {
     padding: 12px 8px;
   }
 }
+/* Tower inspection occupies a dedicated right-hand column, never a world-anchored popup. */
+.battle-layout {
+  grid-template-columns: 174px minmax(0, 1fr) 0;
+  column-gap: 16px;
+  transition: grid-template-columns 0.24s ease;
+}
+.battle-layout.inspecting {
+  grid-template-columns: 174px minmax(0, 1fr) 244px;
+}
+.tower-inspector {
+  position: static;
+  width: 244px;
+  max-width: 100%;
+  min-width: 0;
+  align-self: start;
+  margin: 0;
+  box-shadow: 0 8px 30px #05131740;
+  animation: inspector-open 0.22s ease-out;
+  transform-origin: right top;
+}
+.tower-inspector[hidden] {
+  display: none;
+}
+.tower-inspector .mini-stats {
+  gap: 6px;
+}
+.tower-inspector > button {
+  width: 100%;
+}
+@keyframes inspector-open {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scaleX(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 1100px) {
+  .battle-layout {
+    grid-template-columns: 150px minmax(0, 1fr) 0;
+    gap: 12px;
+  }
+  .battle-layout.inspecting {
+    grid-template-columns: 150px minmax(0, 1fr) 220px;
+  }
+  .tower-inspector {
+    width: 220px;
+  }
+}
+@media (max-width: 800px) {
+  .battle-layout,
+  .battle-layout.inspecting {
+    grid-template-columns: 115px minmax(0, 1fr);
+    gap: 8px;
+    position: relative;
+  }
+  .tower-inspector {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    width: min(244px, calc(100% - 130px));
+    max-width: none;
+    z-index: 4;
+  }
+}
+@media (max-width: 480px) {
+  .battle-layout,
+  .battle-layout.inspecting {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .tower-inspector {
+    right: 4px;
+    top: 4px;
+    width: calc(100% - 102px);
+    padding: 12px;
+  }
+}

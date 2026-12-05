@@ -1,5 +1,10 @@
 import { BALANCE, WORLD } from "../data/balance";
-import { ENEMIES, CLASSES } from "../data/campaign";
+import {
+  ENEMIES,
+  CLASSES,
+  DEATH_BURST,
+  towerDeathDamage,
+} from "../data/campaign";
 import { Digit } from "../entities/Digit";
 import { Enemy } from "../entities/Enemy";
 import type { Projectile } from "../entities/Projectile";
@@ -11,15 +16,18 @@ export type CombatEvent = {
     | "base-hit"
     | "pickup"
     | "tower-hit"
-    | "tower-defeat";
+    | "tower-defeat"
+    | "tower-explosion";
   x: number;
   y: number;
   enemy?: Enemy;
   digit?: Digit;
   amount?: number;
+  radius?: number;
   drop?: import("./TileSystem").Tile;
 };
 export class CombatSystem {
+  private exploded = new WeakSet<Digit>();
   digits: Digit[] = [new Digit()];
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
@@ -31,9 +39,47 @@ export class CombatSystem {
   get outcome() {
     return this.baseHealth <= 0 ? "lost" : "active";
   }
+  private damageEnemy(
+    enemy: Enemy,
+    amount: number,
+    events: CombatEvent[],
+    source?: Digit,
+  ) {
+    if (!enemy.alive) return;
+    enemy.health = Math.max(0, enemy.health - amount);
+    if (source?.alive) enemy.attackers.add(source);
+    events.push({ type: "hit", x: enemy.x, y: enemy.y, enemy, amount });
+    if (!enemy.alive) {
+      this.defeated++;
+      events.push({ type: "defeat", x: enemy.x, y: enemy.y, enemy });
+    }
+  }
+  private towerDeath(d: Digit, events: CombatEvent[]) {
+    if (this.exploded.has(d)) return;
+    this.exploded.add(d);
+    d.destination = null;
+    d.route = [];
+    const amount = towerDeathDamage(CLASSES[d.kind].cost);
+    events.push({ type: "tower-defeat", x: d.x, y: d.y, digit: d });
+    events.push({
+      type: "tower-explosion",
+      x: d.x,
+      y: d.y,
+      digit: d,
+      amount,
+      radius: DEATH_BURST.radius,
+    });
+    for (const enemy of this.enemies)
+      if (
+        enemy.alive &&
+        Math.hypot(enemy.x - d.x, enemy.y - d.y) <= DEATH_BURST.radius
+      )
+        this.damageEnemy(enemy, amount, events);
+  }
   update(dt: number, haste = 1): CombatEvent[] {
     if (this.baseHealth <= 0) return [];
     const events: CombatEvent[] = [];
+    for (const d of this.digits) if (!d.alive) this.towerDeath(d, events);
     // Movement resolves first so hunters use current tower positions.
     for (const d of this.digits) if (d.alive) d.move(dt);
     for (const e of this.enemies) {
@@ -100,16 +146,7 @@ export class CombatSystem {
               digit: d,
               amount,
             });
-            if (!d.alive) {
-              d.destination = null;
-              events.push({
-                type: "tower-defeat",
-                x: d.x,
-                y: d.y,
-                digit: d,
-                enemy: e,
-              });
-            }
+            if (!d.alive) this.towerDeath(d, events);
           }
         }
       } else {
@@ -163,18 +200,7 @@ export class CombatSystem {
           p.damage -
             ENEMIES[p.target.kind].armor * (1 - CLASSES[p.source.kind].pierce),
         );
-        p.target.health = Math.max(0, p.target.health - amount);
-        if (p.source.alive) p.target.attackers.add(p.source);
-        events.push({ type: "hit", x: p.target.x, y: p.target.y, amount });
-        if (!p.target.alive) {
-          this.defeated++;
-          events.push({
-            type: "defeat",
-            x: p.target.x,
-            y: p.target.y,
-            enemy: p.target,
-          });
-        }
+        this.damageEnemy(p.target, amount, events, p.source);
         return false;
       }
       p.x += ((p.target.x - p.x) * step) / distance;
