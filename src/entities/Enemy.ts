@@ -16,6 +16,12 @@ export class Enemy {
   attackClock = 0;
   speedBuff = 1;
   slowMultiplier = 1;
+  minusSlow = 0;
+  minusClock = 0;
+  applyMinusSlow() {
+    this.minusSlow = Math.min(0.75, this.minusSlow + 0.15);
+    this.minusClock = 4;
+  }
   damageBuff = 1;
   attackers = new Set<Digit>();
   route: Point[] = [];

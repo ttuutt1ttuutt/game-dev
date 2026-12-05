@@ -108,7 +108,11 @@ export class CombatSystem {
     // Movement resolves first so hunters use current tower positions.
     for (const d of this.digits) if (d.alive) d.move(dt);
     applyFormations(this.digits, this.formationRank);
-    for (const e of this.enemies) e.slowMultiplier = 1;
+    for (const e of this.enemies) {
+      e.minusClock = Math.max(0, e.minusClock - dt);
+      if (e.minusClock === 0) e.minusSlow = 0;
+      e.slowMultiplier = 1 - e.minusSlow;
+    }
     for (const field of this.iceFields) {
       const elapsed = Math.min(dt, field.remaining);
       for (const e of this.enemies)
@@ -171,9 +175,18 @@ export class CombatSystem {
       );
       const candidates =
         guardCandidates ??
-        (supports.length
+        (spec.attackRange >= 100 && supports.length
           ? supports
-          : [...e.attackers].filter(
+          : [
+              ...new Set([
+                ...e.attackers,
+                ...this.digits.filter(
+                  (d) =>
+                    d.alive &&
+                    Math.hypot(d.x - e.x, d.y - e.y) <= spec.attackRange + 20,
+                ),
+              ]),
+            ].filter(
               (d) => Math.hypot(d.x - e.x, d.y - e.y) < e.distanceToHome,
             ));
       const target = candidates.sort(
@@ -309,20 +322,38 @@ export class CombatSystem {
       if (target && d.cooldown <= 0) {
         d.aim = Math.atan2(target.y - d.y, target.x - d.x);
         if (d.kind === "lumberjack") {
-          this.damageEnemy(
-            target,
-            Math.max(1, d.damage - ENEMIES[target.kind].armor),
-            events,
-            d,
-          );
+          for (const victim of this.enemies) {
+            if (!victim.alive) continue;
+            const dx = victim.x - d.x,
+              dy = victim.y - d.y,
+              distance = Math.hypot(dx, dy);
+            const front =
+              distance === 0
+                ? 1
+                : (dx * Math.cos(d.aim) + dy * Math.sin(d.aim)) / distance;
+            if (
+              distance <= d.range + ENEMIES[victim.kind].radius &&
+              front >= Math.cos(Math.PI / 3)
+            ) {
+              this.damageEnemy(
+                victim,
+                Math.max(1, d.damage - ENEMIES[victim.kind].armor),
+                events,
+                d,
+              );
+              if (d.slowsOnHit) victim.applyMinusSlow();
+            }
+          }
           events.push({ type: "melee", x: target.x, y: target.y, digit: d });
         } else if (d.kind === "ice") {
           for (const e of this.enemies)
             if (
               e.alive &&
               Math.hypot(e.x - target.x, e.y - target.y) <= ICE.radius
-            )
+            ) {
               this.damageEnemy(e, d.damage, events, d);
+              if (d.slowsOnHit) e.applyMinusSlow();
+            }
           this.iceFields.push({
             x: target.x,
             y: target.y,
@@ -330,18 +361,31 @@ export class CombatSystem {
             clock: 0,
             source: d,
           });
-        } else
-          for (const muzzle of d.muzzles())
+        } else {
+          const pool = this.enemies
+            .filter(
+              (e) => e.alive && Math.hypot(e.x - d.x, e.y - d.y) <= d.range,
+            )
+            .sort((a, b) => a.distanceToHome - b.distanceToHome);
+          const muzzles = d.muzzles(),
+            count = d.dividesBullets ? d.volleySize : muzzles.length;
+          for (let i = 0; i < count; i++) {
+            const muzzle = muzzles[i % muzzles.length],
+              victim = d.dividesBullets ? pool[i % pool.length] : target;
             this.projectiles.push({
               x: muzzle.x,
               y: muzzle.y,
-              target,
-              damage: d.damage,
+              target: victim,
+              damage: d.damage / (d.dividesBullets ? count : 1),
               source: d,
+              divided: d.dividesBullets,
+              slowOnHit: d.slowsOnHit,
               bounceTargets: RICOCHET.targets[this.ricochetRank],
               bounceFraction: RICOCHET.fractions[this.ricochetRank],
-              visited: new Set([target]),
+              visited: new Set([victim]),
             });
+          }
+        }
         d.cooldown = d.attackInterval;
         const muzzle = d.muzzles()[0];
         events.push({ type: "shot", x: muzzle.x, y: muzzle.y, digit: d });
@@ -354,11 +398,12 @@ export class CombatSystem {
         step = BALANCE.projectileSpeed * dt;
       if (distance <= step) {
         const amount = Math.max(
-          1,
+          p.divided ? 0 : 1,
           p.damage -
             ENEMIES[p.target.kind].armor * (1 - CLASSES[p.source.kind].pierce),
         );
         this.damageEnemy(p.target, amount, events, p.source);
+        if (p.slowOnHit && p.target.alive) p.target.applyMinusSlow();
         if ((p.bounceTargets ?? 0) > 0) {
           const visited = p.visited ?? new Set([p.target]);
           const next = this.enemies
@@ -381,6 +426,8 @@ export class CombatSystem {
               y: p.target.y,
               target: next,
               source: p.source,
+              divided: p.divided,
+              slowOnHit: p.slowOnHit,
               damage: p.bounceDamage ?? p.damage * (p.bounceFraction ?? 0),
               bounceDamage:
                 p.bounceDamage ?? p.damage * (p.bounceFraction ?? 0),

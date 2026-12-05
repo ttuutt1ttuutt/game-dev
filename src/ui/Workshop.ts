@@ -1,5 +1,6 @@
 import {
   CLASSES,
+  NUMBER_BOXES,
   EXPERIENCE_SHOP,
   SUPPORT,
   WALL,
@@ -15,7 +16,6 @@ import {
   type Tile,
   type Recipe,
 } from "../systems/TileSystem";
-import { numberRange } from "../systems/LootSystem";
 import { ResearchMap } from "./ResearchMap";
 import { CalculatorView } from "./CalculatorView";
 import { button, el, icon, stat } from "./elements";
@@ -33,6 +33,7 @@ export class Workshop {
   private disposed = false;
   private digit?: Digit;
   private active: 0 | 1 | 2 = 0;
+  private shopResult = "";
   constructor(
     private game: GameSession,
     private restart: () => void,
@@ -184,7 +185,9 @@ export class Workshop {
       el(
         "p",
         "muted",
-        `Base ${CLASSES[d.kind].damage} + equation bonus. Damage input limit: ${this.game.damageInputCap}. Upgrade the limit at the kingdom.`,
+        d.dividesBullets
+          ? `Base ${CLASSES[d.kind].damage} + first digit, shared across the right digit’s bullets. First-digit limit: ${this.game.damageInputCap}.`
+          : `Base ${CLASSES[d.kind].damage} + equation bonus. Damage input limit: ${this.game.damageInputCap}. Upgrade the limit at the kingdom.`,
       ),
     );
     const grid = el("div", "expression-grid");
@@ -243,13 +246,24 @@ export class Workshop {
       grid.append(wrap);
     }
     const result = el("output", "expression-result");
-    result.setAttribute("aria-label", "Damage addition");
+    result.setAttribute(
+      "aria-label",
+      d.dividesBullets ? "Damage per shot" : "Damage addition",
+    );
     result.append(
-      el("small", "", "DAMAGE +"),
+      el("small", "", d.dividesBullets ? "DAMAGE / SHOT" : "DAMAGE +"),
       el(
         "strong",
         "",
-        d.result === null ? "" : String(Number(d.result.toFixed(3))),
+        d.result === null
+          ? ""
+          : String(
+              Number(
+                (d.dividesBullets ? d.damage / d.volleySize : d.result).toFixed(
+                  3,
+                ),
+              ),
+            ),
       ),
     );
     grid.append(result);
@@ -257,6 +271,18 @@ export class Workshop {
       grid,
       stat("damage", "Total damage", String(Number(d.damage.toFixed(2)))),
     );
+    if (d.dividesBullets)
+      this.content.append(
+        el(
+          "p",
+          "muted",
+          `${d.volleySize} bullets × ${(d.damage / d.volleySize).toFixed(2)} damage = ${d.damage} total. Base damage + first digit; bullets share nearby targets or focus one enemy.`,
+        ),
+      );
+    if (d.slowsOnHit)
+      this.content.append(
+        el("p", "muted", "Hits slow by 15% for 4 seconds; stacks cap at 75%."),
+      );
     const error = this.game.gridError(d);
     this.content.append(
       el(
@@ -489,6 +515,7 @@ export class Workshop {
   }
   openExperienceShop(origin?: DOMRect) {
     this.show("Experience shop", origin);
+    this.shopResult = "";
     this.renderExperienceShop();
   }
   private renderExperienceShop() {
@@ -498,7 +525,7 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "Experience pickups must be collected in the world. Numbers 1–5 cost 10–22 XP. Addition costs 15 XP; minus costs 20 XP. Larger numbers and advanced symbols cost more.",
+        "Buy T1–T4 number lootboxes for random numbers in their listed range. Bonus symbols can be any symbol, including locked ones; research is still needed to equip them.",
       ),
     );
     const ability = el("section", "upgrade-card");
@@ -528,38 +555,42 @@ export class Workshop {
       this.game.outcome === "lost";
     ability.append(unlock);
     this.content.append(ability);
-    const section = el("section", "upgrade-card");
-    section.append(el("h3", "", "Number tiles"));
-    const choice = el("select");
-    choice.setAttribute("aria-label", "Number tile to buy");
-    const max = numberRange(Math.max(1, this.game.waves.index + 1)).max;
-    for (let n = 1; n <= max; n++) {
-      const option = el("option", "", String(n));
-      option.value = String(n);
-      choice.append(option);
+    if (this.shopResult) {
+      const notice = el("p", "shop-result", this.shopResult);
+      notice.setAttribute("role", "status");
+      this.content.append(notice);
     }
-    const buy = button(
-      "",
-      () => {
-        const n = Number(choice.value);
-        this.confirm(
-          `Buy number ${n} for ${this.game.numberCost(n)} experience?`,
-          () => this.game.buyTile(n),
-          () => this.renderExperienceShop(),
-        );
-      },
-      "primary",
-    );
-    const sync = () => {
-      const cost = this.game.numberCost(Number(choice.value));
-      buy.textContent = `Buy number · ${cost} XP`;
+    const boxes = el("section", "number-box-shop");
+    for (const box of NUMBER_BOXES) {
+      const card = el("section", "upgrade-card");
+      const cost = this.game.numberBoxCost(box.tier);
+      card.append(
+        el("h3", "", `T${box.tier} number lootbox`),
+        el(
+          "p",
+          "muted",
+          `One random number ${box.min}–${box.max} · ${(box.symbolChance * 100).toFixed(1)}% chance of one extra random symbol.`,
+        ),
+      );
+      const buy = button(
+        `Buy T${box.tier} box · ${cost} XP`,
+        () =>
+          this.confirm(
+            `Spend ${cost} XP for a random ${box.min}–${box.max} number? Bonus symbol chance: ${(box.symbolChance * 100).toFixed(1)}%.`,
+            () => {
+              const prize = this.game.buyNumberBox(box.tier);
+              this.shopResult = `T${box.tier} opened · number ${prize.number}${prize.symbol ? ` + bonus ${prize.symbol} symbol` : ""}`;
+            },
+            () => this.renderExperienceShop(),
+          ),
+        "primary",
+      );
       buy.disabled =
         this.game.experience < cost || this.game.outcome === "lost";
-    };
-    choice.onchange = sync;
-    sync();
-    section.append(choice, buy);
-    this.content.append(section);
+      card.append(buy);
+      boxes.append(card);
+    }
+    this.content.append(boxes);
     const symbols = el("section", "upgrade-card");
     symbols.append(el("h3", "", "Symbol tiles"));
     for (const symbol of ["+", "−", "×", "÷", "^"] as const) {

@@ -8,7 +8,14 @@ export type BoxContents = {
 };
 export type Loot =
   | { id: number; x: number; y: number; kind: "experience"; amount: number }
-  | { id: number; x: number; y: number; kind: "tile"; tile: Tile }
+  | {
+      id: number;
+      x: number;
+      y: number;
+      kind: "tile";
+      tile: Tile;
+      availableIn?: number;
+    }
   | { id: number; x: number; y: number; kind: "package" }
   | {
       id: number;
@@ -29,13 +36,19 @@ export class LootSystem {
   ];
   private next = 2;
   constructor(private random: () => number = Math.random) {}
-  tile(point: Point, tile: Tile) {
+  update(dt: number) {
+    for (const item of this.items)
+      if (item.kind === "tile" && item.availableIn)
+        item.availableIn = Math.max(0, item.availableIn - dt);
+  }
+  tile(point: Point, tile: Tile, availableIn = 0) {
     this.items.push({
       id: this.next++,
       x: point.x,
       y: point.y,
       kind: "tile",
       tile,
+      availableIn,
     });
   }
   experience(point: Point, amount: number) {

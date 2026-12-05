@@ -49,8 +49,6 @@ export class CalculatorSystem {
     const factor = this.owner.research.calculatorFactor;
     let outputs: number[], scale: number;
     if (mode === "split") {
-      if (!this.owner.research.unlocked.has("split"))
-        throw new Error("Research Divide a digit first.");
       const n = this.grid[0];
       if (n === null || this.grid[1] !== "−")
         throw new Error(

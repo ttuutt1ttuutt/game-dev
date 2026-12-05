@@ -13,14 +13,14 @@ test("base damage is 3/5/8, collector is noncombat, movement is class-specific",
   assert.ok(new Digit("rapid").speed > new Digit().speed);
   assert.ok(new Digit().speed > new Digit("heavy").speed);
 });
-test("enemies ignore unprovoking nearby towers and walk toward kingdom", () => {
+test("melee enemies ignore unprovoking towers beyond contact distance and walk toward kingdom", () => {
   const c = new CombatSystem();
   c.digit.cooldown = 100;
-  const e = new Enemy("basic", { x: c.digit.x - 30, y: c.digit.y });
+  const e = new Enemy("basic", { x: c.digit.x - 80, y: c.digit.y });
   c.enemies = [e];
   c.update(0.1);
   assert.equal(c.digit.health, c.digit.maxHealth);
-  assert.ok(e.x > c.digit.x - 30);
+  assert.ok(e.x > c.digit.x - 80);
 });
 test("a real hit provokes retaliation only while the attacker is closer than kingdom", () => {
   const c = new CombatSystem(),
@@ -44,7 +44,7 @@ test("a real hit provokes retaliation only while the attacker is closer than kin
 test("enemies remain alive at the kingdom and repeatedly deal smaller damage on cooldown", () => {
   const c = new CombatSystem();
   c.digits = [];
-  const e = new Enemy("basic", { x: WORLD.center.x - 54, y: WORLD.center.y });
+  const e = new Enemy("basic", { x: WORLD.center.x - 45, y: WORLD.center.y });
   c.enemies = [e];
   c.update(0);
   assert.equal(c.enemies.length, 1);

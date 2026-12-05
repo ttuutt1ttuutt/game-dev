@@ -23,11 +23,11 @@ In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the defaul
 
 ## Map controls
 
-- **Click a tower** to expand a compact stats panel **over the upper-right corner of the map**. Opening it keeps the map dimensions and camera unchanged. Close it with ×, or press **Move tower** to dismiss it and choose a destination. On narrow screens the panel scrolls within the map height. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks and the kingdom.
+- **Click a tower** to expand a compact stats panel **over the upper-right corner of the map**. Opening it keeps the map dimensions and camera unchanged. Close it with ×, or press **Move tower** to dismiss it and choose a destination. On narrow screens the panel scrolls within the map height. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks, water and the kingdom. Clicking an obstacle orders the tower to a reachable clear spot beside it.
 - **Right-click towers** to toggle them into a movement group without opening previews. **Right-drag** draws a selection box. **Left-click clear ground** to give the group spaced, reachable destinations; Escape clears the selection. Group commands validate every route before moving any unit.
 - Tower drag-and-drop is disabled. **Dragging the map pans the camera**, even if the drag begins over a tower. It does not relocate the tower.
 - **Scroll over the map** to zoom in/out. The + / − controls provide an alternative. **⌖ Recenter kingdom** pans back to your home.
-- The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. Trees and rocks are real movement obstacles; leaves/shadows are decoration. The world is larger than the viewport but is finite.
+- The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. The lighter forest, ponds, small lake and short river are real movement obstacles; leaves/shadows are decoration. Collision footprints are slightly smaller than the artwork. The world is larger than the viewport but is finite.
 - **Pause** freezes simulation, while **1× → 2× → 4× → 8×** cycles simulation speed. Previews also pause and restore the prior pause state. Speed affects movement, combat, loot collection, wave timers and cooldowns.
 
 The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The initial nine-unit limit includes support units; kingdom upgrades and each conquered rival kingdom add two spaces. Movement is free and uses class-specific speed, not dragging.
@@ -42,7 +42,7 @@ The left **Digit shop** deploys units onto clear ground after you choose a class
 | Healer 6      | 250 Energy |           0 |         75 | Heals allies 5% and kingdom 2% every 3 seconds, within 180          |
 | Ice Blaster 4 | 200 Energy |           2 |         65 | Short-range snow burst every 3.5 seconds; 85-radius frost field     |
 
-Shooters have visible aiming barrels and bullets originate at the muzzle. The model supports multiple barrels for future upgrades. Ice fields last four seconds, slow enemies by 50% and deal 1.5 damage per second. Support healing uses maximum HP, cannot revive units and excludes the healer itself.
+Shooters have grey rectangular barrels drawn beneath their bodies. Barrel roots overlap the hull and follow its hover position; bullets originate at the muzzle. The model supports multiple barrels for future upgrades. Ice fields last four seconds, slow enemies by 50% and deal 1.5 damage per second. Support healing uses maximum HP, cannot revive units and excludes the healer itself.
 
 Towers have HP and can be destroyed. On combat death, a tower emits a small 90-radius explosion that damages nearby enemies but not friendly towers or the kingdom. Flat damage is `clamp(round(purchase cost × 0.06), 3, 18)`: Rapid 3, Balanced 4, Heavy 5, Ice Blaster 12, Collector 7, Healer 15. Slotted damage bonuses do not increase it. Each tower explodes once, and explosion kills use the normal reward/drop rules. Collectors and Healers do not attack. Moving towers navigate static obstacles and placed walls; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
 
@@ -50,7 +50,7 @@ Towers have HP and can be destroyed. On combat death, a tower emits a small 90-r
 
 The starting bag is empty. A **starter package sits to the left of the kingdom**, close to your free Balanced 5. Select your tower, click the package location and let it walk close enough to break it open.
 
-The package contains **ten number tiles**, all from **1–7** (one of each plus three random extras), **four + symbols**, **one − symbol** and **40 XP**. Addition and subtraction are available immediately. Multiplication, division and exponents require research, even when their symbol tiles are owned. Every fresh expedition, including resurrection, starts with a new package.
+The package contains **ten number tiles**, all from **1–7** (one of each plus three random extras), **four + symbols**, **one − symbol** and **40 XP**. Addition and subtraction are available immediately. **Multiplication and division** are unlocked together by one discovery. Exponents require their own discovery, even when the symbol tile is owned. Calculator splitting is available from the start. Every fresh expedition, including resurrection, starts with a new package.
 
 ## Physical loot and experience
 
@@ -64,9 +64,18 @@ Neither is granted until a living tower is in collection range. Move a tower to 
 
 Experience is a **shared spendable currency**, not automatic per-tower levelling. Energy rewards still arrive on kills; Research Points still arrive on wave completion. The HUD shows all currencies separately.
 
-Open **Experience shop** to buy tiles with collected XP. Numbers **1–5 cost 10, 13, 16, 19 and 22 XP**. Larger numbers cost `22 + 5 × (value − 5)` XP, and available values expand with level. **+ costs 15 XP**, **− costs 20 XP**, ×/÷ cost **150 XP**, and ^ costs **300 XP**. Purchases require confirmation; owning a locked symbol does not bypass research. Number-shop discounts subtract 1 XP per researched tier, with a minimum price of 1 XP.
+Open **Experience shop** for **number lootboxes**, replacing direct number purchases. Each purchase immediately grants one uniformly random number and may also grant one random symbol. Bonus symbols can be **+, −, ×, ÷ or ^**, regardless of research; research is still required to equip locked operators.
 
-When a tower is destroyed, its slotted tiles drop onto the ground for another unit to collect. Shots already in flight can still land after the shooter dies.
+| Box | Number range | XP price | Extra symbol chance |
+| --- | ------------ | -------: | ------------------: |
+| T1  | 1–5          |       15 |                0.4% |
+| T2  | 6–10         |       35 |                0.6% |
+| T3  | 11–15        |       65 |                0.8% |
+| T4  | 16–20        |      100 |                1.0% |
+
+**Tile economy** reduces each box price by 1 XP per rank (minimum 1). Individual symbols remain available: **+ 15 XP**, **− 20 XP**, **×/÷ 150 XP**, **^ 300 XP**. Purchases show odds and require confirmation, then display the result. Numbers above 20 still come from enemy loot or calculator results.
+
+When a tower is destroyed, **all equipped tiles** scatter as separate ground items, including duplicate numbers. They have a brief 0.35-second landing delay before collection. Nothing is lost to a random death-drop roll. Shots already in flight can still land after the shooter dies.
 
 ## Modify stats: damage only
 
@@ -78,7 +87,11 @@ Drag number/symbol tiles from the inventory onto matching slots. Tiles stay in t
 
 Tiles are **reserved while slotted, not consumed**. Equal operands require two owned copies. Slot swaps and returns do not duplicate tiles. Incomplete grids leave the result empty and give no bonus. Invalid/negative/over-limit expressions also give no bonus and explain the problem, while retaining the tiles so you can rearrange them.
 
-A valid result **adds to raw base damage**. For example, a Balanced 5 with `2 + 3 = 5` deals **5 base + 5 addition = 10**, rather than replacing base damage. Attack rate, movement and range are not changed by this grid. Number tiles remain integers 1–50; expression results can include fractions if valid. Safe parsing never executes player code.
+For +, −, × and ^, a valid result **adds to raw base damage**. For example, a Balanced 5 with `2 + 3 = 5` deals **5 base + 5 addition = 10**, rather than replacing base damage. On projectile shooters, **A ÷ N** instead fires **N bullets** whose **total damage is base damage + A**. The first digit must fit the damage-input cap. Each bullet deals `(base + A) / N` before armour. Bullets spread across enemies in range or all focus the sole target. Fractional packets retain their exact total instead of rounding up to one damage. Ice and melee units retain the arithmetic division addition.
+
+With **Subzero subtraction** researched, valid minus equations also apply **15% movement slow per hit for four seconds**, stacking to **75% reduction**. New hits refresh the duration. Slow effects on bullets survive the shooter's death. Ice and minus use the stronger reduction, rather than multiplying past the cap.
+
+Attack rate, movement and range are not changed by this grid. Number tiles remain integers 1–50; expression results can include fractions if valid. Safe parsing never executes player code.
 
 ## Kingdom and global upgrades
 
@@ -94,21 +107,21 @@ The kingdom has a **200-radius inner aura** and a **400-radius outer aura**. At 
 
 **Discoveries** opens a connected research map. Drag to pan; the mouse wheel zooms around the cursor instead of scrolling vertically. The + / − buttons also zoom (25%–200%). Selecting a node shows its prerequisites, cost and effect. Stage I discoveries cost **1–2 RP**, stage II **2–3 RP**, and each further stage adds one to that range. Repeated discovery names use **Roman numerals**. Repeatable branches extend as you purchase tiers:
 
-- **Multiplication → Division → Exponents → Applied mathematics** (repeatable +1 damage-input cap).
-- **Multiplication → Divide a digit → Precise calculation** (repeatable calculator cost reduction).
+- **Multiplication and division → Exponents → Applied mathematics** (repeatable +1 damage-input cap).
+- **Multiplication and division → Subzero subtraction → Precise calculation** (repeatable calculator cost reduction). Calculator splitting is a default ability, not a purchased discovery.
 - **Experience echoes** adds a separate 10% kill roll for an extra physical 1-XP bob; branches into **Tile economy** (−1 number-shop XP cost per tier) and **Collector windfall** (initial 2% chance to collect +3 XP per bob).
 - **Stronger allies** gives each connected group of three nearby towers +1 base damage and +0.1 shots/second. A grey-yellow aura indicates the formation; links reach 135 units. Repeatable formation research strengthens the bonus.
 - **Healing Paradise** gives all existing and future towers **+10 maximum HP**, adding 10 current HP to living towers when researched. Its **Safe and sound I–IV** branch boosts every healing amount by **2% / 4% / 6% / 8%** in total (multipliers 1.02–1.08). Its other branch unlocks the **400 / 600 / 800 HP wall tiers**. Wall HP uses these tiers, without flat +10 HP bonuses.
 
 **Calculator** creates owned number tiles independently of tower damage grids. Drag tiles from the inventory into matching slots, drag number slots onto each other to swap, or drag slotted tiles down into the inventory to return them. Clicking tiles and using × remain available. The merge/split action has adjacent **Energy cost / owned** and **XP cost / owned** counters. Merge two numbers with an unlocked symbol into a whole-number tile from 1–50. Inputs are consumed, while the symbol stays reserved and reusable. Energy and XP costs increase with operand/result values and operation tier; the preview shows both prices before confirmation. Incomplete, invalid or unaffordable calculations consume nothing.
 
-With **Divide a digit**, split mode consumes one tile and uses a minus symbol with a selected subtraction value: **7 − 3 produces 4 and 3**, **14 − 2 produces 12 and 2**. Both outputs must be positive. The minus symbol remains reusable. Return reserved tiles using their × buttons; calculator slots are lost on defeat or resurrection unless returned to the bag and deposited in safe inventory first.
+Available by default, **Divide a digit** split mode consumes one tile and uses a minus symbol with a selected subtraction value: **7 − 3 produces 4 and 3**, **14 − 2 produces 12 and 2**. Both outputs must be positive. The minus symbol remains reusable. Return reserved tiles using their × buttons; calculator slots are lost on defeat or resurrection unless returned to the bag and deposited in safe inventory first.
 
 Pages expand smoothly from their opening control over a darkened background, including when switching previews. Reduced-motion preferences are respected. Stats use distinct colours: red damage, gold experience, mint Energy, purple Research Points and blue range/speed.
 
 ## Enemies and endless waves
 
-Enemies first hunt the nearest living **Collector or Healer** when it is closer than the kingdom, even without being provoked. Otherwise they head for the kingdom, subject to the existing attacker rule. A projectile hit records its attacker. An enemy switches towards a living tower that actually hit it **only when that tower is closer than the kingdom**; it checks distances again as positions change. Ordinary shooters still need to provoke an enemy to draw it away from the kingdom.
+**Ranged enemies** first hunt the nearest living **Collector or Healer** when it is closer than the kingdom, even without being provoked. Melee enemies no longer pursue distant support units automatically; they engage nearby units at contact distance or retaliate against attackers. Territorial guards retain their defense boundary. Otherwise they head for the kingdom, subject to the existing attacker rule. A projectile hit records its attacker. An enemy switches towards a living tower that actually hit it **only when that tower is closer than the kingdom**; it checks distances again as positions change. Ordinary shooters still need to provoke an enemy to draw it away from the kingdom.
 
 At the kingdom, an enemy **stays alive and repeatedly attacks** on its cooldown. Each kingdom hit is deliberately smaller than its tower attack. Defenders must kill it; reaching the kingdom no longer makes it disappear or automatically completes its wave. Nearby Herald/Crown auras still buff enemies. Bosses retain charging, area strikes and aura roles, with distinct health bars.
 
@@ -118,7 +131,7 @@ Waves auto-start after a **30-second interval** once the previous wave is cleare
 
 ## Lumberjacks, forests and conquest
 
-The **Lumberjack** costs **60 Energy**, has **190 HP**, and deals **4 melee damage** once per second within 64 units. Click a tree to assign a clear approach position. When no enemy is in melee range, it automatically cuts a nearby tree. Trees have **30 HP**; each slice deals 4 damage and costs **4 Energy**. The final slice leaves **2–4 physical XP** at the stump. With less than 4 Energy, it stops cutting and continues fighting enemies. Felled trees stop blocking routes and regenerate after **120 simulation seconds**, waiting if a unit or wall occupies the trunk. The forest and research bonuses reset with the expedition.
+The **Lumberjack** costs **60 Energy**, has **190 HP**, and deals **4 melee damage** once per second in a **120° forward cone** within 64 units plus the victim’s collision radius. Rear and distant enemies are spared. Click a tree to assign a clear approach position. When no enemy is in melee range, it automatically cuts a nearby tree. Trees have **30 HP**; each slice deals 4 damage and costs **4 Energy**. The final slice leaves **2–4 physical XP** at the stump. With less than 4 Energy, it stops cutting and continues fighting enemies. Felled trees stop blocking routes and regenerate after **120 simulation seconds**, waiting if a unit or wall occupies the trunk. The forest and research bonuses reset with the expedition.
 
 Two rival kingdoms stand at **(550, 450)** in the northwest and **(2650, 1950)** in the southeast. Each has **850 HP** and five strong **Sentinels**. Guards defend a **240-radius territory**, attack approaching allies and return to their posts rather than chasing outside the area. Click a rival kingdom with a selected tower to approach within attack range, or move a group nearby. Send allies there to destroy the kingdom; conquest pays **3 Research Points, 150 XP and +2 tower capacity**, exactly once. Surviving defenders disperse. Remote guards and kingdoms do not block wave completion. Conquests reset on resurrection.
 
@@ -132,7 +145,7 @@ Two rival kingdoms stand at **(550, 450)** in the northwest and **(2650, 1950)**
 
 Enemies attack walls blocking their planned route and continue once the wall falls. Friendly towers replan around newly placed walls, and paths reopen when walls are destroyed. **Healing Paradise → Reinforced walls → Steel walls → Citadel walls** research unlocks **400 / 600 / 800 HP** versions for **175 / 250 / 350 Energy** each. Existing walls retain their original health. Walls reset on resurrection.
 
-Each wave start independently has a **25% chance** to spawn a blue **supply lootbox** at a random reachable clear location. The roll happens once for manual and automatic starts. Move a tower into collection range to open it. Level 1 boxes contain **3 numbers, 1 symbol and 13 XP**, less than the starter package. Number and symbol counts and XP increase with wave level (up to 20 numbers and 8 symbols). Symbols are selected only from discoveries already unlocked when the box spawns. Unopened boxes stay on the ground and are lost on resurrection.
+Each wave start independently has a **25% chance** to spawn a blue **supply lootbox** at a random reachable clear location. The roll happens once for manual and automatic starts. A distinct **supply-drop banner** announces every successful drop with its map coordinates and stays visible for ten seconds, independently of other status messages. Move a tower into collection range to open it. Level 1 boxes contain **3 numbers, 1 symbol and 13 XP**, less than the starter package. Number and symbol counts and XP increase with wave level (up to 20 numbers and 8 symbols). Symbols are selected only from discoveries already unlocked when the box spawns. Unopened boxes stay on the ground and are lost on resurrection.
 
 ## New expedition, failure and resurrect
 

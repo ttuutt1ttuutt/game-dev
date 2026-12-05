@@ -125,7 +125,6 @@ const enemy = (
 ): EnemySpec => ({
   armor: 0,
   reward: 12,
-  radius: 12,
   damage: 8,
   attackInterval: 1.35,
   attackRange: 34,
@@ -135,6 +134,7 @@ const enemy = (
   auraDamage: 1,
   splash: 0,
   ...data,
+  radius: (data.radius ?? 12) * 0.9,
 });
 export const ENEMIES = {
   fortress: enemy({
@@ -310,8 +310,6 @@ export const LOOT = {
   symbolChance: 0.005,
 };
 export const EXPERIENCE_SHOP = {
-  numberCost: (value: number) =>
-    value <= 5 ? 7 + value * 3 : 22 + (value - 5) * 5,
   symbolCost: (symbol: string) =>
     symbol === "+" ? 15 : symbol === "−" ? 20 : symbol === "^" ? 300 : 150,
 };
@@ -380,3 +378,10 @@ export const RICOCHET = {
   fractions: [0, 0.25, 0.5],
   targets: [0, 1, 2],
 };
+
+export const NUMBER_BOXES = [
+  { tier: 1, min: 1, max: 5, cost: 15, symbolChance: 0.004 },
+  { tier: 2, min: 6, max: 10, cost: 35, symbolChance: 0.006 },
+  { tier: 3, min: 11, max: 15, cost: 65, symbolChance: 0.008 },
+  { tier: 4, min: 16, max: 20, cost: 100, symbolChance: 0.01 },
+] as const;

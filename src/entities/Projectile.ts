@@ -6,6 +6,8 @@ export interface Projectile {
   target: Enemy;
   damage: number;
   source: Digit;
+  divided?: boolean;
+  slowOnHit?: boolean;
   bounceTargets?: number;
   bounceFraction?: number;
   bounceDamage?: number;

@@ -73,11 +73,16 @@ test("experience shop charges shared XP and cannot mint unaffordable tiles", () 
   const g = new GameSession();
   assert.throws(() => g.buyTile(1));
   g.experience = 1000;
-  g.buyTile(1);
-  assert.equal(g.experience, 990);
-  assert.equal(g.tiles.bag["n:1"], 1);
+  g.buyNumberBox(1);
+  assert.equal(g.experience, 985);
+  assert.equal(
+    Object.entries(g.tiles.bag)
+      .filter(([key]) => key.startsWith("n:"))
+      .reduce((sum, [, n]) => sum + n, 0),
+    1,
+  );
   g.buyTile("+");
-  assert.equal(g.experience, 975);
+  assert.equal(g.experience, 970);
   assert.equal(g.tiles.bag["s:+"], 1);
   assert.throws(() => g.buyTile(50));
 });

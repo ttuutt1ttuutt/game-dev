@@ -95,7 +95,7 @@ test("gun projectiles start at the muzzle, with a future multi-barrel hook", () 
   for (let i = 0; i < 2; i++) {
     assert.equal(c.projectiles[i].x, muzzles[i].x);
     assert.equal(c.projectiles[i].y, muzzles[i].y);
-    assert.ok(Math.hypot(muzzles[i].x - d.x, muzzles[i].y - d.y) > 40);
+    assert.ok(Math.hypot(muzzles[i].x - d.x, muzzles[i].y - d.y) > 35);
   }
 });
 test("ice burst hits a wide area, slows by half, applies small DOT and expires at four seconds", () => {

@@ -1,6 +1,6 @@
 import type { Point } from "../data/balance";
 export class Wall {
-  static readonly radius = 23;
+  static readonly radius = 21;
   health: number;
   constructor(
     public x: number,

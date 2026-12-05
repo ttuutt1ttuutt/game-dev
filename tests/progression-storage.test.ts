@@ -4,7 +4,7 @@ import { GameSession } from "../src/systems/GameSession";
 import { LootSystem } from "../src/systems/LootSystem";
 import { loadInventory } from "../src/systems/InventoryStore";
 import { tileCount } from "../src/systems/TileSystem";
-import { EXPERIENCE_SHOP } from "../src/data/campaign";
+import { EXPERIENCE_SHOP, NUMBER_BOXES } from "../src/data/campaign";
 import { NAVIGATION } from "../src/systems/NavigationSystem";
 import { Enemy } from "../src/entities/Enemy";
 
@@ -130,17 +130,13 @@ test("boss kills always leave large physical XP rewards, three numbers and two s
 });
 
 test("small numbers and basic signs are affordable and larger numbers still scale", () => {
-  for (let n = 1; n <= 5; n++)
-    assert.ok(
-      EXPERIENCE_SHOP.numberCost(n) >= 10 &&
-        EXPERIENCE_SHOP.numberCost(n) <= 25,
-    );
+  assert.ok(NUMBER_BOXES[0].cost >= 10 && NUMBER_BOXES[0].cost <= 25);
   for (const s of ["+", "−"])
     assert.ok(
       EXPERIENCE_SHOP.symbolCost(s) >= 10 &&
         EXPERIENCE_SHOP.symbolCost(s) <= 25,
     );
-  assert.ok(EXPERIENCE_SHOP.numberCost(50) > EXPERIENCE_SHOP.numberCost(5));
+  assert.ok(NUMBER_BOXES[3].cost > NUMBER_BOXES[0].cost);
 });
 
 test("kingdom capacity upgrades permit deployment beyond nine and charge increasing Energy atomically", () => {

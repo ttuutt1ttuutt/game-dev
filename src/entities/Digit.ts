@@ -18,6 +18,7 @@ export class Digit {
   aim = 0;
   barrelCount = 1;
   bonusHealth = 0;
+  minusSlowEnabled = false;
   formationDamage = 0;
   formationRate = 0;
   formationActive = false;
@@ -53,6 +54,7 @@ export class Digit {
   get result(): number | null {
     if (this.grid.some((t) => t === null)) return null;
     try {
+      if (this.grid[1] === "÷" && this.grid[0]! > this.inputCap) return null;
       const v = validateRecipe(
         this.grid as [
           number,
@@ -65,10 +67,30 @@ export class Digit {
       return null;
     }
   }
+  get dividesBullets() {
+    return (
+      this.result !== null &&
+      this.grid[1] === "÷" &&
+      !["ice", "lumberjack", "collector", "healer"].includes(this.kind)
+    );
+  }
+  get volleySize() {
+    return this.dividesBullets ? this.grid[2]! : 1;
+  }
+  get slowsOnHit() {
+    return (
+      this.minusSlowEnabled && this.grid[1] === "−" && this.result !== null
+    );
+  }
   get damage() {
     return this.kind === "collector" || this.kind === "healer"
       ? 0
-      : CLASSES[this.kind].damage + this.formationDamage + (this.result ?? 0);
+      : CLASSES[this.kind].damage +
+          this.formationDamage +
+          (this.dividesBullets ? this.grid[0]! : (this.result ?? 0));
+  }
+  get hoverY() {
+    return this.y - (this.destination ? 7 : 0);
   }
   muzzles(angle = this.aim) {
     const forward = { x: Math.cos(angle), y: Math.sin(angle) },
@@ -78,14 +100,14 @@ export class Digit {
       (_, i) => {
         const offset = (i - (this.barrelCount - 1) / 2) * 9;
         return {
-          x: this.x + forward.x * 42 + side.x * offset,
-          y: this.y + forward.y * 42 + side.y * offset,
+          x: this.x + forward.x * 38 + side.x * offset,
+          y: this.hoverY + forward.y * 38 + side.y * offset,
         };
       },
     );
   }
   setDestination(point: Point) {
-    const route = this.navigation.findPath(this, point, 27, true);
+    const route = this.navigation.findPath(this, point, 24, true);
     if (!route.length) throw new Error("No clear route to that location.");
     this.destination = { ...point };
     this.route = route;

@@ -90,7 +90,7 @@ export class CalculatorView {
         "muted",
         this.mode === "merge"
           ? "Use two number tiles and a reusable symbol to create one final number tile."
-          : "Divide a digit research is required. Subtract a value to split one number into the remainder and the subtracted value. For example, 7 − 3 yields 4 and 3.",
+          : "Splitting is available by default. Subtract a value to split one number into the remainder and the subtracted value. For example, 7 − 3 yields 4 and 3.",
       ),
     );
     const grid = el("div", "expression-grid");

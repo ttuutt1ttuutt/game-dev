@@ -35,8 +35,9 @@ export interface ResearchNode {
 const fixed: ResearchNode[] = [
   {
     id: "multiplication",
-    name: "Multiplication",
-    description: "Unlock × in tower equations and the calculator.",
+    name: "Multiplication and division",
+    description:
+      "Unlock × and ÷. Projectile division fires the right digit’s number of bullets, sharing base damage plus the left digit. Calculator division still yields a number tile.",
     cost: 2,
     parent: null,
     x: 70,
@@ -44,21 +45,10 @@ const fixed: ResearchNode[] = [
     branch: "math",
   },
   {
-    id: "division",
-    name: "Division",
+    id: "minusSlow",
+    name: "Subzero subtraction",
     description:
-      "Unlock ÷. Fractional tower additions are allowed; calculator outputs must be whole tiles.",
-    cost: 3,
-    parent: "multiplication",
-    x: 330,
-    y: 25,
-    branch: "math",
-  },
-  {
-    id: "split",
-    name: "Divide a digit",
-    description:
-      "Unlock minus-sign splitting in the calculator: N becomes two positive tiles summing to N.",
+      "Minus equations retain their damage subtraction and hits add a 15% slow for 4s. Stacks cap at 75% movement reduction.",
     cost: 3,
     parent: "multiplication",
     x: 330,
@@ -69,9 +59,9 @@ const fixed: ResearchNode[] = [
     id: "exponents",
     name: "Exponents",
     description: "Unlock ^. Bases ±16, integer powers 0–4.",
-    cost: 4,
-    parent: "division",
-    x: 590,
+    cost: 3,
+    parent: "multiplication",
+    x: 330,
     y: 25,
     branch: "math",
   },
@@ -133,13 +123,21 @@ for (let rank = 1; rank <= 4; rank++)
   });
 export type Discovery = string;
 export function researchNode(id: string): ResearchNode | undefined {
-  if (id === "addition")
+  if (id === "addition" || id === "split" || id === "division")
     return {
       id,
-      name: "Addition",
-      description: "Basic addition.",
+      name:
+        id === "split"
+          ? "Divide a digit"
+          : id === "division"
+            ? "Division"
+            : "Addition",
+      description:
+        id === "split"
+          ? "Available by default: split one number into two positive parts in the calculator."
+          : "Basic operation.",
       cost: 0,
-      parent: null,
+      parent: id === "division" ? "multiplication" : null,
       x: 0,
       y: 0,
       branch: "math",
@@ -161,11 +159,11 @@ export function researchNode(id: string): ResearchNode | undefined {
             ? "strongerAllies"
             : kind === "math"
               ? "exponents"
-              : "split";
+              : "minusSlow";
   const properties = {
     discount: {
       name: `Tile economy ${roman(rank)}`,
-      description: "Reduce every number-tile shop price by 1 XP (minimum 1).",
+      description: "Reduce every number-lootbox price by 1 XP (minimum 1).",
       x: 330 + (rank - 1) * 260,
       y: 350,
       branch: "fortune",
@@ -204,13 +202,13 @@ export function researchNode(id: string): ResearchNode | undefined {
     id,
     parent: previous,
     rank,
-    cost: rank + (kind === "math" ? 4 : kind === "splitEfficiency" ? 2 : 1),
+    cost: rank + (kind === "math" ? 3 : kind === "splitEfficiency" ? 2 : 1),
     ...properties,
   } as ResearchNode;
 }
 export class ResearchSystem {
   points = 0;
-  unlocked = new Set<Discovery>();
+  unlocked = new Set<Discovery>(["split"]);
   rank(prefix: string) {
     let rank = 0;
     for (const id of this.unlocked) {
@@ -250,12 +248,13 @@ export class ResearchSystem {
     if (this.points < n.cost) throw new Error("Not enough Research Points.");
     this.points -= n.cost;
     this.unlocked.add(id);
+    if (id === "multiplication") this.unlocked.add("division");
   }
   validateSymbol(symbol: string) {
     if (/[×*]/.test(symbol) && !this.unlocked.has("multiplication"))
-      throw new Error("Research Multiplication first.");
-    if (/[÷/]/.test(symbol) && !this.unlocked.has("division"))
-      throw new Error("Research Division first.");
+      throw new Error("Research Multiplication and division first.");
+    if (/[÷/]/.test(symbol) && !this.unlocked.has("multiplication"))
+      throw new Error("Research Multiplication and division first.");
     if (symbol.includes("^") && !this.unlocked.has("exponents"))
       throw new Error("Research Exponents first.");
   }

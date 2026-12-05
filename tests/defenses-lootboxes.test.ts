@@ -26,7 +26,7 @@ test("unprovoked enemies prioritize nearest support when closer than kingdom, ot
     c.update(0);
     assert.ok(support.health < support.maxHealth);
     assert.equal(c.baseHealth, 100);
-    const near = new Enemy("basic", { x: 1548, y: 1200 });
+    const near = new Enemy("basic", { x: 1554, y: 1200 });
     c.enemies = [near];
     const hp = support.health;
     c.update(0);
@@ -129,7 +129,8 @@ test("friendly towers reroute around new walls and gain a clear route after thei
       assert.ok(segmentDistance(b, p, next) > Wall.radius + 27);
     p = next;
   }
-  assert.throws(() => g.moveDigit(d, { x: w.x, y: w.y }));
+  g.moveDigit(d, { x: w.x, y: w.y });
+  assert.ok(d.destination && g.navigation.valid(d.destination, 24, true));
   w.health = 0;
   g.update(0);
   assert.equal(g.combat.walls.length, 0);

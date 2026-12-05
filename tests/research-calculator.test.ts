@@ -9,7 +9,6 @@ test("research branches validate parent, currency and repeats without a final ra
   r.points = 100000;
   assert.throws(() => r.unlock("division"));
   r.unlock("multiplication");
-  r.unlock("division");
   r.unlock("exponents");
   for (let n = 1; n <= 20; n++) r.unlock(`math-${n}`);
   assert.equal(r.rank("math"), 20);
@@ -25,10 +24,10 @@ test("number discount is exactly one XP for the first rank and applies to purcha
   g.research.points = 10;
   g.discover("extraExperience");
   g.discover("discount-1");
-  assert.equal(g.numberCost(1), 9);
+  assert.equal(g.numberBoxCost(1), 14);
   g.experience = 100;
-  g.buyTile(1);
-  assert.equal(g.experience, 91);
+  g.buyNumberBox(1);
+  assert.equal(g.experience, 86);
 });
 test("experience echo research creates a separate physical bob; collector windfall adds 3", () => {
   const g = new GameSession(() => 0.01);
@@ -82,7 +81,6 @@ test("calculator rejects fractions/zero/out-of-range and costs increase with ope
   const g = new GameSession();
   g.research.points = 20;
   g.discover("multiplication");
-  g.discover("division");
   g.calculator.grid = [2, "+", 3];
   const small = g.calculator.preview("merge");
   g.calculator.grid = [10, "×", 5];
@@ -97,13 +95,12 @@ test("calculator rejects fractions/zero/out-of-range and costs increase with ope
     assert.throws(() => g.calculator.preview("merge"));
   }
 });
-test("split research consumes one tile and creates two conserving its numeric value", () => {
+test("default split mode consumes one tile and creates two conserving its numeric value", () => {
   const g = new GameSession();
   g.calculator.grid = [10, "−", null];
-  assert.throws(() => g.calculator.preview("split", 3));
+  assert.deepEqual(g.calculator.preview("split", 3).outputs, [7, 3]);
   g.research.points = 20;
   g.discover("multiplication");
-  g.discover("split");
   g.experience = 100;
   const p = g.calculator.execute("split", 3);
   assert.deepEqual(p.outputs, [7, 3]);

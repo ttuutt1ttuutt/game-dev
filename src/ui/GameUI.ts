@@ -40,6 +40,9 @@ export class GameUI {
   private resizeObserver: ResizeObserver;
   private resizeFrame = 0;
   private placementBar = el("section", "wall-placement-controls");
+  private supply = el("p", "supply-notice");
+  private seenSupply = 0;
+  private supplyUntil = 0;
   private seenPickup = 0;
   private pickupUntil = 0;
   constructor(
@@ -129,6 +132,10 @@ export class GameUI {
       this.bossList,
     );
     this.message.setAttribute("role", "status");
+    this.supply.setAttribute("role", "status");
+    this.supply.setAttribute("aria-live", "polite");
+    this.supply.hidden = true;
+    this.controls.append(this.supply);
     const dock = el("aside", "deployment-dock shop-sidebar");
     dock.setAttribute("aria-label", "Digit shop");
     dock.append(el("h3", "eyebrow", "DIGIT SHOP"));
@@ -282,6 +289,12 @@ export class GameUI {
           g.combat.digits.length >= g.towerLimit ||
           g.outcome === "lost"),
     );
+    if (g.supplySerial !== this.seenSupply) {
+      this.seenSupply = g.supplySerial;
+      this.supplyUntil = performance.now() + 10000;
+      this.supply.textContent = `▣ ${g.supplyNotice}`;
+    }
+    this.supply.hidden = performance.now() > this.supplyUntil;
     if (g.pickupSerial !== this.seenPickup) {
       this.seenPickup = g.pickupSerial;
       this.pickupUntil = performance.now() + 4000;

@@ -1,6 +1,6 @@
 import { Wall } from "../entities/Wall";
 import Phaser from "phaser";
-import { WORLD, OBSTACLES, type Point } from "../data/balance";
+import { WORLD, OBSTACLES, WATERS, type Point } from "../data/balance";
 import {
   CLASSES,
   ENEMIES,
@@ -42,6 +42,18 @@ export class BattleScene extends Phaser.Scene {
   private lossShown = false;
   private transitioning = false;
   private wave = -1;
+  private refreshInputBounds = () => {
+    this.scale.updateBounds();
+  };
+  private readonly boundsEvents = [
+    "mousedown",
+    "mousemove",
+    "mouseup",
+    "touchstart",
+    "touchmove",
+    "touchend",
+    "wheel",
+  ] as const;
   private preventContext = (e: Event) => e.preventDefault();
   private preventWheel = (e: WheelEvent) => e.preventDefault();
   constructor() {
@@ -129,6 +141,11 @@ export class BattleScene extends Phaser.Scene {
       },
     );
     this.scale.refresh();
+    for (const event of this.boundsEvents)
+      this.game.canvas.addEventListener(event, this.refreshInputBounds, {
+        capture: true,
+        passive: true,
+      });
     this.input.on("pointerdown", this.down, this);
     this.input.on("pointermove", this.pointerMove, this);
     this.input.on("pointerup", this.up, this);
@@ -149,6 +166,12 @@ export class BattleScene extends Phaser.Scene {
       this.ui.toast("");
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      for (const event of this.boundsEvents)
+        this.game.canvas.removeEventListener(
+          event,
+          this.refreshInputBounds,
+          true,
+        );
       this.ui.destroy();
       this.input.off("pointerdown", this.down, this);
       this.input.off("pointermove", this.pointerMove, this);
@@ -234,7 +257,7 @@ export class BattleScene extends Phaser.Scene {
         );
       } else {
         const hit = this.session.combat.digits.find(
-          (d) => Math.hypot(d.x - point.x, d.y - point.y) <= 33,
+          (d) => Math.hypot(d.x - point.x, d.y - point.y) <= 30,
         );
         if (hit) this.session.setGroup([hit.id], true);
       }
@@ -280,7 +303,7 @@ export class BattleScene extends Phaser.Scene {
       }
       const d = [...this.session.combat.digits]
         .reverse()
-        .find((d) => Math.hypot(d.x - point.x, d.y - point.y) <= 33);
+        .find((d) => Math.hypot(d.x - point.x, d.y - point.y) <= 30);
       if (d) {
         this.session.group.clear();
         this.session.selected = d.id;
@@ -439,6 +462,35 @@ export class BattleScene extends Phaser.Scene {
             }
           } else if ((e.type === "chop" || e.type === "melee") && e.digit) {
             this.pulse(e.x, e.y, e.type === "chop" ? 0xe4c08c : 0xf2b6a4);
+            if (e.type === "melee") {
+              const d = e.digit,
+                fan = this.add.graphics();
+              fan.fillStyle(0xf1c298, 0.25);
+              fan.fillPoints(
+                [
+                  new Phaser.Geom.Point(d.x, d.y),
+                  ...Array.from(
+                    { length: 9 },
+                    (_, i) =>
+                      new Phaser.Geom.Point(
+                        d.x +
+                          Math.cos(d.aim - Math.PI / 3 + (i * Math.PI) / 12) *
+                            74,
+                        d.y +
+                          Math.sin(d.aim - Math.PI / 3 + (i * Math.PI) / 12) *
+                            74,
+                      ),
+                  ),
+                ],
+                true,
+              );
+              this.tweens.add({
+                targets: fan,
+                alpha: 0,
+                duration: 200,
+                onComplete: () => fan.destroy(),
+              });
+            }
           } else if (e.type === "shot" && e.digit) {
             if (e.digit.kind === "ice") {
               for (let i = 0; i < 7; i++) {
@@ -548,6 +600,21 @@ export class BattleScene extends Phaser.Scene {
         g.fillStyle(0x789b78, 0.15);
         g.fillCircle(x, y, 1.4);
       }
+    for (const water of WATERS) {
+      g.fillStyle(0x1a444b);
+      g.fillCircle(water.x, water.y, water.radius + 8);
+      g.fillStyle(0x2e697a);
+      g.fillCircle(water.x, water.y, water.radius);
+      g.lineStyle(2, 0x82bfbd, 0.35);
+      g.strokeCircle(water.x, water.y, water.radius - 6);
+      g.lineStyle(1, 0xb7d8cd, 0.25);
+      g.lineBetween(
+        water.x - water.radius * 0.45,
+        water.y - 6,
+        water.x + water.radius * 0.35,
+        water.y - 6,
+      );
+    }
     for (const o of [
       ...OBSTACLES.filter((o) => o.kind === "rock"),
       ...s.frontier.trees,
@@ -728,26 +795,27 @@ export class BattleScene extends Phaser.Scene {
       g.fillStyle(0x07181c, 0.5);
       g.fillEllipse(d.x, d.y + 24, 55, 18);
       const y = d.y - (d.destination ? 7 : 0);
+      if (!["collector", "healer", "lumberjack"].includes(d.kind))
+        for (const tip of d.muzzles()) {
+          const dx = Math.cos(d.aim),
+            dy = Math.sin(d.aim),
+            w = d.kind === "ice" ? 6 : 5;
+          const start = { x: tip.x - dx * 36, y: tip.y - dy * 36 };
+          const corners = [
+            { x: start.x - dy * w, y: start.y + dx * w },
+            { x: tip.x - dy * w, y: tip.y + dx * w },
+            { x: tip.x + dy * w, y: tip.y - dx * w },
+            { x: start.x + dy * w, y: start.y - dx * w },
+          ];
+          g.fillStyle(0x818b8e);
+          g.fillPoints(corners, true);
+          g.lineStyle(1, 0xc2c8c5, 0.8);
+          g.strokePoints(corners, true);
+        }
       g.fillStyle(c.color, 0.2);
       g.fillPoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
       g.lineStyle(s.selected === d.id ? 3 : 2, c.color);
       g.strokePoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
-      if (
-        d.kind !== "collector" &&
-        d.kind !== "healer" &&
-        d.kind !== "lumberjack"
-      ) {
-        for (const tip of d.muzzles()) {
-          const dx = Math.cos(d.aim),
-            dy = Math.sin(d.aim);
-          g.lineStyle(d.kind === "ice" ? 11 : 9, 0x142b33);
-          g.lineBetween(tip.x - dx * 24, tip.y - dy * 24, tip.x, tip.y);
-          g.lineStyle(d.kind === "ice" ? 7 : 5, c.color, 0.9);
-          g.lineBetween(tip.x - dx * 22, tip.y - dy * 22, tip.x, tip.y);
-          g.fillStyle(0xe2f6ef);
-          g.fillCircle(tip.x, tip.y, 2);
-        }
-      }
       if (d.kind === "lumberjack") {
         const x = d.x + Math.cos(d.aim) * 34,
           y = d.y + Math.sin(d.aim) * 34;

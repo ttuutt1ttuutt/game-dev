@@ -30,9 +30,9 @@ export class FrontierSystem {
   });
   get obstacles() {
     return [
-      ...OBSTACLES.filter((o) => o.kind === "rock"),
+      ...OBSTACLES.filter((o) => o.kind !== "tree"),
       ...this.trees.filter((t) => t.health > 0),
-      ...OUTPOSTS.map((o) => ({ ...o, radius: 52 })),
+      ...OUTPOSTS.map((o) => ({ ...o, radius: 48 })),
     ];
   }
   install(g: GameSession) {

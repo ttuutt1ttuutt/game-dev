@@ -7,13 +7,14 @@ import {
   WALL,
   LAUNCHER,
   RICOCHET,
+  NUMBER_BOXES,
   ENEMIES,
   PROGRESSION,
   KINGDOM,
   EXPERIENCE_SHOP,
   type DigitClass,
 } from "../data/campaign";
-import { WORLD, OBSTACLES, type Point } from "../data/balance";
+import { WORLD, type Point } from "../data/balance";
 import { Digit } from "../entities/Digit";
 import { CombatSystem, type CombatEvent } from "./CombatSystem";
 import { WaveSystem } from "./WaveSystem";
@@ -30,7 +31,7 @@ import {
   type Tile,
   SYMBOL_TILES,
 } from "./TileSystem";
-import { LootSystem, numberRange } from "./LootSystem";
+import { LootSystem } from "./LootSystem";
 import { NAVIGATION, NavigationSystem } from "./NavigationSystem";
 import {
   loadInventory,
@@ -69,6 +70,8 @@ export class GameSession {
   storageAvailable: boolean;
   lastPickup = "";
   pickupSerial = 0;
+  supplyNotice = "";
+  supplySerial = 0;
   constructor(
     private random: () => number = Math.random,
     private storage?: StorageLike,
@@ -144,7 +147,7 @@ export class GameSession {
               y: p.y + Math.sin(a) * ring * 66,
             };
           if (
-            !this.navigation.valid(point, 27, true) ||
+            !this.navigation.valid(point, 24, true) ||
             assigned.some(
               (x) => Math.hypot(x.point.x - point.x, x.point.y - point.y) < 60,
             ) ||
@@ -155,7 +158,7 @@ export class GameSession {
             )
           )
             continue;
-          const route = this.navigation.findPath(d, point, 27, true);
+          const route = this.navigation.findPath(d, point, 24, true);
           if (!route.length) continue;
           assigned.push({ d, point, route });
           found = true;
@@ -261,7 +264,7 @@ export class GameSession {
     for (const d of this.combat.digits) {
       d.navigation = this.navigation;
       if (d.destination) {
-        const route = this.navigation.findPath(d, d.destination, 27, true);
+        const route = this.navigation.findPath(d, d.destination, 24, true);
         d.route = route;
         if (!route.length) d.destination = null;
       }
@@ -278,16 +281,21 @@ export class GameSession {
         return false;
       }
     });
-    this.loot.waveBox(
+    const dropped = this.loot.waveBox(
       this.waves.index + 1,
       symbols,
       (p) =>
         this.navigation.valid(p, 35, true) &&
         this.loot.items.every((i) => Math.hypot(i.x - p.x, i.y - p.y) > 75) &&
         this.combat.digits.some(
-          (d) => this.navigation.findPath(d, p, 27, true).length > 0,
+          (d) => this.navigation.findPath(d, p, 24, true).length > 0,
         ),
     );
+    if (dropped) {
+      const box = this.loot.items[this.loot.items.length - 1];
+      this.supplyNotice = `Supply box dropped at (${Math.round(box.x)}, ${Math.round(box.y)}) · move a tower there to collect it.`;
+      this.supplySerial++;
+    }
   }
   get canWithdraw() {
     return (
@@ -327,7 +335,7 @@ export class GameSession {
   }
   canPlace(p: Point, ignore?: Digit) {
     return (
-      this.navigation.valid(p, 27, true) &&
+      this.navigation.valid(p, 24, true) &&
       Math.hypot(p.x - WORLD.center.x, p.y - WORLD.center.y) >=
         WORLD.homeRadius + 36 &&
       this.combat.digits.every(
@@ -370,7 +378,7 @@ export class GameSession {
           };
         if (
           this.canPlace(q, d) &&
-          this.navigation.findPath(d, q, 27, true).length
+          this.navigation.findPath(d, q, 24, true).length
         ) {
           approach = q;
           break;
@@ -378,6 +386,25 @@ export class GameSession {
       }
       if (!approach) throw new Error("No clear approach to that target.");
       p = approach;
+    }
+    if (!target && !this.navigation.valid(p, 24, true)) {
+      let nearest: Point | undefined;
+      for (let ring = 1; ring <= 12 && !nearest; ring++)
+        for (let k = 0; k < 32; k++) {
+          const a = (k * Math.PI) / 16,
+            q = {
+              x: p.x + Math.cos(a) * ring * 14,
+              y: p.y + Math.sin(a) * ring * 14,
+            };
+          if (
+            this.canPlace(q, d) &&
+            this.navigation.findPath(d, q, 24, true).length
+          ) {
+            nearest = q;
+            break;
+          }
+        }
+      if (nearest) p = nearest;
     }
     if (!this.combat.digits.includes(d) || !this.canPlace(p, d))
       throw new Error(
@@ -462,6 +489,8 @@ export class GameSession {
     if (!d) return "Select a tower.";
     if (d.grid.some((t) => t === null)) return "";
     try {
+      if (d.grid[1] === "÷" && d.grid[0]! > this.damageInputCap)
+        return `First digit exceeds the damage input limit of ${this.damageInputCap}.`;
       const n = validateRecipe(d.grid as Recipe);
       return n < 0
         ? "Damage addition cannot be negative."
@@ -471,12 +500,6 @@ export class GameSession {
     } catch (e) {
       return (e as Error).message;
     }
-  }
-  numberCost(value: number) {
-    return Math.max(
-      1,
-      EXPERIENCE_SHOP.numberCost(value) - this.research.rank("discount"),
-    );
   }
   discover(id: string) {
     this.editable();
@@ -491,19 +514,39 @@ export class GameSession {
       d.bonusHealth = hp;
       if (d.alive) d.health = Math.min(d.maxHealth, d.health + change);
     }
+    for (const d of this.combat.digits)
+      d.minusSlowEnabled = this.research.unlocked.has("minusSlow");
     this.support.healingMultiplier =
       1 + 0.02 * Math.min(4, this.research.rank("safe"));
+  }
+  numberBoxCost(tier: number) {
+    const box = NUMBER_BOXES.find((b) => b.tier === tier);
+    if (!box) throw new Error("Unknown number lootbox tier.");
+    return Math.max(1, box.cost - this.research.rank("discount"));
+  }
+  buyNumberBox(tier: number) {
+    this.editable();
+    const box = NUMBER_BOXES.find((b) => b.tier === tier);
+    if (!box) throw new Error("Unknown number lootbox tier.");
+    const cost = this.numberBoxCost(tier);
+    if (this.experience < cost) throw new Error("Not enough experience.");
+    const number =
+      box.min + Math.floor(this.random() * (box.max - box.min + 1));
+    const symbol =
+      this.random() < box.symbolChance
+        ? SYMBOL_TILES[Math.floor(this.random() * SYMBOL_TILES.length)]
+        : null;
+    this.experience -= cost;
+    addTile(this.tiles.bag, number);
+    if (symbol) addTile(this.tiles.bag, symbol);
+    return { number, symbol, cost };
   }
   buyTile(tile: Tile) {
     this.editable();
     if (readTile(tileKey(tile)) === null) throw new Error("Unknown tile.");
-    const max = numberRange(Math.max(1, this.waves.index + 1)).max;
-    if (typeof tile === "number" && tile > max)
-      throw new Error("Reach a higher level to buy this number.");
-    const cost =
-      typeof tile === "number"
-        ? this.numberCost(tile)
-        : EXPERIENCE_SHOP.symbolCost(tile);
+    if (typeof tile === "number")
+      throw new Error("Buy a tiered number lootbox instead.");
+    const cost = EXPERIENCE_SHOP.symbolCost(tile);
     if (this.experience < cost) throw new Error("Not enough experience.");
     this.experience -= cost;
     addTile(this.tiles.bag, tile);
@@ -585,7 +628,7 @@ export class GameSession {
           (d) =>
             d.alive && Math.hypot(d.x - item.x, d.y - item.y) <= d.pickupRadius,
         );
-      if (!d) continue;
+      if (!d || (item.kind === "tile" && (item.availableIn ?? 0) > 0)) continue;
       this.loot.items.splice(i, 1);
       let collectedAmount = 0;
       if (item.kind === "experience") {
@@ -628,6 +671,7 @@ export class GameSession {
     if (this.paused) return [];
     if (this.combat.walls.filter((w) => w.alive).length !== this.wallCount)
       this.refreshWalls();
+    this.loot.update(dt);
     this.ability.update(dt);
     const spawned = this.waves.update(dt);
     for (const e of spawned) e.setNavigation(this.enemyNavigation);
@@ -677,8 +721,20 @@ export class GameSession {
           this.loot.experience({ x: e.x - 12, y: e.y + 10 }, 1);
       }
       if (e.type === "tower-defeat" && e.digit) {
-        for (const tile of e.digit.grid)
-          if (tile !== null) this.loot.tile(e.digit, tile);
+        for (let i = 0; i < e.digit.grid.length; i++) {
+          const tile = e.digit.grid[i];
+          if (tile !== null) {
+            const a = (i * Math.PI * 2) / 3;
+            this.loot.tile(
+              {
+                x: e.digit.x + Math.cos(a) * 30,
+                y: e.digit.y + Math.sin(a) * 30,
+              },
+              tile,
+              0.35,
+            );
+          }
+        }
         e.digit.grid = [null, null, null];
       }
     }
