@@ -5,7 +5,7 @@ import {
   type DigitClass,
 } from "../data/campaign";
 import { WORLD, type Point } from "../data/balance";
-import type { Attribute } from "../data/formulas";
+
 import { Digit, type Specialization } from "../entities/Digit";
 import { CombatSystem, type CombatEvent } from "./CombatSystem";
 import { WaveSystem } from "./WaveSystem";
@@ -13,8 +13,9 @@ import { ResearchSystem } from "./ResearchSystem";
 import { AbilitySystem } from "./AbilitySystem";
 import {
   TileSystem,
-  recipeConfig,
-  addTile,
+  buildConfig,
+  validateRecipe,
+  recipeText,
   type Recipe,
   type TileBag,
   type Tile,
@@ -129,23 +130,27 @@ export class GameSession {
     d.specialization = choice;
     d.recalculate();
   }
-  previewRecipe(attribute: Attribute, recipe: Recipe) {
+  previewBuild(recipe: Recipe) {
     this.editable();
     const d = this.digit;
-    if (!d) throw new Error("Select a Digit.");
-    const config = recipeConfig(d.formulas, attribute, recipe);
-    this.research.validate(config);
-    if (!this.tiles.available(recipe, d.installed[attribute]))
-      throw new Error("Not enough tiles; duplicate numbers need two copies.");
+    if (!d) throw new Error("Select a living Digit.");
+    const config = buildConfig(recipe);
+    this.research.validate({
+      damage: recipeText(recipe),
+      speed: "1",
+      range: "100",
+    });
+    if (!this.tiles.available(recipe))
+      throw new Error("Not enough tiles; equal numbers need two copies.");
     return d.preview(config);
   }
-  applyRecipe(attribute: Attribute, recipe: Recipe) {
-    const preview = this.previewRecipe(attribute, recipe),
-      d = this.digit!;
-    const config = recipeConfig(d.formulas, attribute, recipe);
-    this.tiles.equip(recipe, d.installed[attribute]);
-    d.applyFormulas(config, this.research.unlocked.has("exponents"));
-    d.installed[attribute] = [...recipe];
+  applyBuild(recipe: Recipe) {
+    const preview = this.previewBuild(recipe),
+      d = this.digit!,
+      config = buildConfig(recipe);
+    this.tiles.consume(recipe);
+    d.applyFormulas(config, true);
+    d.buildPower = validateRecipe(recipe);
     return preview;
   }
   startWave() {
@@ -177,9 +182,6 @@ export class GameSession {
   private recover() {
     if (this.recovered) return;
     const owned: TileBag = { ...this.tiles.bag };
-    for (const d of this.combat.digits)
-      for (const recipe of Object.values(d.installed))
-        if (recipe) for (const tile of recipe) addTile(owned, tile);
     this.recovered = recoverSupplies(owned, this.energy, this.research.points);
     for (const [key, n] of Object.entries(this.recovered.tiles))
       this.bank.tiles[key] = (this.bank.tiles[key] ?? 0) + n;

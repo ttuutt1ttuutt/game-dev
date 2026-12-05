@@ -19,6 +19,7 @@ export class GameUI {
   private advance!: HTMLButtonElement;
   private message = el("p", "game-message");
   private popupDigit?: Digit;
+  private healthLabel?: HTMLElement;
   private signature = "";
   private deploymentButtons: HTMLButtonElement[] = [];
   private drop = el("span", "drop-notice");
@@ -90,8 +91,9 @@ export class GameUI {
       this.surge,
       checkpointLabel,
     );
-    const dock = el("div", "deployment-dock");
-    dock.append(el("span", "eyebrow", "DEPLOY"));
+    const dock = el("aside", "deployment-dock shop-sidebar");
+    dock.setAttribute("aria-label", "Digit shop");
+    dock.append(el("h3", "eyebrow", "DIGIT SHOP"));
     for (const kind of Object.keys(CLASSES) as DigitClass[]) {
       const c = CLASSES[kind];
       const b = button(`${c.numeral}  ${c.name} · ${c.cost}`, () =>
@@ -109,11 +111,17 @@ export class GameUI {
     this.message.setAttribute("role", "status");
     this.controls.append(this.message);
     document.querySelector("#game")!.before(this.hud, this.controls);
-    document.querySelector("#game")!.after(dock);
+    const layout = el("div", "battle-layout");
+    const battlefield = document.querySelector<HTMLElement>("#game")!;
+    battlefield.before(layout);
+    layout.append(dock, battlefield);
     document.querySelector("#game")!.append(this.popup);
     this.popup.hidden = true;
     this.workshop = new Workshop(game, restart);
-    this.destroyDock = () => dock.remove();
+    this.destroyDock = () => {
+      layout.before(battlefield);
+      layout.remove();
+    };
   }
   private destroyDock: () => void;
   private openRestart(restart: () => void) {
@@ -228,6 +236,7 @@ export class GameUI {
     }
     this.drop.hidden = performance.now() > this.dropUntil;
     const d = this.popupDigit;
+    if (d && !g.combat.digits.includes(d)) this.hideDigit();
     if (d && !this.popup.hidden) {
       const sig = JSON.stringify([
         d.id,
@@ -249,10 +258,8 @@ export class GameUI {
           ),
           button("×", () => this.hideDigit(), "menu-close"),
         );
-        this.popup.append(
-          heading,
-          el("small", "muted", `Level ${d.level} · Rank ${d.rank}`),
-        );
+        this.healthLabel = el("small", "muted");
+        this.popup.append(heading, this.healthLabel);
         const stats = el("div", "mini-stats");
         stats.append(
           stat("damage", "Damage", d.damage.toFixed(1)),
@@ -277,6 +284,8 @@ export class GameUI {
           upgrade,
         );
       }
+      if (this.healthLabel)
+        this.healthLabel.textContent = `♥ ${Math.ceil(d.health)}/${d.maxHealth} HP · Level ${d.level} · Rank ${d.rank}`;
       this.positionMenu(d);
     }
   }

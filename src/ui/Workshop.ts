@@ -1,5 +1,5 @@
 import { CLASSES } from "../data/campaign";
-import { FORMULA_RULES, type Attribute } from "../data/formulas";
+
 import type { Digit } from "../entities/Digit";
 import { DISCOVERIES, type Discovery } from "../systems/ResearchSystem";
 import { GameSession } from "../systems/GameSession";
@@ -27,7 +27,6 @@ export class Workshop {
     null,
   ];
   private active: 0 | 1 | 2 = 0;
-  private attribute: Attribute = "damage";
   private digit?: Digit;
   private disposed = false;
   private closing = false;
@@ -57,6 +56,7 @@ export class Workshop {
     });
   }
   private show(title: string, origin?: DOMRect) {
+    this.card.classList.remove("compact-workshop");
     this.title.textContent = title;
     if (!this.dialog.open) {
       this.priorPause = this.game.paused;
@@ -130,6 +130,7 @@ export class Workshop {
     this.draft = [null, null, null];
     this.active = 0;
     this.show(`Digit ${CLASSES[digit.kind].numeral} · modify numbers`, origin);
+    this.card.classList.add("compact-workshop");
     this.renderNumbers();
   }
   private recipe(): Recipe | null {
@@ -144,26 +145,13 @@ export class Workshop {
   private renderNumbers() {
     this.content.replaceChildren();
     const digit = this.digit!;
-    const tabs = el("nav", "attribute-tabs");
-    for (const attribute of ["damage", "speed", "range"] as Attribute[]) {
-      const b = button(
-        FORMULA_RULES[attribute].label,
-        () => {
-          this.attribute = attribute;
-          this.renderNumbers();
-        },
-        this.attribute === attribute ? "selected" : "",
-      );
-      b.prepend(icon(attribute === "speed" ? "speed" : attribute));
-      tabs.append(b);
-    }
-    this.content.append(tabs);
-    const label = el(
-      "p",
-      "muted",
-      "Choose a box, then a tile. Each box holds exactly one tile.",
+    this.content.append(
+      el(
+        "p",
+        "muted",
+        "One build. All stats. Higher power favours damage and range over firing speed.",
+      ),
     );
-    this.content.append(label);
     const grid = el("div", "expression-grid");
     for (const index of [0, 1, 2] as const) {
       const b = button(
@@ -189,78 +177,69 @@ export class Workshop {
       grid.append(b);
     }
     const result = el("output", "expression-result");
-    result.setAttribute("aria-label", "Expression result");
-    let resultText = "?";
+    result.setAttribute("aria-label", "Build power");
     const recipe = this.recipe();
+    let resultText = "?";
     if (recipe)
       try {
-        resultText = Number(validateRecipe(recipe).toFixed(3)).toString();
+        resultText = Number(validateRecipe(recipe).toFixed(2)).toString();
       } catch {
         resultText = "!";
       }
     result.append(
-      el("small", "", "RESULT"),
+      el("small", "", "POWER"),
       el("strong", "", `= ${resultText}`),
     );
     grid.append(result);
     this.content.append(grid);
-    const preview = el("section", "simple-preview");
-    const current = [digit.damage, 1 / digit.attackInterval, digit.range];
+    const preview = el("section", "simple-preview build-preview");
     let next: number[] | null = null,
-      error = "Choose all three tiles to preview your build.";
+      error = "Choose number · symbol · number. Build power must be 1–50.";
     if (recipe)
       try {
-        const p = this.game.previewRecipe(this.attribute, recipe);
+        const p = this.game.previewBuild(recipe);
         next = [p.damage, 1 / p.attackInterval, p.range];
         error = "";
       } catch (e) {
         error = (e as Error).message;
       }
+    const current = [digit.damage, 1 / digit.attackInterval, digit.range];
     for (const [i, key] of (["damage", "speed", "range"] as const).entries()) {
       const value = `${current[i].toFixed(i === 2 ? 0 : 1)}${next ? " → " + next[i].toFixed(i === 2 ? 0 : 1) : ""}`;
-      preview.append(
-        stat(
-          key,
-          key === "speed"
-            ? "Attacks / sec"
-            : key === "damage"
-              ? "Damage"
-              : "Range",
-          value,
-        ),
-      );
+      const label =
+        key === "speed"
+          ? "Attacks per second"
+          : key === "damage"
+            ? "Damage"
+            : "Range";
+      const item = stat(key, label, value);
+      item.title = label;
+      item.setAttribute("aria-label", `${label}: ${value}`);
+      preview.append(item);
     }
-    this.content.append(preview);
-    const rule = FORMULA_RULES[this.attribute];
     this.content.append(
+      preview,
       el(
         "p",
         recipe && error ? "error" : "muted",
-        error ||
-          `Valid build · ${rule.label} result must stay between ${rule.min} and ${rule.max}.`,
+        error || "Valid build. Both number tiles will be consumed.",
       ),
     );
-    const bagHeading = el("div", "section-heading");
-    bagHeading.append(
-      el(
-        "h3",
-        "",
-        this.active === 1 ? "Your symbol tiles" : "Your number tiles",
-      ),
-      el("small", "muted", "Tiles are equipped, not destroyed."),
+    this.content.append(
+      el("h3", "", this.active === 1 ? "Symbol tiles" : "Number tiles"),
     );
-    this.content.append(bagHeading);
     const bag = el("div", "tile-bag");
     const pool: readonly Tile[] =
-      this.active === 1 ? SYMBOL_TILES : NUMBER_TILES;
+      this.active === 1
+        ? SYMBOL_TILES
+        : NUMBER_TILES.filter(
+            (n) => (this.game.tiles.bag[tileKey(n)] ?? 0) > 0,
+          );
     for (const tile of pool) {
-      const count =
-        (this.game.tiles.bag[tileKey(tile)] ?? 0) +
-        (digit.installed[this.attribute]?.filter((value) => value === tile)
-          .length ?? 0);
+      const count = this.game.tiles.bag[tileKey(tile)] ?? 0;
       let reserved = 0;
-      this.draft.forEach((value, i) => {
-        if (i !== this.active && value === tile) reserved++;
+      this.draft.forEach((v, i) => {
+        if (i !== this.active && v === tile) reserved++;
       });
       const locked = typeof tile === "string" && this.isLocked(tile);
       const b = button(
@@ -280,21 +259,36 @@ export class Workshop {
       b.setAttribute("aria-label", `Tile ${tile}, ${count} owned`);
       b.disabled = count - reserved <= 0 || locked;
       b.title = locked
-        ? "Unlock this symbol with Research Points."
+        ? "Unlock with Research Points."
         : `${count - reserved} available`;
       bag.append(b);
     }
     this.content.append(bag);
+    if (
+      !pool.length ||
+      (this.active === 1 &&
+        !SYMBOL_TILES.some(
+          (symbol) => (this.game.tiles.bag[tileKey(symbol)] ?? 0) > 0,
+        ))
+    )
+      this.content.append(
+        el(
+          "p",
+          "muted",
+          `No ${this.active === 1 ? "symbol" : "number"} tiles yet. Each enemy kill has a 5% chance to drop one tile.`,
+        ),
+      );
     const actions = el("div", "modal-actions");
     const apply = button(
-      "Apply tiles",
+      "Apply build",
       () => {
         if (!recipe) return;
         this.confirm(
-          "Equip these three tiles? Any tiles already equipped to this stat return to your bag.",
-          () => this.game.applyRecipe(this.attribute, recipe),
+          "Consume both number tiles and apply this build to all three stats? The symbol remains reusable. Spent number tiles cannot be recovered.",
+          () => this.game.applyBuild(recipe),
           () => {
             this.draft = [null, null, null];
+            this.active = 0;
             this.renderNumbers();
           },
         );
@@ -304,7 +298,7 @@ export class Workshop {
     apply.disabled = !next || this.game.outcome === "lost";
     actions.append(
       apply,
-      button("Clear boxes", () => {
+      button("Clear", () => {
         this.draft = [null, null, null];
         this.active = 0;
         this.renderNumbers();
@@ -433,7 +427,7 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "On defeat, 30% of your loose and equipped tiles, remaining Energy, and Research Points are recovered (rounded down). Deployed Digits reset. Saved supplies stay here until you bring them into a new run.",
+        "On defeat, 30% of your unspent tiles, remaining Energy, and Research Points are recovered (rounded down). Deployed Digits reset. Saved supplies stay here until you bring them into a new run.",
       ),
     );
     for (const [title, bag, energy, points] of [

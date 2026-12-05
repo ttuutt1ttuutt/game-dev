@@ -7,6 +7,9 @@ export class Enemy {
   age = 0;
   travelled = 0;
   escaped = false;
+  attackClock = 0;
+  speedBuff = 1;
+  damageBuff = 1;
   constructor(
     public kind: EnemyKind = "basic",
     position: Point = { x: 10, y: WORLD.height / 2 },
@@ -19,11 +22,14 @@ export class Enemy {
   get maxHealth() {
     return ENEMIES[this.kind].health * this.scale;
   }
+  get isBoss() {
+    return ENEMIES[this.kind].boss;
+  }
   get warning() {
-    return this.kind === "boss" && this.age % 8 >= 5 && this.age % 8 < 6.5;
+    return this.isBoss && this.age % 8 >= 5 && this.age % 8 < 6.5;
   }
   get charging() {
-    return this.kind === "boss" && this.age % 8 >= 6.5;
+    return this.isBoss && this.age % 8 >= 6.5;
   }
   get alive() {
     return this.health > 0 && !this.escaped;
@@ -31,19 +37,37 @@ export class Enemy {
   get distanceToHome() {
     return Math.hypot(this.x - WORLD.center.x, this.y - WORLD.center.y);
   }
-  update(dt: number) {
-    if (!this.alive) return;
+  advanceClock(dt: number) {
     this.age += dt;
-    const distance = this.distanceToHome;
+    this.attackClock = Math.max(0, this.attackClock - dt);
+  }
+  moveTowards(point: Point, dt: number, stop: number) {
+    const dx = point.x - this.x,
+      dy = point.y - this.y,
+      distance = Math.hypot(dx, dy);
     const step = Math.min(
-      Math.max(0, distance - WORLD.homeRadius),
-      ENEMIES[this.kind].speed * (this.charging ? 2.8 : 1) * dt,
+      Math.max(0, distance - stop),
+      ENEMIES[this.kind].speed *
+        this.speedBuff *
+        (this.charging
+          ? this.kind === "boss"
+            ? 2.4
+            : this.kind === "wraith"
+              ? 1.7
+              : 1
+          : 1) *
+        dt,
     );
     if (distance > 0) {
-      this.x += ((WORLD.center.x - this.x) * step) / distance;
-      this.y += ((WORLD.center.y - this.y) * step) / distance;
+      this.x += (dx / distance) * step;
+      this.y += (dy / distance) * step;
     }
     this.travelled += step;
+  }
+  update(dt: number) {
+    if (!this.alive) return;
+    this.advanceClock(dt);
+    this.moveTowards(WORLD.center, dt, WORLD.homeRadius);
     if (this.distanceToHome <= WORLD.homeRadius + 0.001) this.escaped = true;
   }
 }

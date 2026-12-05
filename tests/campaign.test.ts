@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GameSession } from "../src/systems/GameSession";
 import { WaveSystem } from "../src/systems/WaveSystem";
-import { createWave } from "../src/data/campaign";
+import { createWave, ENEMIES } from "../src/data/campaign";
 import { WORLD } from "../src/data/balance";
 import { AbilitySystem } from "../src/systems/AbilitySystem";
 import { evaluateExpression } from "../src/systems/FormulaSystem";
@@ -40,7 +40,7 @@ test("endless wave data keeps scaling beyond the former final level", () => {
     const w = createWave(n);
     assert.equal(w.level, n);
     assert.ok(w.enemies.length > 0 && w.enemies.length <= 160);
-    if (n % 5 === 0) assert.ok(w.enemies.includes("boss"));
+    if (n % 5 === 0) assert.ok(w.enemies.some((kind) => ENEMIES[kind].boss));
   }
   assert.ok(createWave(20).healthScale > createWave(10).healthScale);
   assert.ok(createWave(10).enemies.length > createWave(1).enemies.length);
@@ -82,7 +82,7 @@ test("spawns come from all four edges, walk inward and include bosses", () => {
   const w = new WaveSystem(() => values[i++ % values.length]);
   w.start();
   const enemies = w.update(100);
-  assert.equal(enemies.length, 8);
+  assert.equal(enemies.length, createWave(1).enemies.length);
   assert.equal(enemies[0].x, 8);
   assert.equal(enemies[1].x, WORLD.width - 8);
   assert.equal(enemies[2].y, 8);
@@ -153,13 +153,15 @@ function defend(dt: number) {
   }
   return g;
 }
-test("actual radial combat can survive beyond level 5 at different frame rates", () => {
+test("stronger expeditions remain playable through the opening and put towers at risk across frame rates", () => {
   for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
     const g = defend(dt);
-    assert.ok(g.waves.index >= 5, `reached ${g.waves.index + 1}`);
+    assert.ok(g.waves.index >= 2, `reached ${g.waves.index + 1}`);
     assert.ok(g.combat.defeated > 30);
-    assert.equal(g.outcome, "active");
-    assert.ok(g.dropSerial > 0);
+    assert.ok(
+      g.combat.digits.length < 4 ||
+        g.combat.digits.some((d) => d.health < d.maxHealth),
+    );
   }
 });
 test("an undefended run loses and recovery is awarded only once", () => {

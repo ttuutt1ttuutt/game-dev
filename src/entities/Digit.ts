@@ -6,12 +6,14 @@ export type Specialization = "precision" | "reach";
 export class Digit {
   destination: Point | null = null;
   held = false;
-  installed: Partial<
-    Record<
-      import("../data/formulas").Attribute,
-      import("../systems/TileSystem").Recipe
-    >
-  > = {};
+  health: number;
+  buildPower: number | null = null;
+  get maxHealth() {
+    return CLASSES[this.kind].health;
+  }
+  get alive() {
+    return this.health > 0;
+  }
   x: number;
   y: number;
   damage = 14;
@@ -28,6 +30,7 @@ export class Digit {
     position = { ...DIGIT_POSITION },
     public id = 1,
   ) {
+    this.health = this.maxHealth;
     this.x = position.x;
     this.y = position.y;
     this.recalculate();

@@ -1,4 +1,4 @@
-import { readTile, type TileBag } from "./TileSystem";
+import { readTile, tileKey, type TileBag } from "./TileSystem";
 export interface Supplies {
   tiles: TileBag;
   energy: number;
@@ -34,8 +34,16 @@ export function loadInventory(storage?: StorageLike): SaveData {
     save.researchPoints = bounded(data.researchPoints);
     save.bestLevel = bounded(data.bestLevel);
     if (data.tiles && typeof data.tiles === "object")
-      for (const [key, value] of Object.entries(data.tiles))
-        if (readTile(key) !== null) save.tiles[key] = bounded(value);
+      for (const [key, value] of Object.entries(data.tiles)) {
+        const tile = readTile(key);
+        const legacy = /^n:(0|80|120|160)$/.test(key)
+          ? Math.max(1, Math.min(50, Number(key.slice(2))))
+          : null;
+        const target =
+          tile !== null ? key : legacy !== null ? tileKey(legacy) : null;
+        if (target)
+          save.tiles[target] = (save.tiles[target] ?? 0) + bounded(value);
+      }
     return save;
   } catch {
     return emptySave();

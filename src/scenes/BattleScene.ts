@@ -69,6 +69,8 @@ export class BattleScene extends Phaser.Scene {
         );
       },
     );
+    // The sidebar changes the canvas parent width after Phaser boots.
+    this.scale.refresh();
     this.input.on("pointerdown", this.down, this);
     this.input.on("pointermove", this.pointerMove, this);
     this.input.on("pointerup", this.up, this);
@@ -241,7 +243,9 @@ export class BattleScene extends Phaser.Scene {
             this.pulse(
               e.x,
               e.y,
-              e.type === "escape"
+              e.type === "escape" ||
+                e.type === "tower-hit" ||
+                e.type === "tower-defeat"
                 ? 0xef9477
                 : e.type === "level"
                   ? 0x83dbef
@@ -256,12 +260,20 @@ export class BattleScene extends Phaser.Scene {
         this.accumulator -= 1 / 60;
       }
     }
+    for (const [d, label] of this.labels)
+      if (!s.combat.digits.includes(d)) {
+        this.tweens.killTweensOf(label);
+        label.destroy();
+        this.labels.delete(d);
+      }
+    if (this.pressed && !this.pressed.digit.alive) this.pressed = null;
+    if (this.moving && !this.moving.alive) this.moving = null;
     if (s.waves.index !== this.wave) {
       this.wave = s.waves.index;
       const label = this.add
         .text(
           WORLD.width / 2,
-          110,
+          140,
           `LEVEL ${this.wave + 1} · ${s.waves.current.name.toUpperCase()}`,
           { fontFamily: "Arial", fontSize: 23, color: "#c9eaa4" },
         )
@@ -398,12 +410,24 @@ export class BattleScene extends Phaser.Scene {
         this.labels.set(d, label);
       }
       label.setPosition(d.x, y).setRotation(rotation);
+      g.fillStyle(0x102329);
+      g.fillRect(d.x - 25, d.y + 34, 50, 4);
+      g.fillStyle(d.health / d.maxHealth > 0.4 ? c.color : 0xef9477);
+      g.fillRect(d.x - 25, d.y + 34, (50 * d.health) / d.maxHealth, 4);
       this.ui.positionMenu(d);
     }
-    let boss;
+    const bosses = s.combat.enemies.filter((e) => e.isBoss);
     for (const e of s.combat.enemies) {
       const c = ENEMIES[e.kind],
-        r = e.kind === "boss" ? 24 : e.kind === "armored" ? 15 : 11;
+        r = c.radius;
+      if (c.auraRadius) {
+        g.lineStyle(1, c.color, 0.25);
+        g.strokeCircle(e.x, e.y, c.auraRadius);
+      }
+      if (e.speedBuff > 1) {
+        g.lineStyle(2, 0x89d5a4, 0.7);
+        g.strokeCircle(e.x, e.y, r + 4);
+      }
       g.fillStyle(0x071618, 0.4);
       g.fillEllipse(e.x, e.y + r, r * 2, 10);
       g.fillStyle(c.color);
@@ -424,27 +448,41 @@ export class BattleScene extends Phaser.Scene {
       g.fillRect(e.x - r, e.y - r - 8, 2 * r, 3);
       g.fillStyle(c.color);
       g.fillRect(e.x - r, e.y - r - 8, (2 * r * e.health) / e.maxHealth, 3);
-      if (e.kind === "boss") {
-        boss = e;
+      if (e.isBoss) {
         g.lineStyle(3, 0xf1cc75);
-        g.strokePoints(this.polygon(e.x, e.y, r + 4, 5), true);
+        g.strokePoints(
+          this.polygon(
+            e.x,
+            e.y,
+            r + 4,
+            e.kind === "juggernaut" ? 6 : e.kind === "wraith" ? 8 : 5,
+          ),
+          true,
+        );
         if (e.warning || e.charging) {
           g.lineStyle(4, 0xffd778, 0.55 + Math.sin(this.time.now / 80) * 0.4);
           g.strokeCircle(e.x, e.y, r + 15);
         }
       }
     }
+    this.bossText
+      .setPosition(WORLD.width / 2, 12)
+      .setOrigin(0.5, 0)
+      .setLineSpacing(20);
     this.bossText.setText(
-      boss
-        ? `THE NULL KING · ${Math.ceil(boss.health)} / ${Math.ceil(boss.maxHealth)}${boss.warning ? " · CHARGE INCOMING" : ""}`
-        : "",
+      bosses
+        .map(
+          (e) =>
+            `${ENEMIES[e.kind].name.toUpperCase()} · ${Math.ceil(e.health)} / ${Math.ceil(e.maxHealth)}${e.warning ? " · ABILITY INCOMING" : ""}`,
+        )
+        .join("\n"),
     );
-    if (boss) {
+    bosses.forEach((e, i) => {
       g.fillStyle(0x102329);
-      g.fillRect(350, 42, 420, 5);
-      g.fillStyle(0xf1cc75);
-      g.fillRect(350, 42, (420 * boss.health) / boss.maxHealth, 5);
-    }
+      g.fillRect(350, 33 + i * 34, 420, 4);
+      g.fillStyle(ENEMIES[e.kind].color);
+      g.fillRect(350, 33 + i * 34, (420 * e.health) / e.maxHealth, 4);
+    });
     for (const p of s.combat.projectiles) {
       g.fillStyle(CLASSES[p.source.kind].color, 0.2);
       g.fillCircle(p.x, p.y, 7);

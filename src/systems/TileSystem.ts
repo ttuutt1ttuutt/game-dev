@@ -1,12 +1,14 @@
-import type { Attribute, FormulaConfig } from "../data/formulas";
+import { LOOT } from "../data/campaign";
+import type { FormulaConfig } from "../data/formulas";
 import { evaluateExpression } from "./FormulaSystem";
 export type SymbolTile = "+" | "−" | "×" | "÷" | "^";
 export type Tile = number | SymbolTile;
 export type TileBag = Record<string, number>;
 export type Recipe = readonly [number, SymbolTile, number];
-export const NUMBER_TILES = [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 16, 20, 40, 80, 120, 160,
-] as const;
+export const NUMBER_TILES: readonly number[] = Array.from(
+  { length: 50 },
+  (_, i) => i + 1,
+);
 export const SYMBOL_TILES: SymbolTile[] = ["+", "−", "×", "÷", "^"];
 export const tileKey = (tile: Tile) =>
   typeof tile === "number" ? `n:${tile}` : `s:${tile}`;
@@ -24,14 +26,6 @@ export function readTile(key: string): Tile | null {
 export const tileCount = (bag: TileBag) =>
   Object.values(bag).reduce((a, b) => a + b, 0);
 export const recipeText = (recipe: Recipe) => recipe.join(" ");
-export function recipeConfig(
-  formulas: FormulaConfig,
-  attribute: Attribute,
-  recipe: Recipe,
-) {
-  validateRecipe(recipe);
-  return { ...formulas, [attribute]: recipeText(recipe) };
-}
 export function validateRecipe(recipe: Recipe) {
   if (
     recipe.length !== 3 ||
@@ -55,55 +49,39 @@ export function needs(recipe: Recipe): TileBag {
 }
 export class TileSystem {
   bag: TileBag = {};
-  constructor(private random: () => number = Math.random) {
-    for (const tile of [
-      1,
-      1,
-      2,
-      2,
-      3,
-      4,
-      5,
-      7,
-      7,
-      8,
-      10,
-      20,
-      40,
-      80,
-      80,
-      160,
-      "+",
-      "+",
-      "−",
-      "×",
-      "÷",
-    ] as Tile[])
-      addTile(this.bag, tile);
-  }
+  constructor(private random: () => number = Math.random) {}
   drop(): Tile | null {
-    if (this.random() >= 0.65) return null;
-    const symbols = this.random() < 0.28;
+    if (this.random() >= LOOT.dropChance) return null;
+    const symbols = this.random() < LOOT.symbolChance;
     const pool: readonly Tile[] = symbols ? SYMBOL_TILES : NUMBER_TILES;
     const tile =
       pool[Math.min(pool.length - 1, Math.floor(this.random() * pool.length))];
     addTile(this.bag, tile);
     return tile;
   }
-  available(recipe: Recipe, previous?: Recipe) {
-    const owned = { ...this.bag };
-    if (previous) for (const tile of previous) addTile(owned, tile);
+  available(recipe: Recipe) {
     return Object.entries(needs(recipe)).every(
-      ([key, n]) => (owned[key] ?? 0) >= n,
+      ([key, n]) => (this.bag[key] ?? 0) >= n,
     );
   }
-  equip(recipe: Recipe, previous?: Recipe) {
+  consume(recipe: Recipe) {
     validateRecipe(recipe);
-    if (!this.available(recipe, previous))
-      throw new Error(
-        "You do not own enough of these tiles. Each box needs its own tile.",
-      );
-    if (previous) for (const tile of previous) addTile(this.bag, tile);
-    for (const [key, n] of Object.entries(needs(recipe))) this.bag[key] -= n;
+    if (!this.available(recipe))
+      throw new Error("Not enough tiles. Equal numbers need two copies.");
+    for (const tile of [recipe[0], recipe[2]]) {
+      const key = tileKey(tile);
+      this.bag[key]--;
+      if (this.bag[key] === 0) delete this.bag[key];
+    }
   }
+}
+export function buildConfig(recipe: Recipe): FormulaConfig {
+  const power = validateRecipe(recipe);
+  if (power < 1 || power > 50)
+    throw new Error("Build power must be between 1 and 50.");
+  return {
+    damage: String(4 + 0.72 * power),
+    speed: String(3.6 / (1 + power / 10)),
+    range: String(100 + 2.8 * power),
+  };
 }
