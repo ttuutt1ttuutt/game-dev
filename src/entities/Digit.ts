@@ -1,9 +1,17 @@
-import { DIGIT_POSITION } from "../data/balance";
+import { DIGIT_POSITION, WORLD, type Point } from "../data/balance";
 import { DEFAULT_FORMULAS, type FormulaConfig } from "../data/formulas";
 import { CLASSES, PROGRESSION, type DigitClass } from "../data/campaign";
 import { previewFormulas, type FormulaPreview } from "../systems/FormulaSystem";
 export type Specialization = "precision" | "reach";
 export class Digit {
+  destination: Point | null = null;
+  held = false;
+  installed: Partial<
+    Record<
+      import("../data/formulas").Attribute,
+      import("../systems/TileSystem").Recipe
+    >
+  > = {};
   x: number;
   y: number;
   damage = 14;
@@ -18,11 +26,26 @@ export class Digit {
   constructor(
     public kind: DigitClass = "balanced",
     position = { ...DIGIT_POSITION },
-    public site = 1,
+    public id = 1,
   ) {
     this.x = position.x;
     this.y = position.y;
     this.recalculate();
+  }
+  move(dt: number) {
+    if (!this.destination || this.held) return;
+    const dx = this.destination.x - this.x,
+      dy = this.destination.y - this.y,
+      distance = Math.hypot(dx, dy),
+      step = WORLD.towerSpeed * dt;
+    if (distance <= step) {
+      this.x = this.destination.x;
+      this.y = this.destination.y;
+      this.destination = null;
+    } else {
+      this.x += (dx / distance) * step;
+      this.y += (dy / distance) * step;
+    }
   }
   get xpNeeded() {
     return 3 + this.level * 2;

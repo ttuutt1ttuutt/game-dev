@@ -2,15 +2,14 @@ export interface Point {
   x: number;
   y: number;
 }
-export const PATH: Point[] = [
-  { x: -25, y: 270 },
-  { x: 200, y: 270 },
-  { x: 200, y: 420 },
-  { x: 430, y: 420 },
-  { x: 430, y: 210 },
-  { x: 695, y: 210 },
-  { x: 695, y: 365 },
-  { x: 813, y: 365 },
-];
-export const BALANCE = { baseHealth: 10, projectileSpeed: 450 };
-export const DIGIT_POSITION = { x: 330, y: 300 };
+export const WORLD = {
+  width: 1120,
+  height: 680,
+  center: { x: 560, y: 340 },
+  homeRadius: 40,
+  margin: 34,
+  towerSpacing: 58,
+  towerSpeed: 55,
+};
+export const BALANCE = { baseHealth: 100, projectileSpeed: 450 };
+export const DIGIT_POSITION = { x: 460, y: 340 };

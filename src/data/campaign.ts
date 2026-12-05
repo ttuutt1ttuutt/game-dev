@@ -1,12 +1,3 @@
-export const SITES = [
-  { x: 110, y: 180 },
-  { x: 330, y: 300 },
-  { x: 305, y: 495 },
-  { x: 535, y: 320 },
-  { x: 575, y: 120 },
-  { x: 785, y: 265 },
-  { x: 590, y: 460 },
-];
 export const CLASSES = {
   balanced: {
     name: "Balanced",
@@ -46,116 +37,86 @@ export type DigitClass = keyof typeof CLASSES;
 export const ENEMIES = {
   basic: {
     name: "Scout",
-    health: 48,
-    speed: 57,
+    health: 40,
+    speed: 22,
     armor: 0,
     reward: 9,
-    leak: 1,
+    leak: 4,
     color: 0xe18b70,
   },
   fast: {
     name: "Runner",
-    health: 30,
-    speed: 105,
+    health: 25,
+    speed: 38,
     armor: 0,
     reward: 8,
-    leak: 1,
+    leak: 3,
     color: 0xdea5eb,
   },
   armored: {
     name: "Bastion",
-    health: 155,
-    speed: 39,
+    health: 110,
+    speed: 16,
     armor: 8,
     reward: 18,
-    leak: 2,
+    leak: 8,
     color: 0xa4b2c5,
   },
   boss: {
     name: "The Null King",
-    health: 1400,
-    speed: 27,
+    health: 450,
+    speed: 13,
     armor: 6,
     reward: 120,
-    leak: 10,
+    leak: 25,
     color: 0xf1cc75,
   },
 } as const;
 export type EnemyKind = keyof typeof ENEMIES;
+
 export interface Wave {
+  level: number;
   name: string;
   briefing: string;
   enemies: EnemyKind[];
   interval: number;
   energy: number;
   research: number;
+  healthScale: number;
 }
-const repeat = (kind: EnemyKind, n: number): EnemyKind[] =>
-  Array.from({ length: n }, () => kind);
-export const WAVES: Wave[] = [
-  {
-    name: "First contact",
-    briefing: "8 scouts · steady movement, no armour.",
-    enemies: repeat("basic", 8),
-    interval: 1.7,
-    energy: 45,
-    research: 2,
-  },
-  {
-    name: "A quick calculation",
-    briefing: "10 runners + 4 scouts · cover the turns with Rapid Digits.",
-    enemies: [
-      ...repeat("fast", 5),
-      ...repeat("basic", 4),
-      ...repeat("fast", 5),
-    ],
-    interval: 0.85,
-    energy: 55,
-    research: 2,
-  },
-  {
-    name: "Iron arithmetic",
-    briefing:
-      "6 bastions + 6 scouts · 8 armour absorbs damage per hit. Heavy ignores 75%.",
-    enemies: Array.from({ length: 12 }, (_, i) =>
-      i % 2 ? "basic" : "armored",
-    ),
-    interval: 1.45,
-    energy: 65,
-    research: 3,
-  },
-  {
-    name: "Mixed signals",
-    briefing: "12 runners + 6 bastions · mixed speeds split your targeting.",
-    enemies: Array.from({ length: 18 }, (_, i) =>
-      i % 3 === 0 ? "armored" : "fast",
-    ),
-    interval: 0.85,
-    energy: 75,
-    research: 3,
-  },
-  {
-    name: "The Null King",
-    briefing:
-      "Final boss + 8 escorts · gold warning precedes a charge every 8 seconds. Use Surge!",
-    enemies: [
-      "basic",
-      "fast",
-      "armored",
-      "boss",
-      "fast",
-      "basic",
-      "armored",
-      "fast",
-      "fast",
-    ],
-    interval: 1.4,
-    energy: 0,
-    research: 0,
-  },
-];
+export function createWave(level: number): Wave {
+  const count = Math.min(6 + level * 2, 160),
+    enemies: EnemyKind[] = [];
+  for (let i = 0; i < count; i++)
+    enemies.push(
+      level % 5 === 0 && i === Math.floor(count / 2)
+        ? "boss"
+        : level >= 3 && i % 5 === 0
+          ? "armored"
+          : level >= 2 && i % 3 === 0
+            ? "fast"
+            : "basic",
+    );
+  return {
+    level,
+    name:
+      level % 5 === 0
+        ? "The Null King returns"
+        : level >= 3
+          ? "Converging frontiers"
+          : level === 2
+            ? "Quick calculations"
+            : "First contact",
+    briefing: `${count} enemies approaching from every edge${level % 5 === 0 ? " · Boss incoming" : ""}`,
+    enemies,
+    interval: Math.max(0.25, 1.8 - level * 0.065),
+    energy: 30 + level * 5,
+    research: 1 + Math.floor(level / 5),
+    healthScale: 1 + (level - 1) * 0.16,
+  };
+}
 export const PROGRESSION = {
-  startingEnergy: 200,
+  startingEnergy: 240,
   upgradeBase: 45,
   upgradeStep: 30,
   specializationCost: 60,
@@ -164,5 +125,7 @@ export const PROGRESSION = {
   levelDamage: 0.12,
   rankDamage: 0.2,
   levelHaste: 0.025,
+  maxDigits: 9,
 };
 export const SURGE = { duration: 6, cooldown: 25, multiplier: 1.8 };
+export const INTERMISSION = 30;

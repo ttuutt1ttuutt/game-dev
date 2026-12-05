@@ -1,384 +1,455 @@
 import Phaser from "phaser";
-import { BALANCE } from "../data/balance";
-import { CLASSES, ENEMIES, SITES, WAVES } from "../data/campaign";
+import { WORLD, BALANCE, type Point } from "../data/balance";
+import { CLASSES, ENEMIES, type DigitClass } from "../data/campaign";
 import { GameSession } from "../systems/GameSession";
-import { BattlePanel } from "../ui/BattlePanel";
-import { FormulaEditor } from "../ui/FormulaEditor";
-import { drawTerrain } from "./drawTerrain";
 import type { Digit } from "../entities/Digit";
+import { GameUI } from "../ui/GameUI";
+import type { SaveData, StorageLike } from "../systems/InventoryStore";
 export class BattleScene extends Phaser.Scene {
   private session!: GameSession;
+  private ui!: GameUI;
   private ink!: Phaser.GameObjects.Graphics;
-  private panel!: BattlePanel;
-  private editor?: FormulaEditor;
-  private status!: Phaser.GameObjects.Text;
-  private stats!: Phaser.GameObjects.Text;
-  private boss!: Phaser.GameObjects.Text;
-  private numerals = new Map<Digit, Phaser.GameObjects.Text>();
+  private labels = new Map<Digit, Phaser.GameObjects.Text>();
   private accumulator = 0;
-  private lastWave = -1;
-  private progressionSignature = "";
-  private recorded = false;
-  private resultScreen?: Phaser.GameObjects.Container;
-  private victories = 0;
-  private recordLabel!: Phaser.GameObjects.Text;
+  private placing: DigitClass | null = null;
+  private moving: Digit | null = null;
+  private pointerPoint: Point = { x: 0, y: 0 };
+  private pressed: {
+    digit: Digit;
+    origin: Point;
+    point: Point;
+    started: number;
+    dragged: boolean;
+  } | null = null;
+  private lossShown = false;
+  private wave = -1;
+  private bank?: SaveData;
+  private bossText!: Phaser.GameObjects.Text;
   constructor() {
     super("battle");
   }
-  private label(
-    x: number,
-    y: number,
-    text: string,
-    size = 14,
-    color = "#dfeadf",
-  ) {
-    return this.add.text(x, y, text, {
-      fontFamily: "Arial, sans-serif",
-      fontSize: size,
-      color,
-    });
-  }
   create() {
-    this.session = new GameSession();
-    this.accumulator = 0;
-    this.lastWave = -1;
-    this.recorded = false;
-    this.resultScreen = undefined;
-    this.progressionSignature = "";
-    this.numerals = new Map();
+    let storage: StorageLike | undefined;
     try {
-      const saved = Number(localStorage.getItem("digit-frontier-wins") ?? 0);
-      this.victories =
-        Number.isFinite(saved) && saved > 0 ? Math.floor(saved) : 0;
-    } catch {
-      this.victories = 0;
-    }
-    this.recordLabel = this.label(
-      870,
-      575,
-      `Local victories: ${this.victories}`,
-      11,
-      "#b3c6bd",
-    );
-    this.ink = this.add.graphics().setDepth(-1);
-    this.status = this.label(28, 24, "", 15);
-    this.boss = this.label(260, 72, "", 13, "#f1cc75");
-    this.label(870, 28, "DIGIT FRONTIER", 16, "#bce982");
-    this.label(870, 60, "THE VERDANT PASS", 11, "#b3c6bd");
-    this.stats = this.label(870, 110, "", 14);
-    this.stats.setLineSpacing(10);
-    this.label(
-      870,
-      420,
-      "Select a numbered site.\nManage your team below.\nEdit formulas below.\n\nGold ring = boss charge\nPurple = fast runner\nSteel = 8 armour",
-      13,
-      "#b3c6bd",
-    ).setLineSpacing(6);
-    this.panel = new BattlePanel(
+      storage = localStorage;
+    } catch {}
+    this.session = new GameSession(Math.random, storage, this.bank);
+    this.bank = this.session.bank;
+    this.labels = new Map();
+    this.accumulator = 0;
+    this.pressed = null;
+    this.placing = null;
+    this.moving = null;
+    this.lossShown = false;
+    this.wave = -1;
+    this.ink = this.add.graphics();
+    this.bossText = this.add
+      .text(WORLD.width / 2, 24, "", {
+        fontFamily: "Arial",
+        fontSize: 14,
+        color: "#f1cc75",
+      })
+      .setOrigin(0.5);
+    this.ui = new GameUI(
       this.session,
       () => this.scene.restart(),
-      () => this.select(),
+      (kind) => {
+        this.placing = kind;
+        this.moving = null;
+        this.ui.hideDigit();
+        this.ui.toast(
+          `Deploy ${CLASSES[kind].name}: click open ground · ${CLASSES[kind].cost} Energy. Escape cancels.`,
+        );
+      },
+      (digit) => {
+        this.moving = digit;
+        this.placing = null;
+        this.ui.toast(
+          "Click a destination. Your Digit will drift there. Escape cancels.",
+        );
+      },
     );
-    this.select();
-    SITES.forEach((p, i) => {
-      const zone = this.add
-        .zone(p.x, p.y, 68, 68)
-        .setInteractive({ useHandCursor: true });
-      zone.on("pointerdown", () => {
-        this.session.selected = i;
-        this.select();
-      });
-      this.label(p.x, p.y + 41, `SITE ${i + 1}`, 9, "#c4d4c2").setOrigin(0.5);
+    this.input.on("pointerdown", this.down, this);
+    this.input.on("pointermove", this.pointerMove, this);
+    this.input.on("pointerup", this.up, this);
+    this.input.on("pointerupoutside", this.cancelHold, this);
+    this.input.keyboard?.on("keydown-ESC", () => {
+      this.cancelHold();
+      this.placing = null;
+      this.moving = null;
+      this.ui.hideDigit();
+      this.ui.toast("");
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.panel.destroy();
-      this.editor?.destroy();
+      this.cancelHold();
+      this.ui.destroy();
+      this.input.off("pointerdown", this.down, this);
+      this.input.off("pointermove", this.pointerMove, this);
+      this.input.off("pointerup", this.up, this);
+      this.input.off("pointerupoutside", this.cancelHold, this);
+      this.input.keyboard?.removeAllListeners("keydown-ESC");
     });
   }
-  private select() {
-    this.editor?.destroy();
-    this.editor = undefined;
-    if (this.session.digit)
-      this.editor = new FormulaEditor(this.session.digit, this.session);
-    this.panel.sync();
+  private point(pointer: Phaser.Input.Pointer): Point {
+    return {
+      x: Phaser.Math.Clamp(
+        pointer.worldX,
+        WORLD.margin,
+        WORLD.width - WORLD.margin,
+      ),
+      y: Phaser.Math.Clamp(
+        pointer.worldY,
+        WORLD.margin,
+        WORLD.height - WORLD.margin,
+      ),
+    };
+  }
+  private down(pointer: Phaser.Input.Pointer) {
+    if (this.session.outcome === "lost" || this.ui.workshop.dialog.open) return;
+    const p = this.point(pointer);
+    this.pointerPoint = p;
+    const d = [...this.session.combat.digits]
+      .reverse()
+      .find((d) => Math.hypot(d.x - p.x, d.y - p.y) < 33);
+    if (d && !this.placing) {
+      this.session.selected = d.id;
+      this.moving = null;
+      this.pressed = {
+        digit: d,
+        origin: { x: d.x, y: d.y },
+        point: p,
+        started: performance.now(),
+        dragged: false,
+      };
+      return;
+    }
+    try {
+      if (this.placing) {
+        this.session.deploy(this.placing, p);
+        this.placing = null;
+        this.ui.showDigit(this.session.digit!);
+        this.ui.toast("Digit deployed.");
+      } else if (this.moving ?? this.session.digit) {
+        const digit = this.moving ?? this.session.digit!;
+        this.session.moveDigit(digit, p);
+        this.moving = null;
+        this.ui.hideDigit();
+        this.ui.toast("Destination set.");
+      }
+    } catch (e) {
+      this.ui.toast((e as Error).message);
+    }
+  }
+  private pointerMove(pointer: Phaser.Input.Pointer) {
+    this.pointerPoint = this.point(pointer);
+    if (this.pressed && pointer.isDown) {
+      const press = this.pressed;
+      if (
+        performance.now() - press.started > 180 ||
+        Math.hypot(
+          this.pointerPoint.x - press.point.x,
+          this.pointerPoint.y - press.point.y,
+        ) > 8
+      ) {
+        press.dragged = true;
+        press.digit.held = true;
+        press.digit.destination = null;
+        press.digit.x = this.pointerPoint.x;
+        press.digit.y = this.pointerPoint.y;
+        this.ui.hideDigit();
+      }
+    }
+  }
+  private up(pointer: Phaser.Input.Pointer) {
+    if (!this.pressed) return;
+    const press = this.pressed;
+    this.pressed = null;
+    press.digit.held = false;
+    if (press.dragged) {
+      const p = this.point(pointer);
+      try {
+        this.session.moveDigit(press.digit, p);
+      } catch {
+        press.digit.destination = press.origin;
+        this.ui.toast(
+          "That landing spot is occupied. Returning to the previous position.",
+        );
+      }
+    } else {
+      this.ui.showDigit(press.digit);
+      this.ui.toast("Click ground to move, or hold and drag this Digit.");
+    }
+  }
+  private cancelHold() {
+    if (!this.pressed) return;
+    const press = this.pressed;
+    press.digit.held = false;
+    if (press.dragged) press.digit.destination = press.origin;
+    this.pressed = null;
+  }
+  private pulse(x: number, y: number, color: number, text?: string) {
+    const effect = this.add.circle(x, y, 7, color, 0.6);
+    this.tweens.add({
+      targets: effect,
+      scale: 3,
+      alpha: 0,
+      duration: 280,
+      onComplete: () => effect.destroy(),
+    });
+    if (text) {
+      const label = this.add.text(x, y - 10, text, {
+        fontSize: 12,
+        fontFamily: "Arial",
+        color: "#e6f4cf",
+      });
+      this.tweens.add({
+        targets: label,
+        y: y - 40,
+        alpha: 0,
+        duration: 650,
+        onComplete: () => label.destroy(),
+      });
+    }
   }
   update(_time: number, delta: number) {
+    if (!this.session) return;
     const s = this.session;
-    if (!s) return;
+    if (
+      this.pressed &&
+      !this.pressed.dragged &&
+      performance.now() - this.pressed.started > 180
+    ) {
+      this.pressed.dragged = true;
+      this.pressed.digit.held = true;
+      this.pressed.digit.destination = null;
+      this.ui.hideDigit();
+    }
     if (!s.paused) {
       this.accumulator += Math.min(delta / 1000, 0.25) * s.speed;
       while (this.accumulator >= 1 / 60) {
         for (const e of s.update(1 / 60)) {
           if (e.type === "shot" && e.digit) {
-            const n = this.numerals.get(e.digit);
-            if (n)
+            const label = this.labels.get(e.digit);
+            if (label)
               this.tweens.add({
-                targets: n,
-                scaleX: 1.15,
-                scaleY: 0.9,
-                duration: 80,
+                targets: label,
+                scale: 1.15,
+                duration: 70,
                 yoyo: true,
               });
-          } else {
-            const c =
+          } else
+            this.pulse(
+              e.x,
+              e.y,
               e.type === "escape"
                 ? 0xef9477
                 : e.type === "level"
                   ? 0x83dbef
-                  : 0xd9f2a5;
-            const particle = this.add.circle(
-              e.x,
-              e.y,
-              e.type === "defeat" ? 12 : 5,
-              c,
+                  : 0xc4e99c,
+              e.type === "level"
+                ? "LEVEL UP"
+                : e.type === "defeat" && e.drop !== undefined
+                  ? `+ ${e.drop} tile`
+                  : undefined,
             );
-            this.tweens.add({
-              targets: particle,
-              alpha: 0,
-              scale: 3,
-              duration: 280,
-              onComplete: () => particle.destroy(),
-            });
-            if (
-              e.type === "level" ||
-              (e.type === "hit" && (e.amount ?? 0) > 20)
-            ) {
-              const t = this.label(
-                e.x,
-                e.y,
-                e.type === "level"
-                  ? "LEVEL UP"
-                  : `${Math.round(e.amount ?? 0)}`,
-                12,
-              );
-              this.tweens.add({
-                targets: t,
-                y: e.y - 32,
-                alpha: 0,
-                duration: 600,
-                onComplete: () => t.destroy(),
-              });
-            }
-          }
         }
         this.accumulator -= 1 / 60;
       }
     }
-    if (s.waves.index !== this.lastWave) {
-      this.lastWave = s.waves.index;
-      const t = this.label(
-        410,
-        145,
-        `WAVE ${s.waves.index + 1} · ${s.waves.current.name.toUpperCase()}`,
-        21,
-        "#d8f4ad",
-      ).setOrigin(0.5);
+    if (s.waves.index !== this.wave) {
+      this.wave = s.waves.index;
+      const label = this.add
+        .text(
+          WORLD.width / 2,
+          110,
+          `LEVEL ${this.wave + 1} · ${s.waves.current.name.toUpperCase()}`,
+          { fontFamily: "Arial", fontSize: 23, color: "#c9eaa4" },
+        )
+        .setOrigin(0.5);
       this.tweens.add({
-        targets: t,
+        targets: label,
         alpha: 0,
-        y: 120,
+        y: 90,
         delay: 1700,
-        duration: 700,
-        onComplete: () => t.destroy(),
-      });
-    }
-    const progression = s.combat.digits
-      .map((d) => `${d.site}:${d.rank}:${d.specialization}`)
-      .join("|");
-    if (
-      this.progressionSignature &&
-      progression !== this.progressionSignature &&
-      s.digit
-    ) {
-      const effect = this.add.circle(s.digit.x, s.digit.y, 35, 0xc9eaa4, 0.3);
-      this.tweens.add({
-        targets: effect,
-        scale: 2,
-        alpha: 0,
         duration: 600,
-        onComplete: () => effect.destroy(),
+        onComplete: () => label.destroy(),
       });
     }
-    this.progressionSignature = progression;
     this.draw();
-    this.panel.sync();
-    this.editor?.sync();
-    if (s.outcome !== "active" && !this.resultScreen) {
-      const won = s.outcome === "won";
-      this.resultScreen = this.add.container(420, 290).setDepth(10);
-      const shade = this.add
-        .rectangle(0, 0, 620, 200, 0x102523, 0.96)
-        .setStrokeStyle(2, won ? 0xbce982 : 0xef9477);
-      const heading = this.label(
-        0,
-        -50,
-        won ? "THE FRONTIER HOLDS" : "THE BASE HAS FALLEN",
-        27,
-        won ? "#c9eaa4" : "#ef9477",
-      ).setOrigin(0.5);
-      const summary = this.label(
-        0,
-        0,
-        `${s.combat.defeated} enemies stopped · Base ${s.combat.baseHealth}/${BALANCE.baseHealth}`,
-        16,
-      ).setOrigin(0.5);
-      const hint = this.label(
-        0,
-        45,
-        "Use Restart expedition above to play again.",
-        14,
-        "#b3c6bd",
-      ).setOrigin(0.5);
-      this.resultScreen.add([shade, heading, summary, hint]);
+    this.ui.sync();
+    if (s.outcome === "lost" && !this.lossShown) {
+      this.lossShown = true;
+      this.cancelHold();
+      this.ui.hideDigit();
+      this.ui.workshop.openDefeat();
     }
-    this.status.setText(
-      s.outcome === "won"
-        ? "VICTORY · THE FRONTIER HOLDS"
-        : s.outcome === "lost"
-          ? "DEFEAT · BASE LOST"
-          : s.paused
-            ? "PAUSED"
-            : s.waves.active
-              ? `WAVE ${s.waves.index + 1}/${WAVES.length} · ${s.waves.current.name.toUpperCase()}`
-              : "PREPARE YOUR DEFENCE · START THE NEXT WAVE",
-    );
-    const d = s.digit;
-    this.stats.setText(
-      d
-        ? `${CLASSES[d.kind].name.toUpperCase()} ${CLASSES[d.kind].numeral}\nLevel ${d.level} · Rank ${d.rank}\nXP ${d.xp}/${d.xpNeeded}\n\nDamage    ${d.damage.toFixed(1)}\nInterval    ${d.attackInterval.toFixed(2)} s\nRange       ${d.range.toFixed(0)}\n\nBase          ${s.combat.baseHealth}/${BALANCE.baseHealth}\nEnergy       ${s.energy}\nResearch   ${s.research.points}`
-        : `SITE ${s.selected + 1}\n\nEmpty deployment site.\nChoose a class above.\n\nBase          ${s.combat.baseHealth}/${BALANCE.baseHealth}\nEnergy       ${s.energy}`,
-    );
-    if (s.outcome === "won" && !this.recorded) {
-      this.recorded = true;
-      try {
-        this.victories++;
-        this.recordLabel.setText(`Local victories: ${this.victories}`);
-        localStorage.setItem("digit-frontier-wins", String(this.victories));
-      } catch {
-        /* Storage is optional. */
-      }
+  }
+  private polygon(
+    x: number,
+    y: number,
+    radius: number,
+    sides: number,
+    rotation = 0,
+  ) {
+    const points: Phaser.Geom.Point[] = [];
+    for (let i = 0; i < sides; i++) {
+      const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides + rotation;
+      points.push(
+        new Phaser.Geom.Point(
+          x + Math.cos(angle) * radius,
+          y + Math.sin(angle) * radius,
+        ),
+      );
     }
+    return points;
+  }
+  private drawRoute(a: Point, b: Point) {
+    const distance = Math.hypot(b.x - a.x, b.y - a.y);
+    this.ink.lineStyle(2, 0xc3c9c8, 0.45);
+    this.ink.fillStyle(0xc3c9c8, 0.45);
+    for (let step = 0; step < distance; step += 10) {
+      this.ink.fillCircle(
+        a.x + ((b.x - a.x) * step) / distance,
+        a.y + ((b.y - a.y) * step) / distance,
+        1.7,
+      );
+    }
+    this.ink.strokeCircle(b.x, b.y, 7);
   }
   private draw() {
     const g = this.ink,
       s = this.session;
     g.clear();
-    g.fillStyle(0x182d30);
-    g.fillRect(842, 0, 278, 600);
-    drawTerrain(g);
+    for (let x = 25; x < WORLD.width; x += 35)
+      for (let y = 20; y < WORLD.height; y += 35) {
+        g.fillStyle(0x64867b, 0.16);
+        g.fillCircle(x, y, 1);
+      }
+    const home = WORLD.center;
+    // Kingdom is the only landmark. Enemies can approach it from all directions.
+    g.fillStyle(0x0e2429, 0.6);
+    g.fillEllipse(home.x, home.y + 31, 108, 36);
+    g.fillStyle(0x345b50);
+    g.fillRoundedRect(home.x - 34, home.y - 25, 68, 59, 8);
+    g.lineStyle(2, 0xc4e99c);
+    g.strokeRoundedRect(home.x - 34, home.y - 25, 68, 59, 8);
+    g.fillStyle(0xc4e99c);
+    for (const x of [-30, -5, 20]) g.fillRect(home.x + x, home.y - 38, 12, 20);
+    g.fillStyle(0x132b2e);
+    g.fillRoundedRect(home.x - 9, home.y + 7, 18, 27, 5);
+    g.fillStyle(0x132b2e);
+    g.fillRect(home.x - 39, home.y + 48, 78, 5);
+    g.fillStyle(s.combat.baseHealth > 30 ? 0xc4e99c : 0xef9477);
+    g.fillRect(
+      home.x - 39,
+      home.y + 48,
+      (78 * s.combat.baseHealth) / BALANCE.baseHealth,
+      5,
+    );
     const selected = s.digit;
-    if (selected) {
-      g.fillStyle(0xbce982, 0.04);
-      g.fillCircle(selected.x, selected.y, selected.range);
-      g.lineStyle(1, 0xbce982, 0.4);
+    if (selected && !this.ui.popup.hidden) {
+      g.lineStyle(1, CLASSES[selected.kind].color, 0.22);
       g.strokeCircle(selected.x, selected.y, selected.range);
     }
-    SITES.forEach((p, i) => {
-      const d = s.combat.digits.find((x) => x.site === i),
-        color = d ? CLASSES[d.kind].color : 0x6d8e80;
-      g.fillStyle(0x102923);
-      g.fillCircle(p.x, p.y, 30);
-      g.lineStyle(
-        i === s.selected ? 3 : 1,
-        i === s.selected ? 0xe8f5c8 : color,
-        0.9,
+    if (this.placing) {
+      const color = CLASSES[this.placing].color;
+      g.lineStyle(2, color, 0.4);
+      g.strokePoints(
+        this.polygon(
+          this.pointerPoint.x,
+          this.pointerPoint.y,
+          30,
+          Number(CLASSES[this.placing].numeral),
+        ),
+        true,
       );
-      g.strokeCircle(p.x, p.y, 30);
-      if (!d) {
-        g.lineStyle(2, 0x6d8e80);
-        g.lineBetween(p.x - 7, p.y, p.x + 7, p.y);
-        g.lineBetween(p.x, p.y - 7, p.x, p.y + 7);
-      }
-    });
-    for (const d of s.combat.digits) {
-      const c = CLASSES[d.kind];
-      g.fillStyle(c.color, 0.18);
-      g.fillCircle(d.x, d.y, 27);
-      if (s.ability.remaining > 0) {
-        g.lineStyle(3, 0x83dbef, 0.65);
-        g.strokeCircle(d.x, d.y, 36 + Math.sin(this.time.now / 130) * 3);
-      }
-      if (!this.numerals.has(d)) {
-        const n = this.label(
-          d.x,
-          d.y - 4,
-          c.numeral,
-          44,
-          `#${c.color.toString(16)}`,
-        ).setOrigin(0.5);
-        this.numerals.set(d, n);
-        this.label(d.x + 3, d.y + 3, "••", 10, "#102923");
-      }
-      g.fillStyle(0x102923);
-      g.fillCircle(d.x + 7, d.y + 4, 2);
-      g.fillCircle(d.x + 14, d.y + 4, 2);
     }
-    g.fillStyle(0x193b38);
-    g.fillRoundedRect(772, 328, 59, 74, 12);
-    g.lineStyle(2, 0x9ccba0);
-    g.strokeRoundedRect(772, 328, 59, 74, 12);
-    g.fillStyle(0xc4e99c);
-    g.fillTriangle(787, 370, 801, 343, 815, 370);
-    g.fillRect(797, 367, 8, 17);
-    g.fillStyle(0x102923);
-    g.fillRect(772, 410, 59, 5);
-    g.fillStyle(0xbce982);
-    g.fillRect(772, 410, (59 * s.combat.baseHealth) / BALANCE.baseHealth, 5);
-    let bossEnemy;
+    if (this.moving) this.drawRoute(this.moving, this.pointerPoint);
+    for (const d of s.combat.digits) {
+      const c = CLASSES[d.kind],
+        hover = d.held || !!d.destination,
+        rotation = d.held ? Math.sin(this.time.now / 140) * 0.18 : 0,
+        y = d.y - (hover ? 12 : 0);
+      if (d.destination) this.drawRoute(d, d.destination);
+      g.fillStyle(0x071618, hover ? 0.6 : 0.35);
+      g.fillEllipse(d.x, d.y + 23, hover ? 63 : 48, hover ? 23 : 15);
+      const points = this.polygon(d.x, y, 29, Number(c.numeral), rotation);
+      g.fillStyle(c.color, 0.17);
+      g.fillPoints(points, true);
+      g.lineStyle(s.selected === d.id ? 3 : 2, c.color, 0.9);
+      g.strokePoints(points, true);
+      if (s.ability.remaining > 0) {
+        g.lineStyle(2, 0x83dbef, 0.6);
+        g.strokePoints(
+          this.polygon(d.x, y, 36, Number(c.numeral), rotation),
+          true,
+        );
+      }
+      let label = this.labels.get(d);
+      if (!label) {
+        label = this.add
+          .text(d.x, y, c.numeral, {
+            fontFamily: "Arial",
+            fontSize: 34,
+            fontStyle: "bold",
+            color: `#${c.color.toString(16)}`,
+          })
+          .setOrigin(0.5);
+        this.labels.set(d, label);
+      }
+      label.setPosition(d.x, y).setRotation(rotation);
+      this.ui.positionMenu(d);
+    }
+    let boss;
     for (const e of s.combat.enemies) {
-      const config = ENEMIES[e.kind],
-        r = e.kind === "boss" ? 27 : e.kind === "armored" ? 17 : 13;
-      g.fillStyle(0x102523, 0.4);
-      g.fillEllipse(e.x, e.y + r, r * 2 + 7, 12);
-      g.fillStyle(config.color);
+      const c = ENEMIES[e.kind],
+        r = e.kind === "boss" ? 24 : e.kind === "armored" ? 15 : 11;
+      g.fillStyle(0x071618, 0.4);
+      g.fillEllipse(e.x, e.y + r, r * 2, 10);
+      g.fillStyle(c.color);
       if (e.kind === "fast")
-        g.fillTriangle(e.x + r, e.y, e.x - r, e.y - r, e.x - r, e.y + r);
+        g.fillTriangle(e.x, e.y - r, e.x - r, e.y + r, e.x + r, e.y + r);
       else
         g.fillRoundedRect(
           e.x - r,
           e.y - r,
           r * 2,
           r * 2,
-          e.kind === "armored" ? 2 : 8,
+          e.kind === "armored" ? 2 : 6,
         );
-      if (e.kind === "armored" || e.kind === "boss") {
-        g.lineStyle(3, 0x52667a);
-        g.strokeRect(e.x - r, e.y - r, r * 2, r * 2);
-      }
+      g.fillStyle(0x422f35);
+      g.fillCircle(e.x - 4, e.y - 2, 2);
+      g.fillCircle(e.x + 4, e.y - 2, 2);
+      g.fillStyle(0x12292d);
+      g.fillRect(e.x - r, e.y - r - 8, 2 * r, 3);
+      g.fillStyle(c.color);
+      g.fillRect(e.x - r, e.y - r - 8, (2 * r * e.health) / e.maxHealth, 3);
       if (e.kind === "boss") {
-        bossEnemy = e;
-        g.fillStyle(0xf8df86);
-        g.fillTriangle(e.x - r, e.y - r, e.x - r, e.y - r - 12, e.x, e.y - r);
-        g.fillTriangle(e.x, e.y - r, e.x + r, e.y - r - 12, e.x + r, e.y - r);
+        boss = e;
+        g.lineStyle(3, 0xf1cc75);
+        g.strokePoints(this.polygon(e.x, e.y, r + 4, 5), true);
         if (e.warning || e.charging) {
-          g.lineStyle(4, 0xffd778, 0.5 + Math.sin(this.time.now / 70) * 0.4);
-          g.strokeCircle(e.x, e.y, r + 12);
+          g.lineStyle(4, 0xffd778, 0.55 + Math.sin(this.time.now / 80) * 0.4);
+          g.strokeCircle(e.x, e.y, r + 15);
         }
       }
-      g.fillStyle(0x422f35);
-      g.fillCircle(e.x - 5, e.y - 2, 2);
-      g.fillCircle(e.x + 5, e.y - 2, 2);
-      g.fillStyle(0x172f2b);
-      g.fillRect(e.x - r, e.y - r - 10, r * 2, 3);
-      g.fillStyle(0xe8c293);
-      g.fillRect(e.x - r, e.y - r - 10, (r * 2 * e.health) / e.maxHealth, 3);
     }
-    this.boss.setText(
-      bossEnemy
-        ? `THE NULL KING · ${Math.ceil(bossEnemy.health)}/${bossEnemy.maxHealth}${bossEnemy.warning ? " · CHARGE INCOMING" : bossEnemy.charging ? " · CHARGING" : ""}`
+    this.bossText.setText(
+      boss
+        ? `THE NULL KING · ${Math.ceil(boss.health)} / ${Math.ceil(boss.maxHealth)}${boss.warning ? " · CHARGE INCOMING" : ""}`
         : "",
     );
-    if (bossEnemy) {
-      g.fillStyle(0x102923);
-      g.fillRect(200, 100, 440, 7);
+    if (boss) {
+      g.fillStyle(0x102329);
+      g.fillRect(350, 42, 420, 5);
       g.fillStyle(0xf1cc75);
-      g.fillRect(200, 100, (440 * bossEnemy.health) / bossEnemy.maxHealth, 7);
+      g.fillRect(350, 42, (420 * boss.health) / boss.maxHealth, 5);
     }
     for (const p of s.combat.projectiles) {
-      g.fillStyle(CLASSES[p.source.kind].color, 0.25);
-      g.fillCircle(p.x, p.y, 8);
+      g.fillStyle(CLASSES[p.source.kind].color, 0.2);
+      g.fillCircle(p.x, p.y, 7);
       g.fillStyle(CLASSES[p.source.kind].color);
-      g.fillCircle(p.x, p.y, p.source.kind === "heavy" ? 5 : 3);
+      g.fillCircle(p.x, p.y, p.source.kind === "heavy" ? 4 : 2.5);
     }
   }
 }

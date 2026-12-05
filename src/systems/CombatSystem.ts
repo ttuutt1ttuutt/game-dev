@@ -10,6 +10,7 @@ export type CombatEvent = {
   enemy?: Enemy;
   digit?: Digit;
   amount?: number;
+  drop?: import("./TileSystem").Tile;
 };
 export class CombatSystem {
   digits: Digit[] = [new Digit()];
@@ -34,10 +35,12 @@ export class CombatSystem {
       }
     }
     for (const d of this.digits) {
+      d.move(dt);
+      if (d.held) continue;
       d.cooldown = Math.max(0, d.cooldown - dt * haste);
       const target = this.enemies
         .filter((e) => e.alive && Math.hypot(e.x - d.x, e.y - d.y) <= d.range)
-        .sort((a, b) => b.travelled - a.travelled)[0];
+        .sort((a, b) => a.distanceToHome - b.distanceToHome)[0];
       if (target && d.cooldown <= 0) {
         this.projectiles.push({
           x: d.x,

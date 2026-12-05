@@ -1,193 +1,190 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GameSession } from "../src/systems/GameSession";
-import { AbilitySystem } from "../src/systems/AbilitySystem";
 import { WaveSystem } from "../src/systems/WaveSystem";
-import { ResearchSystem } from "../src/systems/ResearchSystem";
-import {
-  evaluateExpression,
-  previewFormulas,
-} from "../src/systems/FormulaSystem";
-import { DEFAULT_FORMULAS } from "../src/data/formulas";
-import { CLASSES, PROGRESSION, WAVES } from "../src/data/campaign";
+import { createWave } from "../src/data/campaign";
+import { WORLD } from "../src/data/balance";
+import { AbilitySystem } from "../src/systems/AbilitySystem";
+import { evaluateExpression } from "../src/systems/FormulaSystem";
 
-test("deployment validates occupancy, resources and site without spending on errors", () => {
-  const g = new GameSession();
-  assert.throws(() => g.deploy("heavy"));
-  assert.equal(g.energy, 200);
-  g.selected = 0;
-  g.deploy("heavy");
-  assert.equal(g.energy, 100);
-  assert.equal(g.combat.digits.length, 2);
-  g.selected = 3;
-  g.deploy("rapid");
-  g.selected = 4;
-  assert.throws(() => g.deploy("balanced"));
-  assert.equal(g.energy, 20);
-  g.selected = 99;
-  assert.throws(() => g.deploy("balanced"));
+test("deployment and movement validate ground, costs and overlap atomically", () => {
+  const g = new GameSession(() => 0.5),
+    energy = g.energy;
+  assert.throws(() => g.deploy("heavy", WORLD.center));
+  assert.equal(g.energy, energy);
+  const d = g.deploy("rapid", { x: 660, y: 340 });
+  assert.equal(g.energy, energy - 80);
+  assert.throws(() => g.deploy("balanced", { x: 660, y: 340 }));
+  assert.throws(() => g.moveDigit(d, { x: -1, y: 340 }));
+  assert.throws(() => g.moveDigit(d, WORLD.center));
+  g.moveDigit(d, { x: 800, y: 500 });
+  assert.deepEqual(d.destination, { x: 800, y: 500 });
+  assert.equal(g.energy, energy - 80);
 });
-test("upgrade and specialisation costs, caps, preview and level eligibility", () => {
+test("upgrades and permanent specialisations keep previews and resource rules", () => {
   const g = new GameSession(),
     d = g.digit!;
-  assert.throws(() => g.specialize("reach"));
-  const preview = d.preview(d.formulas, 1);
+  const p = d.preview(d.formulas, 1);
   g.upgrade();
-  assert.equal(g.energy, 155);
-  assert.equal(d.damage, preview.damage);
-  d.gainXp(5);
-  assert.equal(d.level, 2);
-  const p = d.preview(d.formulas, d.rank, "reach");
-  g.specialize("reach");
-  assert.equal(g.energy, 95);
-  assert.equal(d.range, p.range);
+  assert.equal(g.energy, 195);
   assert.equal(d.damage, p.damage);
+  assert.throws(() => g.specialize("reach"));
+  d.gainXp(5);
+  g.specialize("reach");
+  assert.equal(d.specialization, "reach");
+  assert.equal(g.energy, 135);
   assert.throws(() => g.specialize("precision"));
-  g.upgrade();
-  assert.equal(g.energy, 20);
-  assert.throws(() => g.upgrade());
-  assert.equal(g.energy, 20);
 });
-test("XP carries across levels and caps at max without hidden infinite levelling", () => {
-  const g = new GameSession(),
-    d = g.digit!;
-  d.gainXp(1000);
-  assert.equal(d.level, PROGRESSION.maxLevel);
-  assert.equal(d.xp, 0);
-  assert.ok(d.damage > 14);
+test("endless wave data keeps scaling beyond the former final level", () => {
+  for (const n of [1, 5, 10, 25, 100, 1000]) {
+    const w = createWave(n);
+    assert.equal(w.level, n);
+    assert.ok(w.enemies.length > 0 && w.enemies.length <= 160);
+    if (n % 5 === 0) assert.ok(w.enemies.includes("boss"));
+  }
+  assert.ok(createWave(20).healthScale > createWave(10).healthScale);
+  assert.ok(createWave(10).enemies.length > createWave(1).enemies.length);
 });
-test("research is ordered, rejects duplicate charges and gates formula application", () => {
-  const g = new GameSession(),
-    r = g.research;
-  assert.throws(() => r.unlock("multiplication"));
-  assert.throws(() => g.setFormulas({ ...DEFAULT_FORMULAS, damage: "7 + 7" }));
-  r.unlock("addition");
-  g.setFormulas({ ...DEFAULT_FORMULAS, damage: "7 + 7" });
-  assert.equal(g.digit!.damage, 14);
-  assert.throws(() => r.unlock("addition"));
-  assert.throws(() => r.unlock("multiplication"));
-  r.points = 6;
-  r.unlock("multiplication");
-  r.unlock("exponents");
-  assert.equal(r.points, 0);
-  g.setFormulas({ ...DEFAULT_FORMULAS, damage: "2 ^ 4" });
-  assert.equal(g.digit!.damage, 16);
-  assert.throws(() => g.setFormulas({ ...DEFAULT_FORMULAS, damage: "2 ^ 5" }));
-  assert.equal(g.digit!.damage, 16);
+test("30 second intermission automatically starts the next wave", () => {
+  const w = new WaveSystem(() => 0.5);
+  w.update(29);
+  assert.equal(w.active, false);
+  w.update(1);
+  assert.equal(w.active, true);
+  assert.equal(w.index, 0);
+  w.update(100);
+  w.complete();
+  w.update(30);
+  assert.equal(w.active, true);
+  assert.equal(w.index, 1);
 });
-test("exponents have correct precedence and bounded right associativity", () => {
-  assert.throws(() => evaluateExpression("2 ^ 3"));
-  assert.equal(evaluateExpression("2 ^ 2 ^ 2", true), 16);
-  assert.equal(evaluateExpression("-2 ^ 2", true), -4);
-  assert.equal(evaluateExpression("(-2) ^ 2", true), 4);
-  for (const e of ["2 ^ -1", "2 ^ .5", "17 ^ 2", "2 ^ 5", "0 ^ -1"])
-    assert.throws(() => evaluateExpression(e, true));
-  assert.throws(() =>
-    previewFormulas({ ...DEFAULT_FORMULAS, damage: "2 ^ 4" }),
-  );
+test("every fifth level continues automatically unless checkpoint pause is chosen", () => {
+  const w = new WaveSystem();
+  w.index = 4;
+  w.current = createWave(5);
+  w.complete();
+  assert.equal(w.checkpoint, false);
+  w.pauseAtCheckpoint = true;
+  w.complete();
+  assert.equal(w.checkpoint, true);
+  w.update(100);
+  assert.equal(w.active, false);
+  assert.equal(w.countdown, 30);
+  assert.throws(() => w.start());
+  w.continue();
+  w.update(30);
+  assert.equal(w.active, true);
+  assert.equal(w.index, 5);
 });
-test("Surge duration, recharge and pause timers", () => {
+test("spawns come from all four edges, walk inward and include bosses", () => {
+  const values = [0, 0.4, 0.26, 0.4, 0.51, 0.4, 0.76, 0.4];
+  let i = 0;
+  const w = new WaveSystem(() => values[i++ % values.length]);
+  w.start();
+  const enemies = w.update(100);
+  assert.equal(enemies.length, 8);
+  assert.equal(enemies[0].x, 8);
+  assert.equal(enemies[1].x, WORLD.width - 8);
+  assert.equal(enemies[2].y, 8);
+  assert.equal(enemies[3].y, WORLD.height - 8);
+});
+test("pause freezes spawns, tower movement and ability clocks", () => {
+  const g = new GameSession();
+  g.startWave();
+  g.surge();
+  g.digit!.destination = { x: 300, y: 300 };
+  const x = g.digit!.x;
+  g.paused = true;
+  g.update(50);
+  assert.equal(g.waves.spawned, 0);
+  assert.equal(g.ability.cooldown, 25);
+  assert.equal(g.digit!.x, x);
+  g.paused = false;
+  g.update(0.5);
+  assert.equal(g.waves.spawned, 1);
+});
+test("Surge expires and recharges", () => {
   const a = new AbilitySystem();
   a.activate();
   assert.equal(a.haste, 1.8);
   assert.throws(() => a.activate());
   a.update(6);
   assert.equal(a.haste, 1);
-  assert.equal(a.cooldown, 19);
   a.update(19);
   a.activate();
-  const g = new GameSession();
-  assert.throws(() => g.surge());
-  g.startWave();
-  g.surge();
-  g.paused = true;
-  g.update(5);
-  assert.equal(g.ability.cooldown, 25);
-  assert.equal(g.waves.spawned, 0);
-  g.paused = false;
-  g.update(0.5);
-  assert.equal(g.waves.spawned, 1);
 });
-test("wave spawner catches up and prevents overlap", () => {
-  const w = new WaveSystem();
-  w.start();
-  assert.throws(() => w.start());
-  assert.equal(w.update(30).length, 8);
-  assert.equal(w.allSpawned, true);
-  assert.equal(w.update(30).length, 0);
-});
-function campaign(
-  dt: number,
-  plan: readonly (readonly [number, keyof typeof CLASSES])[],
-) {
+test("research uses ordered discoveries and bounded exponents", () => {
   const g = new GameSession();
-  let waveRewards = 0;
-  for (let wave = 0; wave < 5; wave++) {
-    for (const [site, kind] of plan) {
-      g.selected = site;
-      if (!g.digit && g.energy >= CLASSES[kind].cost) g.deploy(kind);
-    }
+  assert.ok(g.research.unlocked.has("addition"));
+  assert.throws(() => g.research.unlock("exponents"));
+  g.research.points = 6;
+  g.research.unlock("multiplication");
+  g.research.unlock("exponents");
+  assert.equal(g.research.points, 0);
+  assert.equal(evaluateExpression("2 ^ 2 ^ 2", true), 16);
+  assert.equal(evaluateExpression("-2 ^ 2", true), -4);
+  assert.throws(() => evaluateExpression("2 ^ 5", true));
+});
+function defend(dt: number) {
+  let seed = 123;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const g = new GameSession(rng);
+  g.deploy("rapid", { x: 660, y: 340 });
+  g.deploy("balanced", { x: 560, y: 225 });
+  g.deploy("balanced", { x: 560, y: 455 });
+  for (let level = 0; level < 7; level++) {
+    if (g.outcome === "lost") break;
     for (const d of g.combat.digits) {
-      g.selected = d.site;
+      g.selected = d.id;
       if (d.rank < 3 && g.energy >= d.upgradeCost) g.upgrade();
     }
     g.startWave();
-    let time = 0;
-    while (g.waves.active && g.outcome === "active" && time < 160) {
+    for (
+      let i = 0;
+      i < 180 / dt && g.waves.active && g.outcome === "active";
+      i++
+    ) {
       if (g.ability.cooldown === 0) g.surge();
       g.update(dt);
-      time += dt;
     }
-    assert.equal(g.waves.active, false, `wave ${wave + 1} did not clear`);
-    waveRewards += WAVES[wave].research;
-    assert.equal(g.research.points, waveRewards);
-    const energy = g.energy;
-    g.update(1);
-    assert.equal(g.energy, energy, "wave reward must not repeat");
   }
   return g;
 }
-test("full campaign wins with earned resources at 30, 60 and 144 Hz", () => {
+test("actual radial combat can survive beyond level 5 at different frame rates", () => {
   for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
-    const g = campaign(dt, [
-      [0, "heavy"],
-      [3, "rapid"],
-      [4, "heavy"],
-      [5, "balanced"],
-      [2, "rapid"],
-      [6, "heavy"],
-    ]);
-    assert.equal(g.outcome, "won");
-    assert.equal(g.combat.defeated, 61);
-    assert.ok(g.combat.baseHealth > 0);
-    assert.equal(g.combat.digits.length, 7);
-    assert.ok(g.combat.digits.some((d) => d.level > 1));
-    assert.throws(() => g.startWave());
-    assert.throws(() => g.upgrade());
+    const g = defend(dt);
+    assert.ok(g.waves.index >= 5, `reached ${g.waves.index + 1}`);
+    assert.ok(g.combat.defeated > 30);
+    assert.equal(g.outcome, "active");
+    assert.ok(g.dropSerial > 0);
   }
 });
-test("alternative placement and class strategy also wins", () => {
-  const g = campaign(1 / 60, [
-    [0, "balanced"],
-    [3, "heavy"],
-    [4, "rapid"],
-    [5, "heavy"],
-    [2, "balanced"],
-    [6, "rapid"],
-  ]);
-  assert.equal(g.outcome, "won");
-});
-test("an undefended expedition loses and cannot farm terminal rewards", () => {
-  const g = new GameSession();
+test("an undefended run loses and recovery is awarded only once", () => {
+  const g = new GameSession(() => 0.5);
   g.combat.digits = [];
-  for (let wave = 0; wave < 5 && g.outcome === "active"; wave++) {
-    g.startWave();
-    for (let i = 0; i < 10000 && g.waves.active && g.outcome === "active"; i++)
-      g.update(1 / 60);
-  }
+  for (let i = 0; i < 40000 && g.outcome === "active"; i++) g.update(1 / 60);
   assert.equal(g.outcome, "lost");
-  const before = g.energy;
-  assert.deepEqual(g.update(60), []);
-  assert.equal(g.energy, before);
+  assert.ok(g.recovered);
+  const bank = JSON.stringify(g.bank);
+  for (let i = 0; i < 100; i++) g.update(1);
+  assert.equal(JSON.stringify(g.bank), bank);
   assert.throws(() => g.startWave());
+});
+
+test("checkpoint pause can be chosen after a fifth wave has already ended", () => {
+  const w = new WaveSystem();
+  w.index = 4;
+  w.complete();
+  w.update(10);
+  w.setCheckpointPause(true);
+  assert.equal(w.checkpoint, true);
+  w.update(100);
+  assert.equal(w.countdown, 20);
+  w.setCheckpointPause(false);
+  w.update(20);
+  assert.equal(w.index, 5);
+  assert.equal(w.active, true);
 });
