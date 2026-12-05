@@ -1,8 +1,10 @@
+import { applyFormations } from "./SupportSystem";
 import { BALANCE, WORLD } from "../data/balance";
 import {
   ENEMIES,
   CLASSES,
   DEATH_BURST,
+  ICE,
   towerDeathDamage,
 } from "../data/campaign";
 import { Digit } from "../entities/Digit";
@@ -10,6 +12,7 @@ import { Enemy } from "../entities/Enemy";
 import type { Projectile } from "../entities/Projectile";
 export type CombatEvent = {
   type:
+    | "heal"
     | "shot"
     | "hit"
     | "defeat"
@@ -28,6 +31,14 @@ export type CombatEvent = {
 };
 export class CombatSystem {
   private exploded = new WeakSet<Digit>();
+  formationRank = 0;
+  iceFields: {
+    x: number;
+    y: number;
+    remaining: number;
+    clock: number;
+    source: Digit;
+  }[] = [];
   digits: Digit[] = [new Digit()];
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
@@ -82,6 +93,23 @@ export class CombatSystem {
     for (const d of this.digits) if (!d.alive) this.towerDeath(d, events);
     // Movement resolves first so hunters use current tower positions.
     for (const d of this.digits) if (d.alive) d.move(dt);
+    applyFormations(this.digits, this.formationRank);
+    for (const e of this.enemies) e.slowMultiplier = 1;
+    for (const field of this.iceFields) {
+      const elapsed = Math.min(dt, field.remaining);
+      for (const e of this.enemies)
+        if (e.alive && Math.hypot(e.x - field.x, e.y - field.y) <= ICE.radius)
+          e.slowMultiplier = Math.min(e.slowMultiplier, ICE.slow);
+      field.remaining = Math.max(0, field.remaining - dt);
+      field.clock += elapsed;
+      while (field.clock >= 0.5) {
+        field.clock -= 0.5;
+        for (const e of this.enemies)
+          if (e.alive && Math.hypot(e.x - field.x, e.y - field.y) <= ICE.radius)
+            this.damageEnemy(e, ICE.dps * 0.5, events, field.source);
+      }
+    }
+    this.iceFields = this.iceFields.filter((f) => f.remaining > 0);
     for (const e of this.enemies) {
       e.speedBuff = 1;
       e.damageBuff = 1;
@@ -173,21 +201,39 @@ export class CombatSystem {
     }
     this.digits = this.digits.filter((d) => d.alive);
     for (const d of this.digits) {
-      if (d.kind === "collector") continue;
+      if (d.kind === "collector" || d.kind === "healer") continue;
       d.cooldown = Math.max(0, d.cooldown - dt * haste);
       const target = this.enemies
         .filter((e) => e.alive && Math.hypot(e.x - d.x, e.y - d.y) <= d.range)
         .sort((a, b) => a.distanceToHome - b.distanceToHome)[0];
       if (target && d.cooldown <= 0) {
-        this.projectiles.push({
-          x: d.x,
-          y: d.y,
-          target,
-          damage: d.damage,
-          source: d,
-        });
+        d.aim = Math.atan2(target.y - d.y, target.x - d.x);
+        if (d.kind === "ice") {
+          for (const e of this.enemies)
+            if (
+              e.alive &&
+              Math.hypot(e.x - target.x, e.y - target.y) <= ICE.radius
+            )
+              this.damageEnemy(e, d.damage, events, d);
+          this.iceFields.push({
+            x: target.x,
+            y: target.y,
+            remaining: ICE.duration,
+            clock: 0,
+            source: d,
+          });
+        } else
+          for (const muzzle of d.muzzles())
+            this.projectiles.push({
+              x: muzzle.x,
+              y: muzzle.y,
+              target,
+              damage: d.damage,
+              source: d,
+            });
         d.cooldown = d.attackInterval;
-        events.push({ type: "shot", x: d.x, y: d.y, digit: d });
+        const muzzle = d.muzzles()[0];
+        events.push({ type: "shot", x: muzzle.x, y: muzzle.y, digit: d });
       }
     }
     this.projectiles = this.projectiles.filter((p) => {

@@ -9,6 +9,7 @@ export class Enemy {
   age = 0;
   attackClock = 0;
   speedBuff = 1;
+  slowMultiplier = 1;
   damageBuff = 1;
   attackers = new Set<Digit>();
   route: Point[] = [];
@@ -76,6 +77,7 @@ export class Enemy {
     const speed =
       ENEMIES[this.kind].speed *
       this.speedBuff *
+      this.slowMultiplier *
       (this.charging
         ? this.kind === "boss"
           ? 2.4

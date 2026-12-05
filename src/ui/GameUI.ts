@@ -70,7 +70,10 @@ export class GameUI {
     const xp = button("Experience shop", () =>
       this.workshop.openExperienceShop(xp.getBoundingClientRect()),
     );
-    actions.append(xp, research, inventory);
+    const calculator = button("Calculator", () =>
+      this.workshop.openCalculator(calculator.getBoundingClientRect()),
+    );
+    actions.append(calculator, xp, research, inventory);
     this.hud.append(actions);
     const waveInfo = el("div", "wave-info");
     waveInfo.append(this.wave, this.timer);
@@ -167,6 +170,15 @@ export class GameUI {
     this.popup.hidden = false;
     this.layout.classList.add("inspecting");
     this.sync();
+    this.popup.getAnimations().forEach((a) => a.cancel());
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      this.popup.animate(
+        [
+          { opacity: 0, transform: "scale(.055)" },
+          { opacity: 1, transform: "scale(1)" },
+        ],
+        { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" },
+      );
   }
   hideDigit() {
     this.popup.hidden = true;
@@ -266,7 +278,10 @@ export class GameUI {
             `Death burst: ${towerDeathDamage(CLASSES[d.kind].cost)} damage · ${DEATH_BURST.radius} radius`,
           ),
         );
-        if (d.kind !== "collector") {
+        this.popup.append(
+          el("p", "unit-description", CLASSES[d.kind].description),
+        );
+        if (d.kind !== "collector" && d.kind !== "healer") {
           const modify = button(
             "Modify stats",
             () => this.workshop.openNumbers(d, modify.getBoundingClientRect()),

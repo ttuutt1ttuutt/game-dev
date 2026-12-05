@@ -26,6 +26,15 @@ export class LootSystem {
       tile,
     });
   }
+  experience(point: Point, amount: number) {
+    this.items.push({
+      id: this.next++,
+      x: point.x,
+      y: point.y,
+      kind: "experience",
+      amount,
+    });
+  }
   drops(point: Point, level: number) {
     if (this.random() < LOOT.experienceChance) {
       const roll = this.random();

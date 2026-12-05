@@ -4,10 +4,10 @@ import { CombatSystem } from "../src/systems/CombatSystem";
 import { Enemy } from "../src/entities/Enemy";
 import { Digit } from "../src/entities/Digit";
 import { WORLD } from "../src/data/balance";
-test("base damage is 3/5/7, collector is noncombat, movement is class-specific", () => {
+test("base damage is 3/5/8, collector is noncombat, movement is class-specific", () => {
   assert.equal(new Digit("rapid").damage, 3);
   assert.equal(new Digit().damage, 5);
-  assert.equal(new Digit("heavy").damage, 7);
+  assert.equal(new Digit("heavy").damage, 8);
   assert.equal(new Digit("collector").damage, 0);
   assert.ok(new Digit("collector").speed > new Digit("rapid").speed);
   assert.ok(new Digit("rapid").speed > new Digit().speed);

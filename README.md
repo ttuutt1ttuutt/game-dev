@@ -29,22 +29,26 @@ In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the defaul
 - The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. Trees and rocks are real movement obstacles; leaves/shadows are decoration. The world is larger than the viewport but is finite.
 - **Pause** freezes simulation, while **1× → 2× → 4× → 8×** cycles simulation speed. Previews also pause and restore the prior pause state. Speed affects movement, combat, loot collection, wave timers and cooldowns.
 
-The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The nine-unit limit includes collectors. Movement is free and uses class-specific speed, not dragging.
+The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The nine-unit limit includes support units. Movement is free and uses class-specific speed, not dragging.
 
-| Unit        |           Cost | Base damage | Move speed | Collection radius | Role                                                |
-| ----------- | -------------: | ----------: | ---------: | ----------------: | --------------------------------------------------- |
-| Rapid 3     |      80 Energy |           3 |        120 |                36 | Fast movement and firing                            |
-| Balanced 5  |      70 Energy |           5 |         85 |                36 | Flexible shooter                                    |
-| Heavy 7     |     100 Energy |           7 |         50 |                36 | Slow, durable; ignores 75% of armour                |
-| Collector 8 | **250 Energy** |           0 |    **155** |           **155** | Fastest unit; gathers every item in its larger area |
+| Unit          |       Cost | Base damage | Move speed | Role                                                            |
+| ------------- | ---------: | ----------: | ---------: | --------------------------------------------------------------- |
+| Rapid 3       |  50 Energy |           3 |        120 | Fast shooter                                                    |
+| Balanced 5    |  60 Energy |           5 |         85 | Flexible shooter                                                |
+| Heavy 7       |  90 Energy |           8 |         50 | Durable; ignores 75% of armour                                  |
+| Collector 8   | 250 Energy |           0 |        175 | Collects within 155; heals nearby allies 1% every 2 seconds     |
+| Healer 6      | 300 Energy |           0 |         75 | Heals allies 5% and kingdom 2% every 3 seconds, within 180      |
+| Ice Blaster 4 | 200 Energy |           2 |         65 | Short-range snow burst every 3.5 seconds; 85-radius frost field |
 
-Towers have HP and can be destroyed. On combat death, a tower emits a small 90-radius explosion that damages nearby enemies but not friendly towers or the kingdom. Flat damage is `clamp(round(purchase cost × 0.06), 4, 18)`: Balanced 4, Rapid 5, Heavy 6, Collector 15. Slotted damage bonuses do not increase it. Each tower explodes once, and explosion kills use the normal reward/drop rules. Collectors do not attack. Moving targets navigate static obstacles; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
+Shooters have visible aiming barrels and bullets originate at the muzzle. The model supports multiple barrels for future upgrades. Ice fields last four seconds, slow enemies by 50% and deal 1.5 damage per second. Support healing uses maximum HP, cannot revive units and excludes the healer itself.
+
+Towers have HP and can be destroyed. On combat death, a tower emits a small 90-radius explosion that damages nearby enemies but not friendly towers or the kingdom. Flat damage is `clamp(round(purchase cost × 0.06), 3, 18)`: Rapid 3, Balanced 4, Heavy 5, Ice Blaster 12, Collector 15, Healer 18. Slotted damage bonuses do not increase it. Each tower explodes once, and explosion kills use the normal reward/drop rules. Collectors and Healers do not attack. Moving targets navigate static obstacles; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
 
 ## Start with the package
 
 The starting bag is empty. A **starter package sits to the left of the kingdom**, close to your free Balanced 5. Select your tower, click the package location and let it walk close enough to break it open.
 
-The package contains **five number tiles** (2, 3, 5, 7, 10) and **three random distinct basic symbols**. Addition, subtraction, multiplication and division are available immediately. Exponents remain a Research Points discovery. Every fresh expedition, including resurrection, starts with a new package.
+The package contains **five number tiles** (2, 3, 5, 7, 10) and **three random distinct basic symbols**. Addition and subtraction are available immediately. Multiplication, division and exponents require research, even when their symbol tiles are owned. Every fresh expedition, including resurrection, starts with a new package.
 
 ## Physical loot and experience
 
@@ -57,7 +61,7 @@ Neither is granted until a living tower is in collection range. Move a tower to 
 
 Experience is a **shared spendable currency**, not automatic per-tower levelling. Energy rewards still arrive on kills; Research Points still arrive on wave completion. The HUD shows all currencies separately.
 
-Open **Experience shop** to buy tiles with collected XP. Numbers cost `40 + 8 × value` XP, and available values expand with level. Basic symbols cost **600 XP**, and ^ costs **1200 XP**. Symbols cost more than even a 50 tile. Purchases require confirmation; owning a locked ^ does not bypass research.
+Open **Experience shop** to buy tiles with collected XP. Numbers cost `40 + 8 × value` XP, and available values expand with level. Basic symbols cost **600 XP**, and ^ costs **1200 XP**. Symbols cost more than even a 50 tile. Purchases require confirmation; owning a locked symbol does not bypass research. Number-shop discounts subtract 1 XP per researched tier, with a minimum price of 1 XP.
 
 When a tower is destroyed, its slotted tiles drop onto the ground for another unit to collect. Shots already in flight can still land after the shooter dies.
 
@@ -79,6 +83,23 @@ A valid result **adds to raw base damage**. For example, a Balanced 5 with `2 + 
 
 **Increase damage input** starts at **40**, then increases by **10 per upgrade** (40 → 50 → 60…). This raises the maximum permitted equation addition for **all existing and future shooters**. It does not directly add 10 damage to every tower. A previously over-limit slotted equation activates as soon as the upgraded limit allows it. Upgrade cost is 100 Energy initially, then +100 Energy per level. Upgrades reset on a fresh expedition.
 
+The kingdom has a **200-radius inner aura** and a **400-radius outer aura**. At wave completion it heals living towers by **15% max HP** inside, or **11.25%** in the outer area (75% strength). Towers beyond 400 receive no kingdom wave healing. Selecting the kingdom displays both rings. Damage-input upgrades apply globally.
+
+## Discoveries and calculator
+
+**Discoveries** opens a connected research map. Drag to pan, scroll to explore and use + / − to zoom. Selecting a node shows its prerequisites, cost and effect. Repeatable branches extend as you purchase tiers:
+
+- **Multiplication → Division → Exponents → Applied mathematics** (repeatable +1 damage-input cap).
+- **Multiplication → Divide a digit → Precise calculation** (repeatable calculator cost reduction).
+- **Experience echoes** adds a separate 10% kill roll for an extra physical 1-XP bob; branches into **Tile economy** (−1 number-shop XP cost per tier) and **Collector windfall** (initial 2% chance to collect +3 XP per bob).
+- **Stronger allies** gives each connected group of three nearby towers +1 base damage and +0.1 shots/second. A grey-yellow aura indicates the formation; links reach 135 units. Repeatable formation research strengthens the bonus.
+
+**Calculator** creates owned number tiles independently of tower damage grids. Merge two numbers with an unlocked symbol into a whole-number tile from 1–50. Inputs are consumed, while the symbol stays reserved and reusable. Energy and XP costs increase with operand/result values and operation tier; the preview shows both prices before confirmation. Incomplete, invalid or unaffordable calculations consume nothing.
+
+With **Divide a digit**, split mode consumes one tile and uses a minus symbol with a selected subtraction value: **7 − 3 produces 4 and 3**, **14 − 2 produces 12 and 2**. Both outputs must be positive. The minus symbol remains reusable. Return reserved tiles using their × buttons; calculator slots also count towards defeat recovery.
+
+Pages expand smoothly from their opening control over a darkened background, including when switching previews. Reduced-motion preferences are respected. Stats use distinct colours: red damage, gold experience, mint Energy, purple Research Points and blue range/speed.
+
 ## Enemies and endless waves
 
 Enemies head for the kingdom first. A projectile hit records its attacker. An enemy switches towards a living tower that actually hit it **only when that tower is closer than the kingdom**; it checks distances again as positions change. Merely walking near an unprovoked enemy does not attract it.
@@ -87,7 +108,7 @@ At the kingdom, an enemy **stays alive and repeatedly attacks** on its cooldown.
 
 Waves auto-start after a **30-second interval** once the previous wave is cleared. **Start level now** skips the remaining wait. Optional **Pause every 5 levels** checkpoints remain off by default. Health, count and enemy mixtures scale over the endless expedition; three boss types appear on multiples of 3 or 5, with multiple bosses later.
 
-**Numerical Surge** is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors receive no firing benefit.
+**Numerical Surge** is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors and Healers receive no firing benefit.
 
 ## New expedition, failure and resurrect
 
@@ -109,7 +130,10 @@ Safe inventory and best level use this browser's local storage. If storage is un
 - `src/systems/NavigationSystem.ts`: collision-aware A* routes, safe smoothing and route following.
 - `src/systems/LootSystem.ts`: physical XP/number drops, level-scaled number bands and starter package.
 - `src/systems/GameSession.ts`: ownership, slotted grids, purchases, global upgrades, collection and one-time recovery.
-- `src/systems/CombatSystem.ts`: provoked targeting, repeated kingdom attacks, projectiles and tower destruction.
+- `src/systems/CombatSystem.ts`: provoked targeting, muzzle projectiles, frost fields and tower destruction.
+- `src/systems/SupportSystem.ts`: timed healing, kingdom wave healing and formation buffs.
+- `src/systems/ResearchSystem.ts`: connected prerequisites and extending repeatable branches.
+- `src/systems/CalculatorSystem.ts`: atomic tile merging/splitting and scaled costs.
 - `src/ui/`: compact tower menu, draggable tiles, kingdom preview, XP shop, inventory and controls.
 - `src/scenes/BattleScene.ts`: camera pan/zoom, ambience, loot/forest rendering and resurrection effects.
 

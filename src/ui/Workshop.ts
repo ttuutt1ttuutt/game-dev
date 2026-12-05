@@ -1,4 +1,4 @@
-import { CLASSES, EXPERIENCE_SHOP } from "../data/campaign";
+import { CLASSES, EXPERIENCE_SHOP, SUPPORT } from "../data/campaign";
 import { GameSession } from "../systems/GameSession";
 import type { Digit } from "../entities/Digit";
 import {
@@ -10,7 +10,8 @@ import {
   type Recipe,
 } from "../systems/TileSystem";
 import { numberRange } from "../systems/LootSystem";
-import { DISCOVERIES, type Discovery } from "../systems/ResearchSystem";
+import { ResearchMap } from "./ResearchMap";
+import { CalculatorView } from "./CalculatorView";
 import { button, el, icon, stat } from "./elements";
 type Drag = { source: "bag" | "slot"; tile: Tile; index?: 0 | 1 | 2 };
 const MIME = "application/x-digit-frontier-tile";
@@ -20,7 +21,9 @@ export class Workshop {
   private title = el("h2");
   private content = el("div", "workshop-content");
   private priorPause = false;
+  isKingdomPreview = false;
   private closing = false;
+  private motionVersion = 0;
   private disposed = false;
   private digit?: Digit;
   private active: 0 | 1 | 2 = 0;
@@ -51,28 +54,38 @@ export class Workshop {
     });
   }
   private show(title: string, origin?: DOMRect) {
-    this.card.classList.remove("compact-workshop");
+    const trigger =
+      origin ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement.getBoundingClientRect()
+        : undefined);
+    this.motionVersion++;
+    this.card.getAnimations().forEach((a) => a.cancel());
+    this.closing = false;
+    this.isKingdomPreview = false;
+    this.card.classList.remove("compact-workshop", "research-workshop");
     this.title.textContent = title;
     this.content.replaceChildren();
     if (!this.dialog.open) {
       this.priorPause = this.game.paused;
       this.game.paused = true;
-      this.closing = false;
       this.dialog.showModal();
-      const r = this.card.getBoundingClientRect(),
-        x = origin ? origin.x + origin.width / 2 - r.x - r.width / 2 : 0,
-        y = origin ? origin.y + origin.height / 2 - r.y - r.height / 2 : 15;
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-        this.card.animate(
-          [
-            { opacity: 0, transform: `translate(${x}px,${y}px) scale(.2)` },
-            { opacity: 1, transform: "scale(1)" },
-          ],
-          { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)" },
-        );
     }
+    const r = this.card.getBoundingClientRect(),
+      x = trigger ? trigger.x + trigger.width / 2 - r.x - r.width / 2 : 0,
+      y = trigger ? trigger.y + trigger.height / 2 - r.y - r.height / 2 : 15;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      this.card.animate(
+        [
+          { opacity: 0, transform: `translate(${x}px,${y}px) scale(.055)` },
+          { opacity: 1, transform: "scale(1)" },
+        ],
+        { duration: 330, easing: "cubic-bezier(.2,.8,.2,1)" },
+      );
   }
   dismiss() {
+    this.motionVersion++;
+    this.card.getAnimations().forEach((a) => a.cancel());
     if (this.dialog.open) this.dialog.close();
     this.game.paused = this.priorPause;
     this.closing = false;
@@ -80,8 +93,10 @@ export class Workshop {
   close() {
     if (!this.dialog.open || this.closing) return;
     this.closing = true;
+    const version = ++this.motionVersion;
+    this.card.getAnimations().forEach((a) => a.cancel());
     const finish = () => {
-      if (!this.disposed) this.dismiss();
+      if (!this.disposed && version === this.motionVersion) this.dismiss();
     };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) finish();
     else
@@ -89,12 +104,12 @@ export class Workshop {
         .animate(
           [
             { opacity: 1, transform: "scale(1)" },
-            { opacity: 0, transform: "scale(.95)" },
+            { opacity: 0, transform: "scale(.94)" },
           ],
-          { duration: 130 },
+          { duration: 140 },
         )
         .finished.then(finish)
-        .catch(finish);
+        .catch(() => {});
   }
   private attempt(action: () => void, render?: () => void) {
     try {
@@ -114,6 +129,14 @@ export class Workshop {
       button("Cancel", back),
     );
     this.content.append(box);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      box.animate(
+        [
+          { opacity: 0, transform: "scale(.08)" },
+          { opacity: 1, transform: "scale(1)" },
+        ],
+        { duration: 220, easing: "ease-out" },
+      );
     box.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
   private drag(node: HTMLElement, data: Drag) {
@@ -294,6 +317,7 @@ export class Workshop {
   }
   openKingdom(origin?: DOMRect) {
     this.show("Kingdom · health & upgrades", origin);
+    this.isKingdomPreview = true;
     this.renderKingdom();
   }
   private renderKingdom() {
@@ -328,7 +352,14 @@ export class Workshop {
     buy.disabled =
       this.game.energy < this.game.upgradeCost || this.game.outcome === "lost";
     card.append(buy);
-    this.content.append(card);
+    this.content.append(
+      card,
+      el(
+        "p",
+        "kingdom-description",
+        `Kingdom support radius: ${SUPPORT.kingdomInner} inner / ${SUPPORT.kingdomOuter} outer. At every wave’s end, towers receive 15% max-HP healing inside and 11.25% in the extended area (75% strength). Outside 400 receives no kingdom healing. Damage-input upgrades remain global.`,
+      ),
+    );
   }
   openExperienceShop(origin?: DOMRect) {
     this.show("Experience shop", origin);
@@ -359,7 +390,7 @@ export class Workshop {
       () => {
         const n = Number(choice.value);
         this.confirm(
-          `Buy number ${n} for ${EXPERIENCE_SHOP.numberCost(n)} experience?`,
+          `Buy number ${n} for ${this.game.numberCost(n)} experience?`,
           () => this.game.buyTile(n),
           () => this.renderExperienceShop(),
         );
@@ -367,7 +398,7 @@ export class Workshop {
       "primary",
     );
     const sync = () => {
-      const cost = EXPERIENCE_SHOP.numberCost(Number(choice.value));
+      const cost = this.game.numberCost(Number(choice.value));
       buy.textContent = `Buy number · ${cost} XP`;
       buy.disabled =
         this.game.experience < cost || this.game.outcome === "lost";
@@ -397,32 +428,12 @@ export class Workshop {
     this.renderResearch();
   }
   private renderResearch() {
-    this.content.replaceChildren();
-    this.content.append(
-      stat("points", "Research Points", String(this.game.research.points)),
-    );
-    for (const key of Object.keys(DISCOVERIES) as Discovery[]) {
-      const info = DISCOVERIES[key],
-        card = el("section", "upgrade-card");
-      card.append(el("h3", "", info.name), el("p", "muted", info.description));
-      const b = button(
-        this.game.research.unlocked.has(key)
-          ? "Discovered"
-          : `Discover · ${info.cost} Research Points`,
-        () =>
-          this.confirm(
-            `Spend ${info.cost} Research Points?`,
-            () => this.game.research.unlock(key),
-            () => this.renderResearch(),
-          ),
-      );
-      b.disabled =
-        this.game.research.unlocked.has(key) ||
-        this.game.research.points < info.cost ||
-        this.game.outcome === "lost";
-      card.append(b);
-      this.content.append(card);
-    }
+    this.card.classList.add("research-workshop");
+    this.content.append(new ResearchMap(this.game).root);
+  }
+  openCalculator(origin?: DOMRect) {
+    this.show("Calculator · tile laboratory", origin);
+    this.content.append(new CalculatorView(this.game).root);
   }
   openInventory(origin?: DOMRect) {
     this.show("Your inventory", origin);

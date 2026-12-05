@@ -53,6 +53,8 @@ test("typed slots, ownership and duplicate counts reject atomically", () => {
 });
 test("kingdom upgrade raises damage input by 10 for current and future towers", () => {
   const g = new GameSession();
+  g.research.points = 2;
+  g.discover("multiplication");
   g.tiles.bag = { "n:10": 1, "n:5": 1, "s:×": 1 };
   g.setGridSlot(0, 10);
   g.setGridSlot(1, "×");
@@ -65,7 +67,7 @@ test("kingdom upgrade raises damage input by 10 for current and future towers", 
   assert.equal(g.digit!.damage, 55);
   const d = g.deploy("rapid", { x: WORLD.center.x + 130, y: WORLD.center.y });
   assert.equal(d.inputCap, 50);
-  assert.equal(g.energy, 60);
+  assert.equal(g.energy, 90);
 });
 test("experience shop charges shared XP and cannot mint unaffordable tiles", () => {
   const g = new GameSession();

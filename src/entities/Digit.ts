@@ -14,6 +14,11 @@ export class Digit {
   destination: Point | null = null;
   route: Point[] = [];
   cooldown = 0;
+  aim = 0;
+  barrelCount = 1;
+  formationDamage = 0;
+  formationRate = 0;
+  formationActive = false;
   grid: Grid = [null, null, null];
   inputCap = 40;
   constructor(
@@ -35,7 +40,7 @@ export class Digit {
     return CLASSES[this.kind].range;
   }
   get attackInterval() {
-    return CLASSES[this.kind].interval;
+    return 1 / (1 / CLASSES[this.kind].interval + this.formationRate);
   }
   get speed() {
     return CLASSES[this.kind].speed;
@@ -59,9 +64,23 @@ export class Digit {
     }
   }
   get damage() {
-    return this.kind === "collector"
+    return this.kind === "collector" || this.kind === "healer"
       ? 0
-      : CLASSES[this.kind].damage + (this.result ?? 0);
+      : CLASSES[this.kind].damage + this.formationDamage + (this.result ?? 0);
+  }
+  muzzles(angle = this.aim) {
+    const forward = { x: Math.cos(angle), y: Math.sin(angle) },
+      side = { x: -forward.y, y: forward.x };
+    return Array.from(
+      { length: Math.max(1, Math.min(4, Math.floor(this.barrelCount))) },
+      (_, i) => {
+        const offset = (i - (this.barrelCount - 1) / 2) * 9;
+        return {
+          x: this.x + forward.x * 42 + side.x * offset,
+          y: this.y + forward.y * 42 + side.y * offset,
+        };
+      },
+    );
   }
   setDestination(point: Point) {
     const route = NAVIGATION.findPath(this, point, 27, true);

@@ -1,6 +1,12 @@
 import Phaser from "phaser";
 import { WORLD, OBSTACLES, type Point } from "../data/balance";
-import { CLASSES, ENEMIES, type DigitClass } from "../data/campaign";
+import {
+  CLASSES,
+  ENEMIES,
+  ICE,
+  SUPPORT,
+  type DigitClass,
+} from "../data/campaign";
 import { GameSession } from "../systems/GameSession";
 import { GameUI } from "../ui/GameUI";
 import type { Digit } from "../entities/Digit";
@@ -317,6 +323,21 @@ export class BattleScene extends Phaser.Scene {
               });
             }
           } else if (e.type === "shot" && e.digit) {
+            if (e.digit.kind === "ice") {
+              for (let i = 0; i < 7; i++) {
+                const angle = e.digit.aim + (i - 3) * 0.1,
+                  flake = this.add.circle(e.x, e.y, 3, 0xdaf8ff, 0.9);
+                this.tweens.add({
+                  targets: flake,
+                  x: e.x + Math.cos(angle) * 95,
+                  y: e.y + Math.sin(angle) * 95,
+                  alpha: 0,
+                  scale: 0.4,
+                  duration: 330,
+                  onComplete: () => flake.destroy(),
+                });
+              }
+            }
             const label = this.labels.get(e.digit);
             if (label)
               this.tweens.add({
@@ -329,11 +350,13 @@ export class BattleScene extends Phaser.Scene {
             this.pulse(
               e.x,
               e.y,
-              e.type === "tower-hit" ||
-                e.type === "base-hit" ||
-                e.type === "tower-defeat"
-                ? 0xef9477
-                : 0xc3eb97,
+              e.type === "heal"
+                ? 0xf2b8c9
+                : e.type === "tower-hit" ||
+                    e.type === "base-hit" ||
+                    e.type === "tower-defeat"
+                  ? 0xef9477
+                  : 0xc3eb97,
               e.type === "pickup"
                 ? e.drop !== undefined
                   ? `+ ${e.drop}`
@@ -441,7 +464,19 @@ export class BattleScene extends Phaser.Scene {
         );
       }
     }
+    for (const field of s.combat.iceFields) {
+      g.fillStyle(0x9ddff5, (0.16 * field.remaining) / ICE.duration);
+      g.fillCircle(field.x, field.y, ICE.radius);
+      g.lineStyle(1, 0xc8f1ff, (0.4 * field.remaining) / ICE.duration);
+      g.strokeCircle(field.x, field.y, ICE.radius);
+    }
     const home = WORLD.center;
+    if (this.ui.workshop.dialog.open && this.ui.workshop.isKingdomPreview) {
+      g.lineStyle(1, 0xc5dc9d, 0.25);
+      g.strokeCircle(home.x, home.y, SUPPORT.kingdomInner);
+      g.lineStyle(1, 0x9ac9d6, 0.2);
+      g.strokeCircle(home.x, home.y, SUPPORT.kingdomOuter);
+    }
     g.fillStyle(0x091c20, 0.6);
     g.fillEllipse(home.x, home.y + 32, 116, 38);
     g.fillStyle(s.combat.baseHealth > 0 ? 0x355b4e : 0x463b36);
@@ -466,7 +501,12 @@ export class BattleScene extends Phaser.Scene {
       );
     }
     const selected = s.digit;
-    if (selected && !this.ui.popup.hidden && selected.kind !== "collector") {
+    if (
+      selected &&
+      !this.ui.popup.hidden &&
+      selected.kind !== "collector" &&
+      selected.kind !== "healer"
+    ) {
       g.lineStyle(1, CLASSES[selected.kind].color, 0.25);
       g.strokeCircle(selected.x, selected.y, selected.range);
     }
@@ -479,9 +519,19 @@ export class BattleScene extends Phaser.Scene {
           p = waypoint;
         }
       }
-      if (d.kind === "collector") {
+      if (d.kind === "collector" || d.kind === "healer") {
         g.lineStyle(1, c.color, 0.5);
-        g.strokeCircle(d.x, d.y, d.pickupRadius);
+        g.strokeCircle(
+          d.x,
+          d.y,
+          d.kind === "healer" ? SUPPORT.healerRadius : d.pickupRadius,
+        );
+      }
+      if (d.formationActive) {
+        g.fillStyle(0xb8b58a, 0.09);
+        g.fillCircle(d.x, d.y, 39);
+        g.lineStyle(2, 0xc6bf86, 0.7);
+        g.strokeCircle(d.x, d.y, 35);
       }
       g.fillStyle(0x07181c, 0.5);
       g.fillEllipse(d.x, d.y + 24, 55, 18);
@@ -490,7 +540,23 @@ export class BattleScene extends Phaser.Scene {
       g.fillPoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
       g.lineStyle(s.selected === d.id ? 3 : 2, c.color);
       g.strokePoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
-      if (s.ability.remaining > 0 && d.kind !== "collector") {
+      if (d.kind !== "collector" && d.kind !== "healer") {
+        for (const tip of d.muzzles()) {
+          const dx = Math.cos(d.aim),
+            dy = Math.sin(d.aim);
+          g.lineStyle(d.kind === "ice" ? 11 : 9, 0x142b33);
+          g.lineBetween(tip.x - dx * 24, tip.y - dy * 24, tip.x, tip.y);
+          g.lineStyle(d.kind === "ice" ? 7 : 5, c.color, 0.9);
+          g.lineBetween(tip.x - dx * 22, tip.y - dy * 22, tip.x, tip.y);
+          g.fillStyle(0xe2f6ef);
+          g.fillCircle(tip.x, tip.y, 2);
+        }
+      }
+      if (
+        s.ability.remaining > 0 &&
+        d.kind !== "collector" &&
+        d.kind !== "healer"
+      ) {
         g.lineStyle(2, 0x83dbef, 0.7);
         g.strokePoints(this.polygon(d.x, y, 34, Number(c.numeral)), true);
       }
@@ -578,7 +644,7 @@ export class BattleScene extends Phaser.Scene {
       }
       g.fillStyle(0x07181c, 0.45);
       g.fillEllipse(e.x, e.y + r, r * 2, 12);
-      g.fillStyle(c.color);
+      g.fillStyle(e.slowMultiplier < 1 ? 0xb9e9f5 : c.color);
       if (e.kind === "fast")
         g.fillTriangle(e.x, e.y - r, e.x - r, e.y + r, e.x + r, e.y + r);
       else

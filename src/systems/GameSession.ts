@@ -1,3 +1,5 @@
+import { SupportSystem } from "./SupportSystem";
+import { CalculatorSystem } from "./CalculatorSystem";
 import {
   CLASSES,
   ENEMIES,
@@ -40,6 +42,8 @@ export class GameSession {
   research = new ResearchSystem();
   ability = new AbilitySystem();
   tiles = new TileSystem();
+  calculator = new CalculatorSystem(this);
+  support = new SupportSystem();
   loot: LootSystem;
   energy = PROGRESSION.startingEnergy;
   experience = 0;
@@ -53,7 +57,7 @@ export class GameSession {
   lastPickup = "";
   pickupSerial = 0;
   constructor(
-    random: () => number = Math.random,
+    private random: () => number = Math.random,
     private storage?: StorageLike,
     retainedBank?: SaveData,
   ) {
@@ -63,8 +67,6 @@ export class GameSession {
     this.bank.experience ??= 0;
     this.storageAvailable = !!storage;
     this.research.unlock("addition");
-    this.research.points = 2;
-    this.research.unlock("multiplication");
   }
   get digit() {
     return this.combat.digits.find((d) => d.id === this.selected);
@@ -74,7 +76,9 @@ export class GameSession {
   }
   get damageInputCap() {
     return (
-      KINGDOM.initialDamageCap + this.damageInputRank * KINGDOM.damageCapStep
+      KINGDOM.initialDamageCap +
+      this.damageInputRank * KINGDOM.damageCapStep +
+      this.research.rank("math")
     );
   }
   get upgradeCost() {
@@ -139,8 +143,10 @@ export class GameSession {
     this.editable();
     const d = this.digit;
     if (!d) throw new Error("Select a living tower.");
-    if (d.kind === "collector")
-      throw new Error("Collectors gather loot; they do not deal damage.");
+    if (d.kind === "collector" || d.kind === "healer")
+      throw new Error(
+        "Support units heal and gather loot; they do not deal damage.",
+      );
     return d;
   }
   setGridSlot(index: 0 | 1 | 2, tile: Tile) {
@@ -189,6 +195,17 @@ export class GameSession {
       return (e as Error).message;
     }
   }
+  numberCost(value: number) {
+    return Math.max(
+      1,
+      EXPERIENCE_SHOP.numberCost(value) - this.research.rank("discount"),
+    );
+  }
+  discover(id: string) {
+    this.editable();
+    this.research.unlock(id);
+    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+  }
   buyTile(tile: Tile) {
     this.editable();
     if (readTile(tileKey(tile)) === null) throw new Error("Unknown tile.");
@@ -197,7 +214,7 @@ export class GameSession {
       throw new Error("Reach a higher level to buy this number.");
     const cost =
       typeof tile === "number"
-        ? EXPERIENCE_SHOP.numberCost(tile)
+        ? this.numberCost(tile)
         : EXPERIENCE_SHOP.symbolCost(tile);
     if (this.experience < cost) throw new Error("Not enough experience.");
     this.experience -= cost;
@@ -259,6 +276,8 @@ export class GameSession {
     const owned: TileBag = { ...this.tiles.bag };
     for (const d of this.combat.digits)
       for (const tile of d.grid) if (tile !== null) addTile(owned, tile);
+    for (const tile of this.calculator.grid)
+      if (tile !== null) addTile(owned, tile);
     this.recovered = recoverSupplies(
       owned,
       this.energy,
@@ -292,9 +311,17 @@ export class GameSession {
         );
       if (!d) continue;
       this.loot.items.splice(i, 1);
+      let collectedAmount = 0;
       if (item.kind === "experience") {
-        this.experience += item.amount;
-        this.lastPickup = `+${item.amount} experience`;
+        const extra =
+          d.kind === "collector" &&
+          this.research.collectorChance > 0 &&
+          this.random() < this.research.collectorChance
+            ? 3
+            : 0;
+        collectedAmount = item.amount + extra;
+        this.experience += collectedAmount;
+        this.lastPickup = `+${collectedAmount} experience${extra ? " (windfall +3)" : ""}`;
       } else if (item.kind === "tile") {
         addTile(this.tiles.bag, item.tile);
         this.lastPickup = `+${item.tile} tile`;
@@ -309,7 +336,7 @@ export class GameSession {
         type: "pickup",
         x: item.x,
         y: item.y,
-        amount: item.kind === "experience" ? item.amount : 0,
+        amount: collectedAmount,
         drop: item.kind === "tile" ? item.tile : undefined,
       });
       this.pickupSerial++;
@@ -324,11 +351,19 @@ export class GameSession {
     if (this.paused) return [];
     this.ability.update(dt);
     this.combat.enemies.push(...this.waves.update(dt));
+    this.combat.formationRank = this.research.formationRank;
+    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
     const events = this.combat.update(dt, this.ability.haste);
+    events.push(...this.support.update(dt, this.combat));
     for (const e of events) {
       if (e.type === "defeat" && e.enemy) {
         this.energy += ENEMIES[e.enemy.kind].reward;
         this.loot.drops(e, Math.max(1, this.waves.index + 1));
+        if (
+          this.research.unlocked.has("extraExperience") &&
+          this.random() < 0.1
+        )
+          this.loot.experience({ x: e.x - 12, y: e.y + 10 }, 1);
       }
       if (e.type === "tower-defeat" && e.digit) {
         for (const tile of e.digit.grid)
@@ -341,6 +376,7 @@ export class GameSession {
     else if (this.waves.allSpawned && !this.combat.enemies.length) {
       this.energy += this.waves.current.energy;
       this.research.points += this.waves.current.research;
+      events.push(...this.support.endWave(this.combat));
       this.waves.complete();
       this.combat.projectiles = [];
     }

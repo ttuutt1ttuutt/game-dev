@@ -3,7 +3,7 @@ export const CLASSES = {
     name: "Balanced",
     numeral: "5",
     color: 0xbce982,
-    cost: 70,
+    cost: 60,
     health: 190,
     damage: 5,
     interval: 0.75,
@@ -17,7 +17,7 @@ export const CLASSES = {
     name: "Rapid",
     numeral: "3",
     color: 0x83dbef,
-    cost: 80,
+    cost: 50,
     health: 140,
     damage: 3,
     interval: 0.32,
@@ -31,15 +31,15 @@ export const CLASSES = {
     name: "Heavy",
     numeral: "7",
     color: 0xf4bc76,
-    cost: 100,
+    cost: 90,
     health: 300,
-    damage: 7,
+    damage: 8,
     interval: 1.15,
     range: 225,
     pierce: 0.75,
     speed: 50,
     pickup: 36,
-    description: "Armour piercing. 7 base damage, 50 move speed.",
+    description: "Armour piercing. 8 base damage, 50 move speed.",
   },
   collector: {
     name: "Collector",
@@ -51,10 +51,39 @@ export const CLASSES = {
     interval: 1,
     range: 0,
     pierce: 0,
-    speed: 155,
+    speed: 175,
     pickup: 155,
     description:
-      "Non-combat unit. Collects in a 155-radius area; fastest movement.",
+      "Collects within 155; heals nearby allies 1% every 2s. Fastest movement.",
+  },
+  healer: {
+    name: "Healer",
+    numeral: "6",
+    color: 0xf4a7b9,
+    cost: 300,
+    health: 180,
+    damage: 0,
+    interval: 3,
+    range: 180,
+    pierce: 0,
+    speed: 75,
+    pickup: 36,
+    description: "Heals nearby allies 5% and kingdom 2% every 3 seconds.",
+  },
+  ice: {
+    name: "Ice Blaster",
+    numeral: "4",
+    color: 0xa1e6fa,
+    cost: 200,
+    health: 210,
+    damage: 2,
+    interval: 3.5,
+    range: 125,
+    pierce: 0,
+    speed: 65,
+    pickup: 36,
+    description:
+      "Slow snow bursts: 50% slow and small damage over a 4-second frost field.",
   },
 } as const;
 export type DigitClass = keyof typeof CLASSES;
@@ -259,7 +288,7 @@ export const INTERMISSION = 30;
 export const DEATH_BURST = {
   radius: 90,
   costFactor: 0.06,
-  minDamage: 4,
+  minDamage: 3,
   maxDamage: 18,
 };
 export function towerDeathDamage(cost: number) {
@@ -268,3 +297,25 @@ export function towerDeathDamage(cost: number) {
     Math.max(DEATH_BURST.minDamage, Math.round(cost * DEATH_BURST.costFactor)),
   );
 }
+
+export const SUPPORT = {
+  collectorRadius: 155,
+  collectorPercent: 0.01,
+  collectorInterval: 2,
+  healerRadius: 180,
+  healerPercent: 0.05,
+  healerKingdomPercent: 0.02,
+  healerInterval: 3,
+  formationGap: 135,
+  kingdomInner: 200,
+  kingdomOuter: 400,
+  waveHeal: 0.15,
+  outerStrength: 0.75,
+};
+export const ICE = { radius: 85, duration: 4, slow: 0.5, dps: 1.5 };
+export const CALCULATOR = {
+  factor: { "+": 1, "−": 1, "×": 1.6, "÷": 2, "^": 3 } as Record<
+    string,
+    number
+  >,
+};

@@ -33,7 +33,7 @@ export function icon(name: Icon) {
   return span;
 }
 export function stat(name: Icon, label: string, value: string) {
-  const node = el("div", "stat");
+  const node = el("div", `stat stat-${name}`);
   const info = el("div");
   info.append(el("small", "", label), el("strong", "", value));
   node.append(icon(name), info);

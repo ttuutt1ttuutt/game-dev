@@ -65,14 +65,14 @@ test("early defence can collect the package, configure damage, and clear waves a
     g.moveDigit(g.digit!, { x: 1500, y: 1200 });
     for (let t = 0; t < 2; t += dt) g.update(dt);
     const symbols = Object.keys(g.tiles.bag).filter((k) => k.startsWith("s:"));
-    if (symbols.includes("s:×")) {
-      g.setGridSlot(0, 5);
-      g.setGridSlot(1, "×");
-      g.setGridSlot(2, 7);
-    } else {
+    if (symbols.includes("s:+")) {
       g.setGridSlot(0, 7);
       g.setGridSlot(1, "+");
       g.setGridSlot(2, 10);
+    } else {
+      g.setGridSlot(0, 10);
+      g.setGridSlot(1, "−");
+      g.setGridSlot(2, 3);
     }
     g.deploy("rapid", { x: 1700, y: 1200 });
     g.deploy("balanced", { x: 1600, y: 1080 });
