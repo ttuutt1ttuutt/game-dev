@@ -43,8 +43,18 @@ test("Colossus telegraphs before an empowered splash attack", () => {
 });
 test("endless waves keep all three boss types and mixed enemy roles", () => {
   const types = new Set<string>();
-  for (const n of [3, 5, 6, 9, 10, 12])
+  for (const n of [10, 15, 20, 25, 30])
     for (const k of createWave(n).enemies) if (ENEMIES[k].boss) types.add(k);
   assert.equal(types.size, 3);
-  assert.ok(createWave(9).enemies.filter((k) => ENEMIES[k].boss).length >= 2);
+  assert.ok(createWave(20).enemies.filter((k) => ENEMIES[k].boss).length >= 2);
+});
+
+test("bosses begin at ten and occur only every five waves", () => {
+  for (let n = 1; n <= 100; n++) {
+    assert.equal(
+      createWave(n).enemies.some((k) => ENEMIES[k].boss),
+      n >= 10 && n % 5 === 0,
+      `wave ${n}`,
+    );
+  }
 });

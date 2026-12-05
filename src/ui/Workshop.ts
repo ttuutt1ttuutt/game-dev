@@ -352,6 +352,30 @@ export class Workshop {
     buy.disabled =
       this.game.energy < this.game.upgradeCost || this.game.outcome === "lost";
     card.append(buy);
+    const capacity = el("section", "upgrade-card");
+    capacity.append(
+      el("h3", "", "Tower limit"),
+      el(
+        "p",
+        "muted",
+        `All unit classes count towards the team limit. Each upgrade adds 2 spaces. ${this.game.combat.digits.length} deployed · ${this.game.towerLimit} → ${this.game.towerLimit + 2} maximum.`,
+      ),
+    );
+    const expand = button(
+      `Expand team · ${this.game.towerLimitCost} Energy`,
+      () =>
+        this.confirm(
+          `Spend ${this.game.towerLimitCost} Energy for 2 more tower spaces?`,
+          () => this.game.upgradeTowerLimit(),
+          () => this.renderKingdom(),
+        ),
+      "primary",
+    );
+    expand.disabled =
+      this.game.energy < this.game.towerLimitCost ||
+      this.game.outcome === "lost";
+    capacity.append(expand);
+    this.content.append(capacity);
     this.content.append(
       card,
       el(
@@ -372,7 +396,7 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "Experience pickups must be collected in the world. Number tiles are expensive; reusable symbol tiles cost more.",
+        "Experience pickups must be collected in the world. Numbers 1–5 cost 10–22 XP. Addition costs 15 XP; minus costs 20 XP. Larger numbers and advanced symbols cost more.",
       ),
     );
     const section = el("section", "upgrade-card");
@@ -445,39 +469,53 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "Recovery keeps 30% of owned bag and slotted tiles, Energy, experience and Research Points. Ground loot is not yet owned. In-progress maps and upgrades are not saved.",
+        "Resurrection carries only 20% of Energy and experience (rounded down). Loose and slotted tiles and Research Points are lost. Deposit bag tiles here to keep them safe across resurrection. New deposits unlock at the next completed fifth level; withdrawals are available only in the break after levels 5, 10, 15… Return slotted tiles to your bag before depositing.",
       ),
     );
-    for (const [name, bag, energy, points, xp] of [
+    const g = this.game;
+    for (const [name, bag, action, enabled, verb] of [
       [
-        "Expedition bag",
-        this.game.tiles.bag,
-        this.game.energy,
-        this.game.research.points,
-        this.game.experience,
+        "Expedition bag · click to deposit",
+        g.tiles.bag,
+        (tile: Tile) => g.depositTile(tile),
+        g.outcome !== "lost",
+        "Deposit",
       ],
       [
-        "Safe inventory",
-        this.game.bank.tiles,
-        this.game.bank.energy,
-        this.game.bank.researchPoints,
-        this.game.bank.experience,
+        "Safe inventory · available tiles",
+        g.bank.tiles,
+        (tile: Tile) => g.withdrawTile(tile),
+        g.canWithdraw,
+        "Withdraw",
+      ],
+      [
+        "Safe inventory · locked until next fifth level",
+        g.bank.pendingTiles ?? {},
+        null,
+        false,
+        "Locked",
       ],
     ] as const) {
       const card = el("section", "upgrade-card");
       card.append(
         el("h3", "", name),
-        el(
-          "p",
-          "muted",
-          `${energy} Energy · ${xp ?? 0} experience · ${points} Research Points · ${tileCount(bag)} tiles`,
-        ),
+        el("p", "muted", `${tileCount(bag)} tiles`),
       );
       const tiles = el("div", "tile-bag");
       for (const [key, n] of Object.entries(bag)) {
         const tile = readTile(key);
         if (tile === null || n <= 0) continue;
-        const chip = el("div", "tile");
+        const chip = button(
+          "",
+          () =>
+            this.attempt(
+              () => action?.(tile),
+              () => this.renderInventory(),
+            ),
+          "tile",
+        );
+        chip.setAttribute("aria-label", `${verb} ${tile}, ${n} stored`);
+        chip.disabled = !enabled;
         chip.append(el("strong", "", String(tile)), el("small", "", `×${n}`));
         tiles.append(chip);
       }
@@ -485,37 +523,37 @@ export class Workshop {
       this.content.append(card);
     }
     const pack = button(
-      "Bring saved supplies into this run",
+      "Withdraw all available tiles",
       () =>
         this.confirm(
-          "Bring all safe supplies into this expedition?",
-          () => this.game.packSupplies(),
+          "Withdraw all available saved tiles into this expedition?",
+          () => g.packSupplies(),
           () => this.renderInventory(),
         ),
       "primary",
     );
-    pack.disabled =
-      this.game.waves.index !== -1 ||
-      this.game.outcome === "lost" ||
-      this.game.bank.energy +
-        (this.game.bank.experience ?? 0) +
-        this.game.bank.researchPoints +
-        tileCount(this.game.bank.tiles) ===
-        0;
+    pack.disabled = !g.canWithdraw || tileCount(g.bank.tiles) === 0;
     this.content.append(
       pack,
       el(
         "p",
         "muted",
-        `Best level: ${this.game.bank.bestLevel}. Safe inventory is local to this browser.`,
+        g.canWithdraw
+          ? "Withdrawal window open. Starting the next wave closes it. New deposits still wait for the next fifth-level completion."
+          : "Withdrawal window closed. Finish level 5, 10, 15… and open Inventory during the break.",
+      ),
+      el(
+        "p",
+        "muted",
+        `Best level: ${g.bank.bestLevel}. Safe inventory is local to this browser.`,
       ),
     );
-    if (!this.game.storageAvailable)
+    if (!g.storageAvailable)
       this.content.append(
         el(
           "p",
           "error",
-          "Storage is unavailable. Safe supplies are retained for this tab only.",
+          "Storage is unavailable. Safe tiles are retained for this tab only.",
         ),
       );
   }
@@ -525,7 +563,7 @@ export class Workshop {
       el(
         "p",
         "",
-        "Abandon this living run? No 30% recovery is awarded. Existing safe inventory remains.",
+        "Abandon this living run? No resource recovery is awarded. Existing safe inventory remains.",
       ),
       button(
         "Start new",
@@ -543,7 +581,7 @@ export class Workshop {
       el(
         "p",
         "",
-        "Explode every tower and the kingdom, then return to a fresh map carrying 30% of your owned tiles, Energy, experience and Research Points. Upgrades reset; ground loot is not carried.",
+        "Explode every tower and the kingdom, then return to a fresh map carrying 20% of Energy and experience only. Loose/slotted tiles and Research Points are lost; safe inventory tiles remain stored. Upgrades reset.",
       ),
       button(
         "Confirm resurrection",
@@ -570,7 +608,7 @@ export class Workshop {
         el(
           "p",
           "",
-          `Recovered: ${tileCount(r.tiles)} tiles · ${r.energy} Energy · ${r.experience} experience · ${r.researchPoints} Research Points`,
+          `Recovered: ${r.energy} Energy · ${r.experience} experience (20%). Deposited safe tiles remain stored.`,
         ),
       );
     this.content.append(

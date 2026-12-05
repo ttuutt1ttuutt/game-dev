@@ -68,9 +68,9 @@ test("early defence can collect the package, configure damage, and clear waves a
     if (symbols.includes("s:+")) {
       g.setGridSlot(0, 7);
       g.setGridSlot(1, "+");
-      g.setGridSlot(2, 10);
+      g.setGridSlot(2, 6);
     } else {
-      g.setGridSlot(0, 10);
+      g.setGridSlot(0, 7);
       g.setGridSlot(1, "−");
       g.setGridSlot(2, 3);
     }

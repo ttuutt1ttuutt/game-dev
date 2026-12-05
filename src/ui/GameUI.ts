@@ -143,7 +143,7 @@ export class GameUI {
     this.battlefield = document.querySelector("#game")!;
     this.battlefield.before(this.hud, this.controls, this.layout);
     this.layout.append(dock, this.battlefield);
-    this.layout.append(this.popup);
+    this.battlefield.append(this.popup);
     this.popup.setAttribute("aria-label", "Tower preview");
     this.resizeObserver = new ResizeObserver(() => {
       cancelAnimationFrame(this.resizeFrame);
@@ -221,7 +221,7 @@ export class GameUI {
       (b, i) =>
         (b.disabled =
           g.energy < Object.values(CLASSES)[i].cost ||
-          g.combat.digits.length >= 9 ||
+          g.combat.digits.length >= g.towerLimit ||
           g.outcome === "lost"),
     );
     if (g.pickupSerial !== this.seenPickup) {
@@ -292,6 +292,7 @@ export class GameUI {
         this.popup.append(
           button("Move tower", () => {
             this.move(d);
+            this.hideDigit();
           }),
         );
       }

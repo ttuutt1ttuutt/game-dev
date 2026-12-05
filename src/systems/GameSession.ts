@@ -23,8 +23,6 @@ import {
   validateRecipe,
   type Recipe,
   type Tile,
-  type TileBag,
-  SYMBOL_TILES,
 } from "./TileSystem";
 import { LootSystem, numberRange } from "./LootSystem";
 import { NAVIGATION } from "./NavigationSystem";
@@ -51,6 +49,7 @@ export class GameSession {
   paused = false;
   speed: 1 | 2 | 4 | 8 = 1;
   damageInputRank = 0;
+  towerLimitRank = 0;
   bank: SaveData;
   recovered: Supplies | null = null;
   storageAvailable: boolean;
@@ -65,6 +64,7 @@ export class GameSession {
     this.loot = new LootSystem(random);
     this.bank = retainedBank ?? loadInventory(storage);
     this.bank.experience ??= 0;
+    this.bank.pendingTiles ??= {};
     this.storageAvailable = !!storage;
     this.research.unlock("addition");
   }
@@ -83,6 +83,51 @@ export class GameSession {
   }
   get upgradeCost() {
     return KINGDOM.upgradeCost(this.damageInputRank);
+  }
+  get towerLimit() {
+    return PROGRESSION.maxDigits + this.towerLimitRank * KINGDOM.towerLimitStep;
+  }
+  get towerLimitCost() {
+    return KINGDOM.towerLimitCost(this.towerLimitRank);
+  }
+  upgradeTowerLimit() {
+    this.editable();
+    if (this.energy < this.towerLimitCost)
+      throw new Error("Not enough Energy.");
+    this.energy -= this.towerLimitCost;
+    this.towerLimitRank++;
+  }
+  get canWithdraw() {
+    return (
+      this.outcome === "active" &&
+      !this.waves.active &&
+      this.waves.index >= 4 &&
+      (this.waves.index + 1) % 5 === 0
+    );
+  }
+  depositTile(tile: Tile) {
+    this.editable();
+    if (readTile(tileKey(tile)) === null) throw new Error("Unknown tile.");
+    this.tiles.take(tile);
+    addTile((this.bank.pendingTiles ??= {}), tile);
+    this.save();
+  }
+  withdrawTile(tile: Tile) {
+    this.editable();
+    if (!this.canWithdraw)
+      throw new Error("Withdraw during the break after levels 5, 10, 15…");
+    const key = tileKey(tile);
+    if (readTile(key) === null || !(this.bank.tiles[key] > 0))
+      throw new Error("That saved tile is locked or unavailable.");
+    if (--this.bank.tiles[key] === 0) delete this.bank.tiles[key];
+    addTile(this.tiles.bag, tile);
+    this.save();
+  }
+  private unlockDeposits() {
+    for (const [key, count] of Object.entries(this.bank.pendingTiles ?? {}))
+      this.bank.tiles[key] = (this.bank.tiles[key] ?? 0) + count;
+    this.bank.pendingTiles = {};
+    this.save();
   }
   private editable() {
     if (this.outcome === "lost")
@@ -114,8 +159,10 @@ export class GameSession {
   }
   deploy(kind: DigitClass, p: Point) {
     this.editable();
-    if (this.combat.digits.length >= PROGRESSION.maxDigits)
-      throw new Error("Team limit: 9 units.");
+    if (this.combat.digits.length >= this.towerLimit)
+      throw new Error(
+        `Team limit: ${this.towerLimit} units. Upgrade at the kingdom.`,
+      );
     if (!this.canPlace(p))
       throw new Error(
         "Choose clear ground away from obstacles and the kingdom.",
@@ -235,13 +282,12 @@ export class GameSession {
   }
   packSupplies() {
     this.editable();
-    if (this.waves.index !== -1)
-      throw new Error("Bring supplies before level 1.");
-    this.claim(this.bank);
+    if (!this.canWithdraw)
+      throw new Error("Withdraw during the break after levels 5, 10, 15…");
+    for (const [key, count] of Object.entries(this.bank.tiles)) {
+      this.tiles.bag[key] = (this.tiles.bag[key] ?? 0) + count;
+    }
     this.bank.tiles = {};
-    this.bank.energy = 0;
-    this.bank.researchPoints = 0;
-    this.bank.experience = 0;
     this.save();
   }
   private claim(s: Supplies) {
@@ -256,12 +302,8 @@ export class GameSession {
       tiles: {},
       energy: Math.min(s.energy, this.bank.energy),
       experience: Math.min(s.experience ?? 0, this.bank.experience ?? 0),
-      researchPoints: Math.min(s.researchPoints, this.bank.researchPoints),
+      researchPoints: 0,
     };
-    for (const [key, n] of Object.entries(s.tiles)) {
-      actual.tiles[key] = Math.min(n, this.bank.tiles[key] ?? 0);
-      this.bank.tiles[key] = (this.bank.tiles[key] ?? 0) - actual.tiles[key];
-    }
     this.bank.energy -= actual.energy;
     this.bank.experience -= actual.experience;
     this.bank.researchPoints -= actual.researchPoints;
@@ -273,19 +315,7 @@ export class GameSession {
   }
   private recover() {
     if (this.recovered) return;
-    const owned: TileBag = { ...this.tiles.bag };
-    for (const d of this.combat.digits)
-      for (const tile of d.grid) if (tile !== null) addTile(owned, tile);
-    for (const tile of this.calculator.grid)
-      if (tile !== null) addTile(owned, tile);
-    this.recovered = recoverSupplies(
-      owned,
-      this.energy,
-      this.research.points,
-      this.experience,
-    );
-    for (const [key, n] of Object.entries(this.recovered.tiles))
-      this.bank.tiles[key] = (this.bank.tiles[key] ?? 0) + n;
+    this.recovered = recoverSupplies({}, this.energy, 0, this.experience);
     this.bank.energy += this.recovered.energy;
     this.bank.experience =
       (this.bank.experience ?? 0) + this.recovered.experience;
@@ -329,8 +359,9 @@ export class GameSession {
         const contents = this.loot.starter();
         for (const tile of [...contents.numbers, ...contents.symbols])
           addTile(this.tiles.bag, tile);
+        this.experience += contents.experience;
         this.lastPickup =
-          "Starter package opened · 5 numbers + 3 random symbols";
+          "Starter package opened · 10 numbers + 5 symbols + 40 XP";
       }
       events.push({
         type: "pickup",
@@ -358,7 +389,9 @@ export class GameSession {
     for (const e of events) {
       if (e.type === "defeat" && e.enemy) {
         this.energy += ENEMIES[e.enemy.kind].reward;
-        this.loot.drops(e, Math.max(1, this.waves.index + 1));
+        const level = Math.max(1, this.waves.index + 1);
+        if (e.enemy.isBoss) this.loot.bossDrops(e, level);
+        else this.loot.drops(e, level);
         if (
           this.research.unlocked.has("extraExperience") &&
           this.random() < 0.1
@@ -378,6 +411,7 @@ export class GameSession {
       this.research.points += this.waves.current.research;
       events.push(...this.support.endWave(this.combat));
       this.waves.complete();
+      if ((this.waves.index + 1) % 5 === 0) this.unlockDeposits();
       this.combat.projectiles = [];
     }
     return events;

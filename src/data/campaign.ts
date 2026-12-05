@@ -245,13 +245,13 @@ export function createWave(level: number): Wave {
                 ? "fast"
                 : "basic",
     );
-  const bossWave = level % 3 === 0 || level % 5 === 0;
+  const bossWave = level >= 10 && level % 5 === 0;
   if (bossWave) {
     const bosses: EnemyKind[] = ["boss", "juggernaut", "wraith"];
     const n = Math.min(3, 1 + Math.floor(level / 9));
     for (let i = 0; i < n; i++)
       enemies[Math.floor(((i + 1) * count) / (n + 1))] =
-        bosses[(Math.floor(level / 3) - 1 + i + bosses.length) % bosses.length];
+        bosses[(Math.floor(level / 5) - 2 + i + bosses.length) % bosses.length];
   }
   return {
     level,
@@ -272,10 +272,14 @@ export function createWave(level: number): Wave {
 }
 export const LOOT = { experienceChance: 0.5, numberChance: 0.01 };
 export const EXPERIENCE_SHOP = {
-  numberCost: (value: number) => 40 + value * 8,
-  symbolCost: (symbol: string) => (symbol === "^" ? 1200 : 600),
+  numberCost: (value: number) =>
+    value <= 5 ? 7 + value * 3 : 22 + (value - 5) * 5,
+  symbolCost: (symbol: string) =>
+    symbol === "+" ? 15 : symbol === "−" ? 20 : symbol === "^" ? 300 : 150,
 };
 export const KINGDOM = {
+  towerLimitStep: 2,
+  towerLimitCost: (rank: number) => 150 + rank * 150,
   initialDamageCap: 40,
   damageCapStep: 10,
   upgradeCost: (rank: number) => 100 + rank * 100,

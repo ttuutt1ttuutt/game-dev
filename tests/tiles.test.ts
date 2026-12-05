@@ -16,10 +16,10 @@ test("starter supplies are in a physical package, not the starting bag", () => {
   assert.equal(tileCount(g.tiles.bag), 0);
   g.moveDigit(g.digit!, { x: WORLD.center.x - 180, y: WORLD.center.y });
   for (let i = 0; i < 200; i++) g.update(1 / 60);
-  assert.equal(tileCount(g.tiles.bag), 8);
+  assert.equal(tileCount(g.tiles.bag), 15);
   assert.equal(
     Object.keys(g.tiles.bag).filter((k) => k.startsWith("s:")).length,
-    3,
+    2,
   );
   assert.equal(g.loot.items.length, 0);
 });
@@ -74,14 +74,14 @@ test("experience shop charges shared XP and cannot mint unaffordable tiles", () 
   assert.throws(() => g.buyTile(1));
   g.experience = 1000;
   g.buyTile(1);
-  assert.equal(g.experience, 952);
+  assert.equal(g.experience, 990);
   assert.equal(g.tiles.bag["n:1"], 1);
   g.buyTile("+");
-  assert.equal(g.experience, 352);
+  assert.equal(g.experience, 975);
   assert.equal(g.tiles.bag["s:+"], 1);
   assert.throws(() => g.buyTile(50));
 });
-test("resurrection recovers owned slotted tiles and all resource currencies once", () => {
+test("resurrection discards loose and slotted tiles, retaining only 20 percent Energy and XP once", () => {
   let saved: string | null = null;
   const storage = {
     getItem: () => saved,
@@ -96,18 +96,18 @@ test("resurrection recovers owned slotted tiles and all resource currencies once
   g.setGridSlot(2, 7);
   g.experience = 99;
   const r = g.resurrect();
-  assert.equal(tileCount(r.tiles), 3);
-  assert.equal(r.experience, 29);
-  assert.equal(r.energy, 72);
+  assert.equal(tileCount(r.tiles), 0);
+  assert.equal(r.experience, 19);
+  assert.equal(r.energy, 48);
   const before = JSON.stringify(g.bank);
   g.resurrect();
   g.update(10);
   assert.equal(JSON.stringify(g.bank), before);
   const fresh = new GameSession(() => 0.5, storage);
   fresh.claimRecovery(r);
-  assert.equal(fresh.energy, 312);
-  assert.equal(fresh.experience, 29);
-  assert.equal(tileCount(fresh.tiles.bag), 3);
+  assert.equal(fresh.energy, 288);
+  assert.equal(fresh.experience, 19);
+  assert.equal(tileCount(fresh.tiles.bag), 0);
   assert.equal(fresh.bank.experience, 0);
   assert.equal(fresh.damageInputCap, 40);
   assert.equal(loadInventory(storage).energy, 0);

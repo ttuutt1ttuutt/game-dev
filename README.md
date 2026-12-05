@@ -23,13 +23,13 @@ In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the defaul
 
 ## Map controls
 
-- **Click a tower** to expand its stats and controls in the **right sidebar**. The inspector stays docked there while you pan or move the unit; its close button collapses it. On narrow screens it opens as a right-edge drawer. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks and the kingdom.
+- **Click a tower** to expand a compact stats panel **over the upper-right corner of the map**. Opening it keeps the map dimensions and camera unchanged. Close it with ×, or press **Move tower** to dismiss it and choose a destination. On narrow screens the panel scrolls within the map height. **Click clear ground** to order it to move; its dotted route shows how it navigates around tree trunks, rocks and the kingdom.
 - Tower drag-and-drop is disabled. **Dragging the map pans the camera**, even if the drag begins over a tower. It does not relocate the tower.
 - **Scroll over the map** to zoom in/out. The + / − controls provide an alternative. **⌖ Recenter kingdom** pans back to your home.
 - The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. Trees and rocks are real movement obstacles; leaves/shadows are decoration. The world is larger than the viewport but is finite.
 - **Pause** freezes simulation, while **1× → 2× → 4× → 8×** cycles simulation speed. Previews also pause and restore the prior pause state. Speed affects movement, combat, loot collection, wave timers and cooldowns.
 
-The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The nine-unit limit includes support units. Movement is free and uses class-specific speed, not dragging.
+The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The initial nine-unit limit includes support units; kingdom upgrades add two spaces per level. Movement is free and uses class-specific speed, not dragging.
 
 | Unit          |       Cost | Base damage | Move speed | Role                                                            |
 | ------------- | ---------: | ----------: | ---------: | --------------------------------------------------------------- |
@@ -48,7 +48,7 @@ Towers have HP and can be destroyed. On combat death, a tower emits a small 90-r
 
 The starting bag is empty. A **starter package sits to the left of the kingdom**, close to your free Balanced 5. Select your tower, click the package location and let it walk close enough to break it open.
 
-The package contains **five number tiles** (2, 3, 5, 7, 10) and **three random distinct basic symbols**. Addition and subtraction are available immediately. Multiplication, division and exponents require research, even when their symbol tiles are owned. Every fresh expedition, including resurrection, starts with a new package.
+The package contains **ten number tiles**, all from **1–7** (one of each plus three random extras), **four + symbols**, **one − symbol** and **40 XP**. Addition and subtraction are available immediately. Multiplication, division and exponents require research, even when their symbol tiles are owned. Every fresh expedition, including resurrection, starts with a new package.
 
 ## Physical loot and experience
 
@@ -61,7 +61,7 @@ Neither is granted until a living tower is in collection range. Move a tower to 
 
 Experience is a **shared spendable currency**, not automatic per-tower levelling. Energy rewards still arrive on kills; Research Points still arrive on wave completion. The HUD shows all currencies separately.
 
-Open **Experience shop** to buy tiles with collected XP. Numbers cost `40 + 8 × value` XP, and available values expand with level. Basic symbols cost **600 XP**, and ^ costs **1200 XP**. Symbols cost more than even a 50 tile. Purchases require confirmation; owning a locked symbol does not bypass research. Number-shop discounts subtract 1 XP per researched tier, with a minimum price of 1 XP.
+Open **Experience shop** to buy tiles with collected XP. Numbers **1–5 cost 10, 13, 16, 19 and 22 XP**. Larger numbers cost `22 + 5 × (value − 5)` XP, and available values expand with level. **+ costs 15 XP**, **− costs 20 XP**, ×/÷ cost **150 XP**, and ^ costs **300 XP**. Purchases require confirmation; owning a locked symbol does not bypass research. Number-shop discounts subtract 1 XP per researched tier, with a minimum price of 1 XP.
 
 When a tower is destroyed, its slotted tiles drop onto the ground for another unit to collect. Shots already in flight can still land after the shooter dies.
 
@@ -83,6 +83,8 @@ A valid result **adds to raw base damage**. For example, a Balanced 5 with `2 + 
 
 **Increase damage input** starts at **40**, then increases by **10 per upgrade** (40 → 50 → 60…). This raises the maximum permitted equation addition for **all existing and future shooters**. It does not directly add 10 damage to every tower. A previously over-limit slotted equation activates as soon as the upgraded limit allows it. Upgrade cost is 100 Energy initially, then +100 Energy per level. Upgrades reset on a fresh expedition.
 
+**Tower limit** upgrades add **2 unit spaces** each (9 → 11 → 13…), costing 150 Energy initially and +150 per additional upgrade. They apply immediately and reset with the expedition.
+
 The kingdom has a **200-radius inner aura** and a **400-radius outer aura**. At wave completion it heals living towers by **15% max HP** inside, or **11.25%** in the outer area (75% strength). Towers beyond 400 receive no kingdom wave healing. Selecting the kingdom displays both rings. Damage-input upgrades apply globally.
 
 ## Discoveries and calculator
@@ -96,7 +98,7 @@ The kingdom has a **200-radius inner aura** and a **400-radius outer aura**. At 
 
 **Calculator** creates owned number tiles independently of tower damage grids. Merge two numbers with an unlocked symbol into a whole-number tile from 1–50. Inputs are consumed, while the symbol stays reserved and reusable. Energy and XP costs increase with operand/result values and operation tier; the preview shows both prices before confirmation. Incomplete, invalid or unaffordable calculations consume nothing.
 
-With **Divide a digit**, split mode consumes one tile and uses a minus symbol with a selected subtraction value: **7 − 3 produces 4 and 3**, **14 − 2 produces 12 and 2**. Both outputs must be positive. The minus symbol remains reusable. Return reserved tiles using their × buttons; calculator slots also count towards defeat recovery.
+With **Divide a digit**, split mode consumes one tile and uses a minus symbol with a selected subtraction value: **7 − 3 produces 4 and 3**, **14 − 2 produces 12 and 2**. Both outputs must be positive. The minus symbol remains reusable. Return reserved tiles using their × buttons; calculator slots are lost on defeat or resurrection unless returned to the bag and deposited in safe inventory first.
 
 Pages expand smoothly from their opening control over a darkened background, including when switching previews. Reduced-motion preferences are respected. Stats use distinct colours: red damage, gold experience, mint Energy, purple Research Points and blue range/speed.
 
@@ -106,7 +108,7 @@ Enemies head for the kingdom first. A projectile hit records its attacker. An en
 
 At the kingdom, an enemy **stays alive and repeatedly attacks** on its cooldown. Each kingdom hit is deliberately smaller than its tower attack. Defenders must kill it; reaching the kingdom no longer makes it disappear or automatically completes its wave. Nearby Herald/Crown auras still buff enemies. Bosses retain charging, area strikes and aura roles, with distinct health bars.
 
-Waves auto-start after a **30-second interval** once the previous wave is cleared. **Start level now** skips the remaining wait. Optional **Pause every 5 levels** checkpoints remain off by default. Health, count and enemy mixtures scale over the endless expedition; three boss types appear on multiples of 3 or 5, with multiple bosses later.
+Waves auto-start after a **30-second interval** once the previous wave is cleared. **Start level now** skips the remaining wait. Optional **Pause every 5 levels** checkpoints remain off by default. Health, count and enemy mixtures scale over the endless expedition; bosses first appear at **wave 10**, then **15, 20, 25…**, rotating three boss types with multiple bosses later. Waves 1–9 contain no bosses. Each boss guarantees five physical XP pickups worth `20 + 2 × level` each (**200 total XP at wave 10**), **three level-scaled number tiles** and **two random symbol tiles**. Move towers to collect them; advanced symbols still require their discoveries.
 
 **Numerical Surge** is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors and Healers receive no firing benefit.
 
@@ -115,11 +117,11 @@ Waves auto-start after a **30-second interval** once the previous wave is cleare
 The top control bar contains separate actions:
 
 - **New expedition** abandons a living run without awarding recovery. Existing safe inventory is retained.
-- **Resurrect** deliberately explodes every tower and the kingdom, fades the map to black, then fades in to a fresh map with **30% of owned resources** carried over. The same action is available after defeat.
+- **Resurrect** deliberately explodes every tower and the kingdom, fades the map to black, then fades in to a fresh map with **20% of remaining Energy and collected XP** carried over. The same action is available after defeat.
 
-Recovery is applied exactly once and rounded down: 30% of the combined bag + slotted tile count, remaining Energy, collected experience and Research Points. Ground loot has not been collected and is not owned. Towers, HP, global upgrades and the in-progress map reset. Fresh starting Energy is provided in addition to carried recovery. The new package is available again.
+Recovery is applied exactly once and rounded down. **Loose tiles, tower/calculator slots and Research Points do not carry over.** Towers, HP, global upgrades and the in-progress map reset. Fresh starting Energy is provided in addition to the 20% recovery, with a new starter package.
 
-Recovered resources first enter the safe inventory, then resurrection transfers **that recovery only** into the new expedition; older safe supplies stay safe. Normal New expedition does not automatically withdraw anything. The **Inventory** preview can explicitly bring older safe supplies into a run before level 1.
+**Inventory** lets you click bag tiles to deposit them in safe storage at any time during a living run. Return slotted tiles to the bag first. Deposits immediately persist and survive defeat, resurrection and New expedition. Newly deposited tiles unlock at the **next completed fifth level**. Withdraw unlocked tiles individually or all together **only during the break after levels 5, 10, 15…**; starting the next wave closes the window. Deposits made during a withdrawal window wait for the following fifth-level completion. After resurrection, storage stays safe and withdrawals wait until the new run reaches level 5. Existing saved tiles remain compatible.
 
 Safe inventory and best level use this browser's local storage. If storage is unavailable, the game reports the limitation and retains safe supplies only across scene restarts in the current tab. In-progress battles are not saved. Existing browser saves load safely; old 0 tiles become 1 and old 80/120/160 tiles become 50.
 

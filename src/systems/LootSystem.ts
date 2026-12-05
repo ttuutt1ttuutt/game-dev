@@ -54,12 +54,36 @@ export class LootSystem {
       );
     }
   }
-  starter() {
-    const symbols: SymbolTile[] = ["+", "−", "×", "÷"];
-    for (let i = symbols.length - 1; i > 0; i--) {
-      const j = Math.floor(this.random() * (i + 1));
-      [symbols[i], symbols[j]] = [symbols[j], symbols[i]];
+  bossDrops(point: Point, level: number) {
+    // Guaranteed physical rewards, collected by moving a tower into range.
+    for (let i = 0; i < 5; i++) {
+      const angle = (i * Math.PI * 2) / 5;
+      this.experience(
+        {
+          x: point.x + Math.cos(angle) * 32,
+          y: point.y + Math.sin(angle) * 32,
+        },
+        20 + level * 2,
+      );
     }
-    return { numbers: [2, 3, 5, 7, 10], symbols: symbols.slice(0, 3) };
+    const range = numberRange(level);
+    for (let i = 0; i < 3; i++)
+      this.tile(
+        { x: point.x - 24 + i * 24, y: point.y + 16 },
+        range.min + Math.floor(this.random() * (range.max - range.min + 1)),
+      );
+    const symbols: SymbolTile[] = ["+", "−", "×", "÷", "^"];
+    for (let i = 0; i < 2; i++)
+      this.tile(
+        { x: point.x - 14 + i * 28, y: point.y - 16 },
+        symbols[Math.floor(this.random() * symbols.length)],
+      );
+  }
+  starter() {
+    // A complete small-number set guarantees a useful opening regardless of RNG.
+    const numbers = [1, 2, 3, 4, 5, 6, 7];
+    for (let i = 0; i < 3; i++) numbers.push(1 + Math.floor(this.random() * 7));
+    const symbols: SymbolTile[] = ["+", "+", "+", "+", "−"];
+    return { numbers, symbols, experience: 40 };
   }
 }

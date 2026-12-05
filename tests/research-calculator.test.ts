@@ -25,10 +25,10 @@ test("number discount is exactly one XP for the first rank and applies to purcha
   g.research.points = 10;
   g.discover("extraExperience");
   g.discover("discount-1");
-  assert.equal(g.numberCost(1), 47);
+  assert.equal(g.numberCost(1), 9);
   g.experience = 100;
   g.buyTile(1);
-  assert.equal(g.experience, 53);
+  assert.equal(g.experience, 91);
 });
 test("experience echo research creates a separate physical bob; collector windfall adds 3", () => {
   const g = new GameSession(() => 0.01);
@@ -117,12 +117,12 @@ test("split research consumes one tile and creates two conserving its numeric va
   assert.deepEqual(g.calculator.grid, [null, "−", null]);
   assert.equal(tileCount(g.tiles.bag), 2);
 });
-test("calculator reserved tiles are included once in defeat recovery", () => {
+test("calculator reserved tiles are lost on resurrection", () => {
   const g = new GameSession();
   g.tiles.bag = { "n:2": 3, "n:3": 3, "s:+": 1 };
   g.calculator.set(0, 2);
   g.calculator.set(1, "+");
   g.calculator.set(2, 3);
   const r = g.resurrect();
-  assert.equal(tileCount(r.tiles), 2);
+  assert.equal(tileCount(r.tiles), 0);
 });
