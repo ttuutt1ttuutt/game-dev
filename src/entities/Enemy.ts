@@ -1,3 +1,4 @@
+import { Wall, segmentDistance } from "./Wall";
 import { ENEMIES, type EnemyKind } from "../data/campaign";
 import { WORLD, type Point } from "../data/balance";
 import type { Digit } from "./Digit";
@@ -47,7 +48,13 @@ export class Enemy {
     this.attackClock = Math.max(0, this.attackClock - dt);
     this.repath = Math.max(0, this.repath - dt);
   }
-  moveTowards(goal: Point, dt: number, stop: number) {
+  moveTowards(
+    goal: Point,
+    dt: number,
+    stop: number,
+    walls: Wall[] = [],
+    wallStop = stop,
+  ) {
     if (Math.hypot(goal.x - this.x, goal.y - this.y) <= stop) return;
     const radius = ENEMIES[this.kind].radius;
     if (
@@ -85,6 +92,35 @@ export class Enemy {
             ? 1.7
             : 1
         : 1);
+    let anchor: Point = this;
+    for (const waypoint of this.route) {
+      let closest: { wall: Wall; block: Point; distance: number } | undefined;
+      for (const wall of walls)
+        if (wall.alive)
+          for (const block of wall.blocks) {
+            if (segmentDistance(block, anchor, waypoint) > radius + Wall.radius)
+              continue;
+            const distance = Math.hypot(block.x - this.x, block.y - this.y);
+            if (!closest || distance < closest.distance)
+              closest = { wall, block, distance };
+          }
+      if (closest) {
+        followRoute(
+          this,
+          this.route,
+          speed * dt,
+          closest.block,
+          wallStop + Wall.radius,
+        );
+        if (
+          Math.hypot(this.x - closest.block.x, this.y - closest.block.y) <=
+          wallStop + Wall.radius + 0.01
+        )
+          return closest.wall;
+        return;
+      }
+      anchor = waypoint;
+    }
     followRoute(this, this.route, speed * dt, goal, stop);
   }
   update(dt: number) {

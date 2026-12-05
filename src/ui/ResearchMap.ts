@@ -11,6 +11,20 @@ export class ResearchMap {
   constructor(private game: GameSession) {
     this.render();
   }
+  private setZoom(
+    next: number,
+    x = this.viewport.clientWidth / 2,
+    y = this.viewport.clientHeight / 2,
+  ) {
+    this.pan = null;
+    const zoom = Math.max(0.25, Math.min(2, next));
+    const worldX = (this.viewport.scrollLeft + x) / this.zoom,
+      worldY = (this.viewport.scrollTop + y) / this.zoom;
+    this.zoom = zoom;
+    this.render();
+    this.viewport.scrollLeft = worldX * zoom - x;
+    this.viewport.scrollTop = worldY * zoom - y;
+  }
   private render() {
     const left = this.viewport.scrollLeft,
       top = this.viewport.scrollTop;
@@ -19,23 +33,21 @@ export class ResearchMap {
     toolbar.append(
       stat("points", "Research Points", String(this.game.research.points)),
       button("−", () => {
-        this.zoom = Math.max(0.5, this.zoom - 0.15);
-        this.render();
+        this.setZoom(this.zoom / 1.2);
       }),
       button("+", () => {
-        this.zoom = Math.min(1.5, this.zoom + 0.15);
-        this.render();
+        this.setZoom(this.zoom * 1.2);
       }),
       el(
         "span",
         "muted",
-        "Drag the map to explore · repeatable branches keep growing",
+        "Scroll to zoom · drag to pan · repeatable branches keep growing",
       ),
     );
     this.root.append(toolbar);
     const nodes = this.game.research.visibleNodes(),
       width = Math.max(...nodes.map((n) => n.x)) + 310,
-      height = 970,
+      height = Math.max(...nodes.map((n) => n.y)) + 200,
       spacer = el("div", "research-spacer"),
       map = el("div", "research-map");
     spacer.style.width = `${width * this.zoom}px`;
@@ -93,6 +105,20 @@ export class ResearchMap {
     this.viewport.setAttribute("aria-label", "Research tree map");
     this.viewport.tabIndex = 0;
     this.viewport.append(spacer);
+    this.viewport.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const r = this.viewport.getBoundingClientRect();
+        this.setZoom(
+          this.zoom * Math.exp(-e.deltaY * 0.002),
+          e.clientX - r.x,
+          e.clientY - r.y,
+        );
+      },
+      { passive: false },
+    );
     this.viewport.onpointerdown = (e) => {
       if ((e.target as HTMLElement).closest("button")) return;
       this.pan = {

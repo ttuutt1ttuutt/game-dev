@@ -45,22 +45,22 @@ export const CLASSES = {
     name: "Collector",
     numeral: "8",
     color: 0xd8a9ef,
-    cost: 250,
+    cost: 120,
     health: 170,
     damage: 0,
     interval: 1,
     range: 0,
     pierce: 0,
     speed: 175,
-    pickup: 155,
+    pickup: 232.5,
     description:
-      "Collects within 155; heals nearby allies 1% every 2s. Fastest movement.",
+      "Collects within 232.5; heals nearby allies 1% every 2s. Fastest movement.",
   },
   healer: {
     name: "Healer",
     numeral: "6",
     color: 0xf4a7b9,
-    cost: 300,
+    cost: 250,
     health: 180,
     damage: 0,
     interval: 3,
@@ -303,7 +303,7 @@ export function towerDeathDamage(cost: number) {
 }
 
 export const SUPPORT = {
-  collectorRadius: 155,
+  collectorRadius: 232.5,
   collectorPercent: 0.01,
   collectorInterval: 2,
   healerRadius: 180,
@@ -322,4 +322,16 @@ export const CALCULATOR = {
     string,
     number
   >,
+};
+
+export const LAUNCHER = {
+  costs: [1000, 5000],
+  interval: 8,
+  damage: 28,
+  radius: 125,
+  flight: 0.9,
+};
+export const WALL = {
+  health: [200, 400, 600, 800],
+  costs: [100, 175, 250, 350],
 };

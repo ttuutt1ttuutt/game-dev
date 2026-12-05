@@ -1,3 +1,4 @@
+import { Wall } from "../entities/Wall";
 import { applyFormations } from "./SupportSystem";
 import { BALANCE, WORLD } from "../data/balance";
 import {
@@ -5,6 +6,7 @@ import {
   CLASSES,
   DEATH_BURST,
   ICE,
+  LAUNCHER,
   towerDeathDamage,
 } from "../data/campaign";
 import { Digit } from "../entities/Digit";
@@ -12,6 +14,10 @@ import { Enemy } from "../entities/Enemy";
 import type { Projectile } from "../entities/Projectile";
 export type CombatEvent = {
   type:
+    | "bomb-launch"
+    | "bomb-explode"
+    | "wall-hit"
+    | "wall-defeat"
     | "heal"
     | "shot"
     | "hit"
@@ -30,6 +36,10 @@ export type CombatEvent = {
   drop?: import("./TileSystem").Tile;
 };
 export class CombatSystem {
+  walls: Wall[] = [];
+  launcherRank = 0;
+  private launcherClock = 0;
+  bombs: { x: number; y: number; remaining: number }[] = [];
   private exploded = new WeakSet<Digit>();
   formationRank = 0;
   iceFields: {
@@ -140,15 +150,46 @@ export class CombatSystem {
       const spec = ENEMIES[e.kind];
       for (const d of e.attackers)
         if (!d.alive || !this.digits.includes(d)) e.attackers.delete(d);
-      const target = [...e.attackers]
-        .filter((d) => Math.hypot(d.x - e.x, d.y - e.y) < e.distanceToHome)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y),
-        )[0];
+      const supports = this.digits.filter(
+        (d) =>
+          d.alive &&
+          (d.kind === "collector" || d.kind === "healer") &&
+          Math.hypot(d.x - e.x, d.y - e.y) < e.distanceToHome,
+      );
+      const target = (
+        supports.length
+          ? supports
+          : [...e.attackers].filter(
+              (d) => Math.hypot(d.x - e.x, d.y - e.y) < e.distanceToHome,
+            )
+      ).sort(
+        (a, b) =>
+          Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y),
+      )[0];
+      e.advanceClock(dt);
+      const stop = target ? spec.attackRange : WORLD.homeRadius + spec.radius;
+      const wall = e.moveTowards(
+        target ?? WORLD.center,
+        dt,
+        stop,
+        this.walls,
+        spec.attackRange,
+      );
+      if (wall) {
+        if (e.attackClock === 0 && !(e.kind === "juggernaut" && e.warning)) {
+          const amount = spec.damage * e.damageBuff;
+          wall.health = Math.max(0, wall.health - amount);
+          e.attackClock = spec.attackInterval;
+          events.push({
+            type: wall.alive ? "wall-hit" : "wall-defeat",
+            x: wall.x,
+            y: wall.y,
+            amount,
+          });
+        }
+        continue;
+      }
       if (target) {
-        e.advanceClock(dt);
-        e.moveTowards(target, dt, spec.attackRange);
         if (
           Math.hypot(target.x - e.x, target.y - e.y) <=
             spec.attackRange + 0.001 &&
@@ -178,7 +219,6 @@ export class CombatSystem {
           }
         }
       } else {
-        e.update(dt);
         if (
           e.distanceToHome <= WORLD.homeRadius + spec.radius + 0.01 &&
           e.attackClock === 0
@@ -198,6 +238,42 @@ export class CombatSystem {
           });
         }
       }
+    }
+    for (const bomb of this.bombs) {
+      bomb.remaining -= dt;
+      if (bomb.remaining <= 0) {
+        for (const e of this.enemies)
+          if (
+            e.alive &&
+            Math.hypot(e.x - bomb.x, e.y - bomb.y) <= LAUNCHER.radius
+          )
+            this.damageEnemy(e, LAUNCHER.damage, events);
+        events.push({
+          type: "bomb-explode",
+          x: bomb.x,
+          y: bomb.y,
+          radius: LAUNCHER.radius,
+          amount: LAUNCHER.damage,
+        });
+      }
+    }
+    this.bombs = this.bombs.filter((b) => b.remaining > 0);
+    this.launcherClock = Math.max(0, this.launcherClock - dt);
+    const living = this.enemies
+      .filter((e) => e.alive)
+      .sort((a, b) => a.distanceToHome - b.distanceToHome);
+    if (this.launcherRank && living.length && this.launcherClock === 0) {
+      const targets = [living[living.length - 1]];
+      if (this.launcherRank >= 2) targets.push(living[0]);
+      for (const target of targets) {
+        this.bombs.push({
+          x: target.x,
+          y: target.y,
+          remaining: LAUNCHER.flight,
+        });
+        events.push({ type: "bomb-launch", x: target.x, y: target.y });
+      }
+      this.launcherClock = LAUNCHER.interval;
     }
     this.digits = this.digits.filter((d) => d.alive);
     for (const d of this.digits) {

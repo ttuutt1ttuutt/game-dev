@@ -34,6 +34,15 @@ export class CalculatorSystem {
       this.grid[index] = null;
     }
   }
+  move(from: 0 | 1 | 2, to: 0 | 1 | 2) {
+    if (this.owner.outcome === "lost")
+      throw new Error("Start a living expedition first.");
+    if ((from === 1) !== (to === 1))
+      throw new Error("Use a matching number or symbol slot.");
+    const value = this.grid[from];
+    (this.grid as (Tile | null)[])[from] = this.grid[to];
+    (this.grid as (Tile | null)[])[to] = value;
+  }
   preview(mode: CalculationMode, part = 1) {
     if (this.owner.outcome === "lost")
       throw new Error("Start a living expedition first.");

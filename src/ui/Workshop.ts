@@ -1,4 +1,10 @@
-import { CLASSES, EXPERIENCE_SHOP, SUPPORT } from "../data/campaign";
+import {
+  CLASSES,
+  EXPERIENCE_SHOP,
+  SUPPORT,
+  WALL,
+  LAUNCHER,
+} from "../data/campaign";
 import { GameSession } from "../systems/GameSession";
 import type { Digit } from "../entities/Digit";
 import {
@@ -31,6 +37,7 @@ export class Workshop {
     private game: GameSession,
     private restart: () => void,
     private resurrect: () => void,
+    private placeWall: (tier: number) => void,
   ) {
     const heading = el("header", "workshop-heading");
     const group = el("div");
@@ -375,6 +382,71 @@ export class Workshop {
       this.game.energy < this.game.towerLimitCost ||
       this.game.outcome === "lost";
     capacity.append(expand);
+    const launcher = el("section", "upgrade-card");
+    launcher.append(
+      el("h3", "", "Automated launcher"),
+      el(
+        "p",
+        "muted",
+        `Every ${LAUNCHER.interval}s, launch a large ${LAUNCHER.radius}-radius bomb for ${LAUNCHER.damage} area damage at the enemy furthest from the kingdom. Rank 2 adds a second bomb at the closest enemy. Impacts lock onto the selected location. Installed: ${this.game.combat.launcherRank}/2.`,
+      ),
+    );
+    const launcherCost = this.game.launcherCost;
+    const install = button(
+      launcherCost === null
+        ? "Launchers complete"
+        : `Install launcher · ${launcherCost} Energy`,
+      () =>
+        this.confirm(
+          `Spend ${launcherCost} Energy to install the next launcher?`,
+          () => this.game.upgradeLauncher(),
+          () => this.renderKingdom(),
+        ),
+      "primary",
+    );
+    install.disabled =
+      launcherCost === null ||
+      this.game.energy < (launcherCost ?? Infinity) ||
+      this.game.outcome === "lost";
+    launcher.append(install);
+    const walls = el("section", "upgrade-card");
+    walls.append(
+      el("h3", "", "Defensive walls"),
+      el(
+        "p",
+        "muted",
+        "Three blocks form one wall with shared health. Rotate freely before placing. Enemies strike walls obstructing their route; friendly towers navigate around them. Research unlocks stronger tiers up to 800 HP.",
+      ),
+    );
+    const tier = el("select");
+    tier.setAttribute("aria-label", "Wall tier");
+    for (let i = 0; i <= this.game.wallTier; i++) {
+      const option = el(
+        "option",
+        "",
+        `${WALL.health[i]} HP · ${WALL.costs[i]} Energy`,
+      );
+      option.value = String(i);
+      tier.append(option);
+    }
+    const wallBuy = button(
+      "Place wall",
+      () => {
+        const selected = Number(tier.value);
+        this.dismiss();
+        this.placeWall(selected);
+      },
+      "primary",
+    );
+    const syncWall = () => {
+      wallBuy.disabled =
+        this.game.energy < WALL.costs[Number(tier.value)] ||
+        this.game.outcome === "lost";
+    };
+    tier.onchange = syncWall;
+    syncWall();
+    walls.append(tier, wallBuy);
+    this.content.append(launcher, walls);
     this.content.append(capacity);
     this.content.append(
       card,
@@ -399,6 +471,33 @@ export class Workshop {
         "Experience pickups must be collected in the world. Numbers 1–5 cost 10–22 XP. Addition costs 15 XP; minus costs 20 XP. Larger numbers and advanced symbols cost more.",
       ),
     );
+    const ability = el("section", "upgrade-card");
+    ability.append(
+      el("h3", "", "Abilities"),
+      el(
+        "p",
+        "muted",
+        "Unlock Numerical Surge for this expedition: all shooters fire 1.8× faster for 6 seconds. Reusable with a 25-second cooldown; resets on resurrection.",
+      ),
+    );
+    const unlock = button(
+      this.game.surgeUnlocked
+        ? "Surge unlocked"
+        : "Unlock Numerical Surge · 200 XP",
+      () =>
+        this.confirm(
+          "Spend 200 XP to unlock Numerical Surge for this expedition?",
+          () => this.game.buySurge(),
+          () => this.renderExperienceShop(),
+        ),
+      "primary",
+    );
+    unlock.disabled =
+      this.game.surgeUnlocked ||
+      this.game.experience < 200 ||
+      this.game.outcome === "lost";
+    ability.append(unlock);
+    this.content.append(ability);
     const section = el("section", "upgrade-card");
     section.append(el("h3", "", "Number tiles"));
     const choice = el("select");

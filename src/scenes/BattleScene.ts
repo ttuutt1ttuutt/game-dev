@@ -1,3 +1,4 @@
+import { Wall } from "../entities/Wall";
 import Phaser from "phaser";
 import { WORLD, OBSTACLES, type Point } from "../data/balance";
 import {
@@ -5,6 +6,7 @@ import {
   ENEMIES,
   ICE,
   SUPPORT,
+  LAUNCHER,
   type DigitClass,
 } from "../data/campaign";
 import { GameSession } from "../systems/GameSession";
@@ -25,6 +27,7 @@ export class BattleScene extends Phaser.Scene {
   private accumulator = 0;
   private placing: DigitClass | null = null;
   private moving: Digit | null = null;
+  private wallPlacement: { tier: number; angle: number } | null = null;
   private cursor: Point = { ...WORLD.center };
   private gesture: {
     x: number;
@@ -54,6 +57,7 @@ export class BattleScene extends Phaser.Scene {
     this.gesture = null;
     this.placing = null;
     this.moving = null;
+    this.wallPlacement = null;
     this.lossShown = false;
     this.transitioning = false;
     this.wave = -1;
@@ -71,6 +75,8 @@ export class BattleScene extends Phaser.Scene {
       },
       () => this.resurrect(),
       (kind) => {
+        this.wallPlacement = null;
+        this.ui.hideWallPlacement();
         this.placing = kind;
         this.moving = null;
         this.ui.hideDigit();
@@ -86,6 +92,26 @@ export class BattleScene extends Phaser.Scene {
         );
       },
       {
+        placeWall: (tier) => {
+          this.placing = null;
+          this.moving = null;
+          this.ui.hideDigit();
+          this.wallPlacement = { tier, angle: 0 };
+          this.ui.showWallPlacement(
+            (degrees) => {
+              if (this.wallPlacement)
+                this.wallPlacement.angle = (degrees * Math.PI) / 180;
+            },
+            () => {
+              this.wallPlacement = null;
+              this.ui.hideWallPlacement();
+              this.ui.toast("");
+            },
+          );
+          this.ui.toast(
+            "Rotate the wall using the angle control, then click clear ground. Escape cancels.",
+          );
+        },
         recenter: () => cam.pan(WORLD.center.x, WORLD.center.y, 250, "Power2"),
         zoom: (direction) =>
           this.zoom(direction, {
@@ -106,6 +132,8 @@ export class BattleScene extends Phaser.Scene {
     });
     this.input.keyboard?.on("keydown-ESC", () => {
       this.gesture = null;
+      this.wallPlacement = null;
+      this.ui.hideWallPlacement();
       this.placing = null;
       this.moving = null;
       this.ui.hideDigit();
@@ -174,6 +202,17 @@ export class BattleScene extends Phaser.Scene {
     const point = this.world(p);
     this.cursor = point;
     try {
+      if (this.wallPlacement) {
+        this.session.placeWall(
+          point,
+          this.wallPlacement.angle,
+          this.wallPlacement.tier,
+        );
+        this.wallPlacement = null;
+        this.ui.hideWallPlacement();
+        this.ui.toast("Wall placed.");
+        return;
+      }
       if (this.placing) {
         const d = this.session.deploy(this.placing, point);
         this.placing = null;
@@ -296,7 +335,34 @@ export class BattleScene extends Phaser.Scene {
       this.accumulator += Math.min(delta / 1000, 0.25) * s.speed;
       while (this.accumulator >= 1 / 60) {
         for (const e of s.update(1 / 60)) {
-          if (e.type === "tower-explosion") {
+          if (e.type === "bomb-launch") {
+            const bomb = this.add
+              .circle(WORLD.center.x, WORLD.center.y - 25, 11, 0xf1cc75)
+              .setStrokeStyle(3, 0x564532);
+            const travel = (LAUNCHER.flight * 1000) / s.speed;
+            this.tweens.add({
+              targets: bomb,
+              x: e.x,
+              duration: travel,
+              ease: "Linear",
+            });
+            this.tweens.add({
+              targets: bomb,
+              y: Math.min(e.y, WORLD.center.y) - 100,
+              duration: travel / 2,
+              onComplete: () => {
+                this.tweens.add({
+                  targets: bomb,
+                  y: e.y,
+                  duration: travel / 2,
+                  onComplete: () => bomb.destroy(),
+                });
+              },
+            });
+          } else if (
+            e.type === "tower-explosion" ||
+            e.type === "bomb-explode"
+          ) {
             const radius = e.radius ?? 90,
               color = e.digit ? CLASSES[e.digit.kind].color : 0xf4bc76;
             const ring = this.add
@@ -464,6 +530,53 @@ export class BattleScene extends Phaser.Scene {
         );
       }
     }
+    const drawWall = (wall: Wall, ghost = false, valid = true) => {
+      for (const block of wall.blocks) {
+        const dx = Math.cos(wall.angle) * 16,
+          dy = Math.sin(wall.angle) * 16,
+          sx = -Math.sin(wall.angle) * 16,
+          sy = Math.cos(wall.angle) * 16;
+        const points = [
+          { x: block.x - dx - sx, y: block.y - dy - sy },
+          { x: block.x + dx - sx, y: block.y + dy - sy },
+          { x: block.x + dx + sx, y: block.y + dy + sy },
+          { x: block.x - dx + sx, y: block.y - dy + sy },
+        ];
+        g.fillStyle(
+          ghost ? (valid ? 0xa4dcb3 : 0xf09d90) : 0x7c8c8e,
+          ghost ? 0.45 : 1,
+        );
+        g.fillPoints(points, true);
+        g.lineStyle(2, ghost ? 0xd5ecd3 : 0xb1beb8, 0.8);
+        g.strokePoints(points, true);
+      }
+      if (!ghost) {
+        g.fillStyle(0x17282d);
+        g.fillRect(wall.x - 36, wall.y + 36, 72, 5);
+        g.fillStyle(0xa5d6ac);
+        g.fillRect(
+          wall.x - 36,
+          wall.y + 36,
+          (72 * wall.health) / wall.maxHealth,
+          5,
+        );
+      }
+    };
+    for (const wall of s.combat.walls) if (wall.alive) drawWall(wall);
+    if (this.wallPlacement)
+      drawWall(
+        new Wall(this.cursor.x, this.cursor.y, this.wallPlacement.angle),
+        true,
+        s.canPlaceWall(
+          this.cursor,
+          this.wallPlacement.angle,
+          this.wallPlacement.tier,
+        ),
+      );
+    for (const bomb of s.combat.bombs) {
+      g.lineStyle(2, 0xf0c87c, 0.45);
+      g.strokeCircle(bomb.x, bomb.y, LAUNCHER.radius);
+    }
     for (const field of s.combat.iceFields) {
       g.fillStyle(0x9ddff5, (0.16 * field.remaining) / ICE.duration);
       g.fillCircle(field.x, field.y, ICE.radius);
@@ -499,6 +612,15 @@ export class BattleScene extends Phaser.Scene {
         this.polygon(this.cursor.x, this.cursor.y, 29, Number(c.numeral)),
         true,
       );
+    }
+    for (let i = 0; i < s.combat.launcherRank; i++) {
+      const x = home.x + (i === 0 ? -36 : 36);
+      g.fillStyle(0x283f47);
+      g.fillCircle(x, home.y - 9, 12);
+      g.lineStyle(8, 0xb4a875);
+      g.lineBetween(x, home.y - 10, x, home.y - 35);
+      g.fillStyle(0x172b34);
+      g.fillEllipse(x, home.y - 35, 9, 5);
     }
     const selected = s.digit;
     if (
@@ -586,8 +708,8 @@ export class BattleScene extends Phaser.Scene {
       }
     for (const item of s.loot.items) {
       let label = this.lootLabels.get(item.id);
-      if (item.kind === "package") {
-        g.fillStyle(0x977343);
+      if (item.kind === "package" || item.kind === "lootbox") {
+        g.fillStyle(item.kind === "lootbox" ? 0x536b97 : 0x977343);
         g.fillRoundedRect(item.x - 23, item.y - 17, 46, 34, 5);
         g.lineStyle(2, 0xf4d58a);
         g.strokeRoundedRect(item.x - 23, item.y - 17, 46, 34, 5);
@@ -595,12 +717,19 @@ export class BattleScene extends Phaser.Scene {
         g.fillRect(item.x - 3, item.y - 17, 6, 34);
         if (!label) {
           label = this.add
-            .text(item.x, item.y - 44, "STARTER PACKAGE\nMove here to open", {
-              fontFamily: "Arial",
-              fontSize: 11,
-              color: "#e9d8a0",
-              align: "center",
-            })
+            .text(
+              item.x,
+              item.y - 44,
+              item.kind === "package"
+                ? "STARTER PACKAGE\nMove here to open"
+                : "SUPPLY LOOTBOX\nMove here to open",
+              {
+                fontFamily: "Arial",
+                fontSize: 11,
+                color: "#e9d8a0",
+                align: "center",
+              },
+            )
             .setOrigin(0.5);
           this.lootLabels.set(item.id, label);
         }

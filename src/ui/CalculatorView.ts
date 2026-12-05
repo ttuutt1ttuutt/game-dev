@@ -1,7 +1,9 @@
 import type { GameSession } from "../systems/GameSession";
 import type { CalculationMode } from "../systems/CalculatorSystem";
-import { readTile, type Tile } from "../systems/TileSystem";
+import { readTile, tileKey, type Tile } from "../systems/TileSystem";
 import { button, el, stat } from "./elements";
+const MIME = "application/x-digit-frontier-calculator";
+type Drag = { source: "bag" | "slot"; tile: Tile; index?: 0 | 1 | 2 };
 export class CalculatorView {
   readonly root = el("section", "calculator-view");
   private mode: CalculationMode = "merge";
@@ -18,6 +20,45 @@ export class CalculatorView {
       this.root.querySelector(".action-error")?.remove();
       this.root.append(el("p", "error action-error", (e as Error).message));
     }
+  }
+  private draggable(node: HTMLElement, data: Drag) {
+    node.draggable = true;
+    node.ondragstart = (e) => {
+      e.dataTransfer?.setData(MIME, JSON.stringify(data));
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    };
+  }
+  private drop(node: HTMLElement, action: (d: Drag) => void) {
+    node.ondragover = (e) => {
+      if (Array.from(e.dataTransfer?.types ?? []).includes(MIME)) {
+        e.preventDefault();
+        node.classList.add("drag-over");
+      }
+    };
+    node.ondragleave = () => node.classList.remove("drag-over");
+    node.ondrop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      node.classList.remove("drag-over");
+      this.attempt(() => {
+        const d = JSON.parse(
+          e.dataTransfer?.getData(MIME) ?? "null",
+        ) as Drag | null;
+        if (
+          !d ||
+          !["bag", "slot"].includes(d.source) ||
+          readTile(tileKey(d.tile)) === null
+        )
+          throw new Error("Drag an available calculator tile.");
+        if (
+          d.source === "slot" &&
+          (![0, 1, 2].includes(d.index as number) ||
+            this.game.calculator.grid[d.index!] !== d.tile)
+        )
+          throw new Error("That slot has changed.");
+        action(d);
+      });
+    };
   }
   private render() {
     this.root.replaceChildren();
@@ -90,6 +131,12 @@ export class CalculatorView {
         el("small", "", index === 1 ? "SYMBOL" : "NUMBER"),
         el("strong", "", tile === null ? "—" : String(tile)),
       );
+      if (tile !== null) this.draggable(b, { source: "slot", tile, index });
+      this.drop(b, (data) => {
+        if (data.source === "slot") calc.move(data.index!, index);
+        else calc.set(index, data.tile);
+        this.active = index;
+      });
       wrap.append(b);
       if (tile !== null)
         wrap.append(
@@ -116,14 +163,7 @@ export class CalculatorView {
     );
     grid.append(result);
     this.root.append(grid);
-    if (preview) {
-      const costs = el("div", "simple-preview");
-      costs.append(
-        stat("energy", "Energy cost", String(preview.energy)),
-        stat("experience", "Experience cost", String(preview.experience)),
-      );
-      this.root.append(costs);
-    } else this.root.append(el("p", "muted", error));
+    if (!preview) this.root.append(el("p", "muted", error));
     const bag = el("div", "tile-bag");
     for (const [key, count] of Object.entries(this.game.tiles.bag)) {
       if (count <= 0) continue;
@@ -144,11 +184,21 @@ export class CalculatorView {
           }),
         `tile ${typeof tile === "string" ? "symbol-tile" : ""}`,
       );
+      this.draggable(b, { source: "bag", tile });
       b.setAttribute("aria-label", `Calculator tile ${tile}, ${count} owned`);
       b.append(el("strong", "", String(tile)), el("small", "", `×${count}`));
       bag.append(b);
     }
-    this.root.append(el("h3", "", "Your available tiles"), bag);
+    const returns = el("section", "tile-return-zone");
+    returns.setAttribute("aria-label", "Calculator tile inventory");
+    this.drop(returns, (data) => {
+      if (data.source === "slot") calc.remove(data.index!);
+    });
+    returns.append(
+      el("h3", "", "Your available tiles · drag slotted tiles here to return"),
+      bag,
+    );
+    this.root.append(returns);
     const apply = button(
       this.mode === "merge" ? "Create final tile" : "Split number tile",
       () => {
@@ -177,8 +227,22 @@ export class CalculatorView {
       this.game.energy < (preview?.energy ?? Infinity) ||
       this.game.experience < (preview?.experience ?? Infinity) ||
       this.game.outcome === "lost";
-    this.root.append(
+    const actions = el("div", "calculator-actions");
+    actions.append(
       apply,
+      stat(
+        "energy",
+        "Energy cost / owned",
+        `${preview?.energy ?? "—"} / ${this.game.energy}`,
+      ),
+      stat(
+        "experience",
+        "XP cost / owned",
+        `${preview?.experience ?? "—"} / ${this.game.experience}`,
+      ),
+    );
+    this.root.append(
+      actions,
       el(
         "p",
         "muted",

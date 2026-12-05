@@ -1257,3 +1257,39 @@ canvas {
     transform: scale(1);
   }
 }
+
+.calculator-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+  padding: 14px;
+  background: #203540;
+  border: 1px solid #526c78;
+  border-radius: 10px;
+}
+.calculator-actions .stat {
+  min-width: 100px;
+}
+.research-viewport {
+  overflow: hidden;
+}
+.wall-placement-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d2bf7e;
+  border-radius: 10px;
+  background: #263b3d;
+}
+.wall-placement-controls[hidden] {
+  display: none;
+}
+.wall-placement-controls input {
+  max-width: 160px;
+  accent-color: #d9d18d;
+}

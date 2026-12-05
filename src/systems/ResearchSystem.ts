@@ -75,6 +75,17 @@ const fixed: ResearchNode[] = [
     branch: "formation",
   },
 ];
+for (let tier = 1; tier <= 3; tier++)
+  fixed.push({
+    id: `walls-${tier}`,
+    name: ["Reinforced walls", "Steel walls", "Citadel walls"][tier - 1],
+    description: `Unlock ${200 + tier * 200}-HP walls for ${[175, 250, 350][tier - 1]} Energy each. Existing walls stay unchanged.`,
+    cost: [3, 6, 10][tier - 1],
+    parent: tier === 1 ? null : `walls-${tier - 1}`,
+    x: 70 + (tier - 1) * 260,
+    y: 980,
+    branch: "formation",
+  });
 export type Discovery = string;
 export function researchNode(id: string): ResearchNode | undefined {
   if (id === "addition")

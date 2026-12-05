@@ -124,7 +124,7 @@ test("new class costs, heavy damage and collector speed match the new balance", 
   assert.equal(CLASSES.balanced.cost, 60);
   assert.equal(CLASSES.heavy.cost, 90);
   assert.equal(new Digit("heavy").damage, 8);
-  assert.equal(CLASSES.healer.cost, 300);
+  assert.equal(CLASSES.healer.cost, 250);
   assert.equal(CLASSES.ice.cost, 200);
   assert.ok(CLASSES.collector.speed > 155);
 });

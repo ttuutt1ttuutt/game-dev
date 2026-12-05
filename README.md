@@ -31,18 +31,18 @@ In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the defaul
 
 The left **Digit shop** deploys units onto clear ground after you choose a class. Energy is charged when the placement succeeds. The initial nine-unit limit includes support units; kingdom upgrades add two spaces per level. Movement is free and uses class-specific speed, not dragging.
 
-| Unit          |       Cost | Base damage | Move speed | Role                                                            |
-| ------------- | ---------: | ----------: | ---------: | --------------------------------------------------------------- |
-| Rapid 3       |  50 Energy |           3 |        120 | Fast shooter                                                    |
-| Balanced 5    |  60 Energy |           5 |         85 | Flexible shooter                                                |
-| Heavy 7       |  90 Energy |           8 |         50 | Durable; ignores 75% of armour                                  |
-| Collector 8   | 250 Energy |           0 |        175 | Collects within 155; heals nearby allies 1% every 2 seconds     |
-| Healer 6      | 300 Energy |           0 |         75 | Heals allies 5% and kingdom 2% every 3 seconds, within 180      |
-| Ice Blaster 4 | 200 Energy |           2 |         65 | Short-range snow burst every 3.5 seconds; 85-radius frost field |
+| Unit          |       Cost | Base damage | Move speed | Role                                                                |
+| ------------- | ---------: | ----------: | ---------: | ------------------------------------------------------------------- |
+| Rapid 3       |  50 Energy |           3 |        120 | Fast shooter                                                        |
+| Balanced 5    |  60 Energy |           5 |         85 | Flexible shooter                                                    |
+| Heavy 7       |  90 Energy |           8 |         50 | Durable; ignores 75% of armour                                      |
+| Collector 8   | 120 Energy |           0 |        175 | Collects/heals within 232.5; heals nearby allies 1% every 2 seconds |
+| Healer 6      | 250 Energy |           0 |         75 | Heals allies 5% and kingdom 2% every 3 seconds, within 180          |
+| Ice Blaster 4 | 200 Energy |           2 |         65 | Short-range snow burst every 3.5 seconds; 85-radius frost field     |
 
 Shooters have visible aiming barrels and bullets originate at the muzzle. The model supports multiple barrels for future upgrades. Ice fields last four seconds, slow enemies by 50% and deal 1.5 damage per second. Support healing uses maximum HP, cannot revive units and excludes the healer itself.
 
-Towers have HP and can be destroyed. On combat death, a tower emits a small 90-radius explosion that damages nearby enemies but not friendly towers or the kingdom. Flat damage is `clamp(round(purchase cost × 0.06), 3, 18)`: Rapid 3, Balanced 4, Heavy 5, Ice Blaster 12, Collector 15, Healer 18. Slotted damage bonuses do not increase it. Each tower explodes once, and explosion kills use the normal reward/drop rules. Collectors and Healers do not attack. Moving targets navigate static obstacles; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
+Towers have HP and can be destroyed. On combat death, a tower emits a small 90-radius explosion that damages nearby enemies but not friendly towers or the kingdom. Flat damage is `clamp(round(purchase cost × 0.06), 3, 18)`: Rapid 3, Balanced 4, Heavy 5, Ice Blaster 12, Collector 7, Healer 15. Slotted damage bonuses do not increase it. Each tower explodes once, and explosion kills use the normal reward/drop rules. Collectors and Healers do not attack. Moving towers navigate static obstacles and placed walls; units do not physically block one another. Initial movement and firing values are configured in `src/data/campaign.ts`.
 
 ## Start with the package
 
@@ -89,14 +89,14 @@ The kingdom has a **200-radius inner aura** and a **400-radius outer aura**. At 
 
 ## Discoveries and calculator
 
-**Discoveries** opens a connected research map. Drag to pan, scroll to explore and use + / − to zoom. Selecting a node shows its prerequisites, cost and effect. Repeatable branches extend as you purchase tiers:
+**Discoveries** opens a connected research map. Drag to pan; the mouse wheel zooms around the cursor instead of scrolling vertically. The + / − buttons also zoom (25%–200%). Selecting a node shows its prerequisites, cost and effect. Repeatable branches extend as you purchase tiers:
 
 - **Multiplication → Division → Exponents → Applied mathematics** (repeatable +1 damage-input cap).
 - **Multiplication → Divide a digit → Precise calculation** (repeatable calculator cost reduction).
 - **Experience echoes** adds a separate 10% kill roll for an extra physical 1-XP bob; branches into **Tile economy** (−1 number-shop XP cost per tier) and **Collector windfall** (initial 2% chance to collect +3 XP per bob).
 - **Stronger allies** gives each connected group of three nearby towers +1 base damage and +0.1 shots/second. A grey-yellow aura indicates the formation; links reach 135 units. Repeatable formation research strengthens the bonus.
 
-**Calculator** creates owned number tiles independently of tower damage grids. Merge two numbers with an unlocked symbol into a whole-number tile from 1–50. Inputs are consumed, while the symbol stays reserved and reusable. Energy and XP costs increase with operand/result values and operation tier; the preview shows both prices before confirmation. Incomplete, invalid or unaffordable calculations consume nothing.
+**Calculator** creates owned number tiles independently of tower damage grids. Drag tiles from the inventory into matching slots, drag number slots onto each other to swap, or drag slotted tiles down into the inventory to return them. Clicking tiles and using × remain available. The merge/split action has adjacent **Energy cost / owned** and **XP cost / owned** counters. Merge two numbers with an unlocked symbol into a whole-number tile from 1–50. Inputs are consumed, while the symbol stays reserved and reusable. Energy and XP costs increase with operand/result values and operation tier; the preview shows both prices before confirmation. Incomplete, invalid or unaffordable calculations consume nothing.
 
 With **Divide a digit**, split mode consumes one tile and uses a minus symbol with a selected subtraction value: **7 − 3 produces 4 and 3**, **14 − 2 produces 12 and 2**. Both outputs must be positive. The minus symbol remains reusable. Return reserved tiles using their × buttons; calculator slots are lost on defeat or resurrection unless returned to the bag and deposited in safe inventory first.
 
@@ -104,13 +104,23 @@ Pages expand smoothly from their opening control over a darkened background, inc
 
 ## Enemies and endless waves
 
-Enemies head for the kingdom first. A projectile hit records its attacker. An enemy switches towards a living tower that actually hit it **only when that tower is closer than the kingdom**; it checks distances again as positions change. Merely walking near an unprovoked enemy does not attract it.
+Enemies first hunt the nearest living **Collector or Healer** when it is closer than the kingdom, even without being provoked. Otherwise they head for the kingdom, subject to the existing attacker rule. A projectile hit records its attacker. An enemy switches towards a living tower that actually hit it **only when that tower is closer than the kingdom**; it checks distances again as positions change. Ordinary shooters still need to provoke an enemy to draw it away from the kingdom.
 
 At the kingdom, an enemy **stays alive and repeatedly attacks** on its cooldown. Each kingdom hit is deliberately smaller than its tower attack. Defenders must kill it; reaching the kingdom no longer makes it disappear or automatically completes its wave. Nearby Herald/Crown auras still buff enemies. Bosses retain charging, area strikes and aura roles, with distinct health bars.
 
 Waves auto-start after a **30-second interval** once the previous wave is cleared. **Start level now** skips the remaining wait. Optional **Pause every 5 levels** checkpoints remain off by default. Health, count and enemy mixtures scale over the endless expedition; bosses first appear at **wave 10**, then **15, 20, 25…**, rotating three boss types with multiple bosses later. Waves 1–9 contain no bosses. Each boss guarantees five physical XP pickups worth `20 + 2 × level` each (**200 total XP at wave 10**), **three level-scaled number tiles** and **two random symbol tiles**. Move towers to collect them; advanced symbols still require their discoveries.
 
-**Numerical Surge** is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors and Healers receive no firing benefit.
+**Numerical Surge** must first be **unlocked for 200 XP** in the Experience shop, once per expedition. The unlock resets on resurrection. Its reusable button is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors and Healers receive no firing benefit.
+
+## Kingdom defenses and wave lootboxes
+
+**Automated launcher** costs **1000 Energy** to install. Every eight simulation seconds it targets the enemy furthest from the kingdom and throws a bomb at that location. After 0.9 seconds it explodes within **125 radius**, dealing **28 damage** to all enemies there. The second upgrade costs **5000 Energy** and adds another bomb targeting the closest enemy. Bombs do not home after launch; blast kills use the normal reward rules. Both launchers reset with the expedition.
+
+**Walls** are purchased from the kingdom: one horizontal line of three blocks with a shared **200 HP** pool for **100 Energy**, with no price escalation. Choose a tier, press Place wall, rotate using the **0–359° slider** or ±15° buttons, and click clear ground. The placement ghost shows green/red validity; Energy is charged only on successful placement. **Cancel wall** or Escape exits without charging. Walls cannot overlap units, loot, the kingdom or other obstacles.
+
+Enemies attack walls blocking their planned route and continue once the wall falls. Friendly towers replan around newly placed walls, and paths reopen when walls are destroyed. **Reinforced walls → Steel walls → Citadel walls** research unlocks **400 / 600 / 800 HP** versions for **175 / 250 / 350 Energy** each. Existing walls retain their original health. Walls reset on resurrection.
+
+Each wave start independently has a **25% chance** to spawn a blue **supply lootbox** at a random reachable clear location. The roll happens once for manual and automatic starts. Move a tower into collection range to open it. Level 1 boxes contain **3 numbers, 1 symbol and 13 XP**, less than the starter package. Number and symbol counts and XP increase with wave level (up to 20 numbers and 8 symbols). Symbols are selected only from discoveries already unlocked when the box spawns. Unopened boxes stay on the ground and are lost on resurrection.
 
 ## New expedition, failure and resurrect
 

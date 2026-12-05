@@ -11,6 +11,7 @@ import { tileCount } from "../systems/TileSystem";
 import { Workshop } from "./Workshop";
 import { button, el, icon, stat } from "./elements";
 export interface CameraControls {
+  placeWall: (tier: number) => void;
   recenter: () => void;
   zoom: (direction: number) => void;
   refresh: () => void;
@@ -38,6 +39,7 @@ export class GameUI {
   private pickup = el("p", "drop-notice");
   private resizeObserver: ResizeObserver;
   private resizeFrame = 0;
+  private placementBar = el("section", "wall-placement-controls");
   private seenPickup = 0;
   private pickupUntil = 0;
   constructor(
@@ -137,7 +139,11 @@ export class GameUI {
     ability.append(
       el("h3", "eyebrow", "ABILITY"),
       this.surge,
-      el("p", "muted", "All shooters fire 1.8× faster for 6s. Cooldown: 25s."),
+      el(
+        "p",
+        "muted",
+        "Unlock in the experience shop for 200 XP. Shooters fire 1.8× faster for 6s; 25s cooldown.",
+      ),
     );
     dock.append(ability, this.pickup);
     this.battlefield = document.querySelector("#game")!;
@@ -151,7 +157,43 @@ export class GameUI {
     });
     this.resizeObserver.observe(this.battlefield);
     this.popup.hidden = true;
-    this.workshop = new Workshop(game, restart, resurrect);
+    this.controls.append(this.placementBar);
+    this.placementBar.hidden = true;
+    this.workshop = new Workshop(game, restart, resurrect, camera.placeWall);
+  }
+  showWallPlacement(change: (degrees: number) => void, cancel: () => void) {
+    this.placementBar.replaceChildren();
+    this.placementBar.hidden = false;
+    const angle = el("input");
+    angle.type = "range";
+    angle.min = "0";
+    angle.max = "359";
+    angle.step = "1";
+    angle.value = "0";
+    angle.setAttribute("aria-label", "Wall angle");
+    const label = el("span", "", "0°");
+    const sync = () => {
+      label.textContent = `${angle.value}°`;
+      change(Number(angle.value));
+    };
+    angle.oninput = sync;
+    this.placementBar.append(
+      el("strong", "", "Place wall · rotate, then click map"),
+      button("↶ 15°", () => {
+        angle.value = String((Number(angle.value) + 345) % 360);
+        sync();
+      }),
+      angle,
+      label,
+      button("↷ 15°", () => {
+        angle.value = String((Number(angle.value) + 15) % 360);
+        sync();
+      }),
+      button("Cancel wall", cancel),
+    );
+  }
+  hideWallPlacement() {
+    this.placementBar.hidden = true;
   }
   private run(action: () => void) {
     try {
@@ -209,14 +251,18 @@ export class GameUI {
     this.pause.textContent = g.paused ? "Resume" : "Pause";
     this.pause.disabled = g.outcome === "lost";
     this.speed.textContent = `${g.speed}×`;
-    this.surge.textContent =
-      g.ability.remaining > 0
+    this.surge.textContent = !g.surgeUnlocked
+      ? "Surge · unlock for 200 XP"
+      : g.ability.remaining > 0
         ? `Surge · ${Math.ceil(g.ability.remaining)}s`
         : g.ability.cooldown > 0
           ? `Surge · ${Math.ceil(g.ability.cooldown)}s`
           : "Numerical Surge";
     this.surge.disabled =
-      !g.waves.active || g.ability.cooldown > 0 || g.outcome === "lost";
+      !g.surgeUnlocked ||
+      !g.waves.active ||
+      g.ability.cooldown > 0 ||
+      g.outcome === "lost";
     this.deploys.forEach(
       (b, i) =>
         (b.disabled =

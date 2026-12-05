@@ -31,6 +31,8 @@ test("spawns are off-centre, navigable and waves scale indefinitely", () => {
 });
 test("pause freezes movement, ability and spawning", () => {
   const g = new GameSession();
+  g.experience = 200;
+  g.buySurge();
   g.startWave();
   g.surge();
   g.moveDigit(g.digit!, { x: WORLD.center.x - 200, y: WORLD.center.y });
@@ -43,13 +45,14 @@ test("pause freezes movement, ability and spawning", () => {
 });
 test("deployment enforces costs, geometry and collector price", () => {
   const g = new GameSession();
+  g.energy = 119;
   assert.throws(() => g.deploy("collector", { x: 1400, y: 1250 }));
   assert.throws(() => g.deploy("rapid", WORLD.center));
-  assert.equal(g.energy, 240);
-  g.energy = 250;
+  assert.equal(g.energy, 119);
+  g.energy = 120;
   g.deploy("collector", { x: 1400, y: 1250 });
   assert.equal(g.energy, 0);
-  assert.equal(g.digit!.pickupRadius, 155);
+  assert.equal(g.digit!.pickupRadius, 232.5);
 });
 test("early defence can collect the package, configure damage, and clear waves at several frame rates", () => {
   for (const dt of [1 / 30, 1 / 60, 1 / 144]) {
@@ -83,7 +86,7 @@ test("early defence can collect the package, configure damage, and clear waves a
       t < 180 && g.waves.active && g.outcome === "active";
       t += dt
     ) {
-      if (g.ability.cooldown === 0) g.surge();
+      if (g.surgeUnlocked && g.ability.cooldown === 0) g.surge();
       g.update(dt);
     }
     assert.equal(g.outcome, "active");

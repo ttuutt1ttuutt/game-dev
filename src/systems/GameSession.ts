@@ -1,14 +1,17 @@
+import { Wall } from "../entities/Wall";
 import { SupportSystem } from "./SupportSystem";
 import { CalculatorSystem } from "./CalculatorSystem";
 import {
   CLASSES,
+  WALL,
+  LAUNCHER,
   ENEMIES,
   PROGRESSION,
   KINGDOM,
   EXPERIENCE_SHOP,
   type DigitClass,
 } from "../data/campaign";
-import { WORLD, type Point } from "../data/balance";
+import { WORLD, OBSTACLES, type Point } from "../data/balance";
 import { Digit } from "../entities/Digit";
 import { CombatSystem, type CombatEvent } from "./CombatSystem";
 import { WaveSystem } from "./WaveSystem";
@@ -23,9 +26,10 @@ import {
   validateRecipe,
   type Recipe,
   type Tile,
+  SYMBOL_TILES,
 } from "./TileSystem";
 import { LootSystem, numberRange } from "./LootSystem";
-import { NAVIGATION } from "./NavigationSystem";
+import { NAVIGATION, NavigationSystem } from "./NavigationSystem";
 import {
   loadInventory,
   persistInventory,
@@ -43,6 +47,10 @@ export class GameSession {
   calculator = new CalculatorSystem(this);
   support = new SupportSystem();
   loot: LootSystem;
+  navigation = NAVIGATION;
+  private wallCount = 0;
+  private boxWave = -1;
+  surgeUnlocked = false;
   energy = PROGRESSION.startingEnergy;
   experience = 0;
   selected = 1;
@@ -97,6 +105,110 @@ export class GameSession {
     this.energy -= this.towerLimitCost;
     this.towerLimitRank++;
   }
+  get launcherCost() {
+    return LAUNCHER.costs[this.combat.launcherRank] ?? null;
+  }
+  upgradeLauncher() {
+    this.editable();
+    const cost = this.launcherCost;
+    if (cost === null) throw new Error("Both launchers are already installed.");
+    if (this.energy < cost) throw new Error("Not enough Energy.");
+    this.energy -= cost;
+    this.combat.launcherRank++;
+  }
+  buySurge() {
+    this.editable();
+    if (this.surgeUnlocked) throw new Error("Surge is already unlocked.");
+    if (this.experience < 200) throw new Error("Not enough experience.");
+    this.experience -= 200;
+    this.surgeUnlocked = true;
+  }
+  get wallTier() {
+    return Math.min(3, this.research.rank("walls"));
+  }
+  canPlaceWall(p: Point, angle: number, tier = 0) {
+    if (
+      !Number.isFinite(angle) ||
+      !Number.isInteger(tier) ||
+      tier < 0 ||
+      tier > this.wallTier
+    )
+      return false;
+    return new Wall(p.x, p.y, angle, WALL.health[tier]).blocks.every(
+      (block) =>
+        this.navigation.valid(block, Wall.radius, true) &&
+        this.combat.digits.every(
+          (d) => Math.hypot(d.x - block.x, d.y - block.y) > Wall.radius + 30,
+        ) &&
+        this.combat.enemies.every(
+          (e) =>
+            Math.hypot(e.x - block.x, e.y - block.y) >
+            Wall.radius + ENEMIES[e.kind].radius + 2,
+        ) &&
+        this.combat.digits.every(
+          (d) =>
+            !d.destination ||
+            Math.hypot(d.destination.x - block.x, d.destination.y - block.y) >
+              Wall.radius + 30,
+        ) &&
+        this.loot.items.every(
+          (item) =>
+            Math.hypot(item.x - block.x, item.y - block.y) > Wall.radius + 28,
+        ),
+    );
+  }
+  placeWall(p: Point, angle: number, tier = 0) {
+    this.editable();
+    if (!this.canPlaceWall(p, angle, tier))
+      throw new Error(
+        "Choose clear ground away from units, loot, obstacles and the kingdom.",
+      );
+    const cost = WALL.costs[tier];
+    if (this.energy < cost) throw new Error("Not enough Energy.");
+    const wall = new Wall(p.x, p.y, angle, WALL.health[tier]);
+    this.energy -= cost;
+    this.combat.walls.push(wall);
+    this.refreshWalls();
+    return wall;
+  }
+  private refreshWalls() {
+    this.combat.walls = this.combat.walls.filter((w) => w.alive);
+    this.wallCount = this.combat.walls.length;
+    this.navigation = new NavigationSystem([
+      ...OBSTACLES,
+      ...this.combat.walls.flatMap((w) => w.blocks),
+    ]);
+    for (const d of this.combat.digits) {
+      d.navigation = this.navigation;
+      if (d.destination) {
+        const route = this.navigation.findPath(d, d.destination, 27, true);
+        d.route = route;
+        if (!route.length) d.destination = null;
+      }
+    }
+  }
+  private waveLoot() {
+    if (!this.waves.active || this.boxWave === this.waves.index) return;
+    this.boxWave = this.waves.index;
+    const symbols = SYMBOL_TILES.filter((s) => {
+      try {
+        this.research.validateSymbol(s);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    this.loot.waveBox(
+      this.waves.index + 1,
+      symbols,
+      (p) =>
+        this.navigation.valid(p, 35, true) &&
+        this.loot.items.every((i) => Math.hypot(i.x - p.x, i.y - p.y) > 75) &&
+        this.combat.digits.some(
+          (d) => this.navigation.findPath(d, p, 27, true).length > 0,
+        ),
+    );
+  }
   get canWithdraw() {
     return (
       this.outcome === "active" &&
@@ -135,7 +247,7 @@ export class GameSession {
   }
   canPlace(p: Point, ignore?: Digit) {
     return (
-      NAVIGATION.valid(p, 27, true) &&
+      this.navigation.valid(p, 27, true) &&
       Math.hypot(p.x - WORLD.center.x, p.y - WORLD.center.y) >=
         WORLD.homeRadius + 36 &&
       this.combat.digits.every(
@@ -174,6 +286,7 @@ export class GameSession {
       Math.max(0, ...this.combat.digits.map((d) => d.id)) + 1,
     );
     d.inputCap = this.damageInputCap;
+    d.navigation = this.navigation;
     this.energy -= CLASSES[kind].cost;
     this.combat.digits.push(d);
     this.selected = d.id;
@@ -270,6 +383,7 @@ export class GameSession {
   startWave() {
     this.editable();
     this.waves.start();
+    this.waveLoot();
   }
   continue() {
     this.editable();
@@ -277,6 +391,10 @@ export class GameSession {
   }
   surge() {
     this.editable();
+    if (!this.surgeUnlocked)
+      throw new Error(
+        "Unlock Numerical Surge in the experience shop for 200 XP.",
+      );
     if (!this.waves.active) throw new Error("Start a wave first.");
     this.ability.activate();
   }
@@ -356,12 +474,12 @@ export class GameSession {
         addTile(this.tiles.bag, item.tile);
         this.lastPickup = `+${item.tile} tile`;
       } else {
-        const contents = this.loot.starter();
+        const contents =
+          item.kind === "lootbox" ? item.contents : this.loot.starter();
         for (const tile of [...contents.numbers, ...contents.symbols])
           addTile(this.tiles.bag, tile);
         this.experience += contents.experience;
-        this.lastPickup =
-          "Starter package opened · 10 numbers + 5 symbols + 40 XP";
+        this.lastPickup = `${item.kind === "lootbox" ? "Lootbox" : "Starter package"} opened · ${contents.numbers.length} numbers + ${contents.symbols.length} symbols + ${contents.experience} XP`;
       }
       events.push({
         type: "pickup",
@@ -380,8 +498,11 @@ export class GameSession {
       return [];
     }
     if (this.paused) return [];
+    if (this.combat.walls.filter((w) => w.alive).length !== this.wallCount)
+      this.refreshWalls();
     this.ability.update(dt);
     this.combat.enemies.push(...this.waves.update(dt));
+    this.waveLoot();
     this.combat.formationRank = this.research.formationRank;
     for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
     const events = this.combat.update(dt, this.ability.haste);

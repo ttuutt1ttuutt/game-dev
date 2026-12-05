@@ -1,10 +1,22 @@
 import { WORLD, type Point } from "../data/balance";
 import { LOOT } from "../data/campaign";
 import type { Tile, SymbolTile } from "./TileSystem";
+export type BoxContents = {
+  numbers: number[];
+  symbols: SymbolTile[];
+  experience: number;
+};
 export type Loot =
   | { id: number; x: number; y: number; kind: "experience"; amount: number }
   | { id: number; x: number; y: number; kind: "tile"; tile: Tile }
-  | { id: number; x: number; y: number; kind: "package" };
+  | { id: number; x: number; y: number; kind: "package" }
+  | {
+      id: number;
+      x: number;
+      y: number;
+      kind: "lootbox";
+      contents: BoxContents;
+    };
 export function numberRange(level: number) {
   return {
     min: Math.min(50, 1 + Math.floor((level - 1) * 1.5)),
@@ -78,6 +90,44 @@ export class LootSystem {
         { x: point.x - 14 + i * 28, y: point.y - 16 },
         symbols[Math.floor(this.random() * symbols.length)],
       );
+  }
+  waveBox(level: number, symbols: SymbolTile[], valid: (p: Point) => boolean) {
+    if (this.random() >= 0.25) return false;
+    let point: Point | undefined;
+    for (let i = 0; i < 80; i++) {
+      const p = {
+        x: 80 + this.random() * (WORLD.width - 160),
+        y: 80 + this.random() * (WORLD.height - 160),
+      };
+      if (valid(p)) {
+        point = p;
+        break;
+      }
+    }
+    if (!point)
+      for (let x = 100; x < WORLD.width - 100 && !point; x += 100)
+        for (let y = 100; y < WORLD.height - 100; y += 100)
+          if (valid({ x, y })) {
+            point = { x, y };
+            break;
+          }
+    if (!point) return false;
+    const band = numberRange(level),
+      contents: BoxContents = {
+        numbers: [],
+        symbols: [],
+        experience: 10 + level * 3,
+      };
+    for (let i = 0; i < Math.min(20, 3 + Math.floor(level / 3)); i++)
+      contents.numbers.push(
+        band.min + Math.floor(this.random() * (band.max - band.min + 1)),
+      );
+    for (let i = 0; i < Math.min(8, 1 + Math.floor(level / 5)); i++)
+      contents.symbols.push(
+        symbols[Math.floor(this.random() * symbols.length)] ?? "+",
+      );
+    this.items.push({ id: this.next++, ...point, kind: "lootbox", contents });
+    return true;
   }
   starter() {
     // A complete small-number set guarantees a useful opening regardless of RNG.

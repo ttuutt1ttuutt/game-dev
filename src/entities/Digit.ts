@@ -8,6 +8,7 @@ export type Grid = [
   number | null,
 ];
 export class Digit {
+  navigation = NAVIGATION;
   x: number;
   y: number;
   health: number;
@@ -83,7 +84,7 @@ export class Digit {
     );
   }
   setDestination(point: Point) {
-    const route = NAVIGATION.findPath(this, point, 27, true);
+    const route = this.navigation.findPath(this, point, 27, true);
     if (!route.length) throw new Error("No clear route to that location.");
     this.destination = { ...point };
     this.route = route;
