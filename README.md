@@ -21,14 +21,15 @@ Pushes to `main` run validation. To publish the live game, open **GitHub → Act
 The **6,400 × 4,800** world has four times the original area. The kingdom remains centered, surrounded by the original starting clearing; the expanded frontier contains forest, rocks, irregular ponds and a curved river. These are movement obstacles, with smaller collision footprints than their artwork.
 
 - Click a tower to select it, then click ground to move. Routes avoid obstacles; clicking an obstacle chooses a reachable spot beside it. Towers cannot be dragged.
-- Hover a tower for stats and its three equipped tiles. Hover an enemy for HP, damage, attack range and squad/resistance information. Previews overlay the right edge of the map.
+- Tower overviews are compact: attackers show Damage and Move speed, Collectors show collection radius and movement, and Healers show their healing radius/rates and movement. Attacking towers also show their equipped tiles. Hover an enemy for HP, damage, range and squad/resistance information.
+- The right sidebar’s **Hover to see stats** checkbox disables both tower and enemy hover previews. This preference persists in the browser; clicking a tower always opens its overview.
 - Right-click towers or right-drag a selection box to command a group without opening previews.
 - Drag the map to pan, scroll to zoom, or use **− / + / Recenter kingdom**. Hold **Ctrl** while placing towers to repeat a purchase; release Ctrl to stop.
 - **Pause** stops simulation. Speed cycles **1× / 2× / 4× / 8×**. Effects, bottle duration, movement and waves use simulation time.
 
 The left Digit shop shows tower artwork, free spaces and deployed/maximum counts. Its separate collapse button hides the tower list. The ability card remains below it. The right sidebar stacks Base HP, Energy, Experience, Research Points and bag totals, followed by Calculator, Experience shop, Discoveries, Inventory and both codices.
 
-The game and dialogs fit the viewport. Inventory lists can scroll; the research map supports pan/zoom within its page. Panels expand/minimise with animation; selected slots/items use a bright contrasting outline. Reduced-motion preferences are respected.
+The desktop battlefield leaves space below the map and is capped at 760 pixels high. The game and dialogs fit the viewport. Inventory lists can scroll; the research map supports pan/zoom within its page. Panels expand/minimise with animation; selected slots/items use a bright contrasting outline. Reduced-motion preferences are respected.
 
 ## Allied towers
 
@@ -48,7 +49,9 @@ Shooters have slim grey barrels under their hulls, matching bullet width and smo
 
 The nine-unit starting limit includes support units. Each kingdom capacity upgrade adds **one space**, with costs increasing by 150 Energy per level. Conquering a stronghold adds two spaces.
 
-### Damage caps and equipped tiles
+### Full stats, damage caps and equipped tiles
+
+**Modify stats** is available on every tower, including supports. It opens an **All stats** tab with the unit’s current active attributes and special effects. Zero/inactive perks are omitted; Damage is always shown, including 0 for supports. Attack speed and damage cap appear here rather than in the overview. Attacking towers have a separate **Damage tiles** tab so the stat table and equation editor both fit without an outer page scroll.
 
 Tower modification remains a three-slot **number · symbol · number** grid. Tiles are reserved while slotted and can be returned by dragging them into the bag. Valid non-negative results add to the tower's base damage, **clamped to that tower's cap**. Exceeding the cap uses the maximum bonus instead of disabling the expression. For example, a Balanced tower with cap 40 and `50 × 50` deals **5 + 40** damage.
 
@@ -133,7 +136,7 @@ Healing Paradise adds 10 max/current HP to living towers and benefits future tow
 
 ## Enemy progression, strongholds and camps
 
-Base enemy HP, damage, armour, movement and attack range are increased by **50%** over the preceding balance. T1 covers waves 1–10, T2 11–20, up to T10 from wave 91. Each tier multiplies those combat stats by another **1.5**. Attack intervals remain unchanged across tiers.
+Base enemy HP, damage, armour, movement and attack range are increased by **50%** over the preceding balance. T1 covers waves 1–10, T2 11–20, up to T10 from wave 91. Each tier multiplies those combat stats by another **1.5**. Attack intervals remain unchanged across tiers. The latest difficulty adjustment reduces ranged archetypes’ damage and range by **30%** while retaining their other stats. Non-ranged enemies receive **10% lower health, damage, armour, movement, range, attack rate and applicable aura/splash effects**; collision size and rewards stay unchanged.
 
 Waves 1–4 contain weak/balanced melee enemies. Ranged troops arrive at wave 5, armour at 7, heralds at 8 and brutes at 9. Wave populations remain 25% below the older population formula. Half the population arrives in squads: tanks ahead of ranged troops, melee packs, and bosses with AOE Mage escorts. Enemies spawn from varied distant positions across the expanded frontier instead of a fixed ring.
 
@@ -151,7 +154,7 @@ Automated launchers cost 1,000 then 5,000 Energy. A bomb targets the furthest en
 
 **Resurrect** retries the current wave, restoring its starting towers, positions, equipped/calculator tiles, health, walls, terrain and loot. It stays paused until Resume. Purchased research and global upgrades remain unlocked and paid; their spending is not refunded. Retain 25% of unspent resource gains and 10% of net gained tiles, rounded down and capped at five tiles. Moving owned tiles between slots/bag/storage does not count as a new gain. Retained gains become the next attempt's baseline.
 
-Bought RP remains purchased, and an Energy Bottle's current timer does not rewind during a retry. Retained wall research applies to restored walls. Kingdom destruction or losing all towers opens the retry screen.
+Bought RP remains purchased, and an Energy Bottle's current timer does not rewind during a retry. Retained wall research applies to restored walls. Kingdom destruction or losing all towers opens a **compact defeat banner** with retry and safe-inventory actions, keeping the battlefield visible behind it.
 
 **Restart expedition** resets battle resources, upgrades and the map, retaining safe inventory. Bag tiles can be deposited into safe storage, unlocking at the next completed fifth wave. Withdraw only during breaks after waves 5, 10, 15…; a retry restores the checkpoint's tile/storage state to prevent duplicate deposits. Safe tiles and best level use browser local storage. In-progress wave checkpoints live only in the current tab and are not saved across reloads.
 

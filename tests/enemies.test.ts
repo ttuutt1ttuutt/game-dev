@@ -12,8 +12,8 @@ test("buff auras improve nearby enemies without stacking multiplicatively", () =
     e = new Enemy("basic", { x: 1220, y: 1200 });
   c.enemies = [a, b, e];
   c.update(0);
-  assert.equal(e.speedBuff, 1.25);
-  assert.equal(e.damageBuff, 1.25);
+  assert.equal(e.speedBuff, ENEMIES.buffer.auraSpeed);
+  assert.equal(e.damageBuff, ENEMIES.buffer.auraDamage);
 });
 test("spitters retaliate at range when provoked", () => {
   const c = new CombatSystem(),

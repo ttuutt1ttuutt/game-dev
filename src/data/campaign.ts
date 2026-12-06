@@ -122,22 +122,28 @@ export interface EnemySpec {
 const enemy = (
   data: Partial<EnemySpec> &
     Pick<EnemySpec, "name" | "health" | "speed" | "color">,
-): EnemySpec => ({
-  attackInterval: 1.35,
-  boss: false,
-  auraRadius: 0,
-  auraSpeed: 1,
-  auraDamage: 1,
-  splash: 0,
-  ...data,
-  health: Math.round(Math.round(Math.round(data.health * 0.7) * 1.1) * 1.5),
-  damage: (data.damage ?? 8) * 1.5,
-  speed: data.speed * 1.5,
-  armor: (data.armor ?? 0) * 1.5,
-  attackRange: (data.attackRange ?? 34) * 1.5,
-  reward: Math.round((data.reward ?? 12) * 0.9),
-  radius: (data.radius ?? 12) * 0.9,
-});
+): EnemySpec => {
+  const ranged = (data.attackRange ?? 34) >= 100;
+  const other = ranged ? 1 : 0.9;
+  return {
+    boss: false,
+    ...data,
+    health: Math.round(
+      Math.round(Math.round(Math.round(data.health * 0.7) * 1.1) * 1.5) * other,
+    ),
+    damage: (data.damage ?? 8) * 1.5 * (ranged ? 0.7 : 0.9),
+    speed: data.speed * 1.5 * other,
+    armor: (data.armor ?? 0) * 1.5 * other,
+    attackRange: (data.attackRange ?? 34) * 1.5 * (ranged ? 0.7 : 0.9),
+    attackInterval: (data.attackInterval ?? 1.35) / other,
+    auraRadius: (data.auraRadius ?? 0) * other,
+    auraSpeed: 1 + ((data.auraSpeed ?? 1) - 1) * other,
+    auraDamage: 1 + ((data.auraDamage ?? 1) - 1) * other,
+    splash: (data.splash ?? 0) * other,
+    reward: Math.round((data.reward ?? 12) * 0.9),
+    radius: (data.radius ?? 12) * 0.9,
+  };
+};
 export const ENEMIES = {
   archer: enemy({
     name: "Stronghold Archer",

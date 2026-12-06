@@ -1,3 +1,5 @@
+import { towerFullStats } from "./TowerStats";
+import { towerPortrait } from "./UnitArt";
 import { towerCodex } from "./TowerCodex";
 import { enemyCodex } from "./EnemyCodex";
 import {
@@ -42,6 +44,7 @@ export class Workshop {
   private origin?: DOMRect;
   private digit?: Digit;
   private active: 0 | 1 | 2 = 0;
+  private statsTab: "stats" | "tiles" = "stats";
   private shopResult = "";
   private shopTab = "numbers";
   private purchaseUntil = 0;
@@ -92,6 +95,7 @@ export class Workshop {
       "calculator-workshop",
       "inventory-workshop",
       "kingdom-workshop",
+      "defeat-workshop",
     );
     this.title.textContent = title;
     this.content.replaceChildren();
@@ -211,13 +215,68 @@ export class Workshop {
     this.digit = d;
     this.game.selected = d.id;
     this.active = 0;
+    this.statsTab = "stats";
     this.show(`Digit ${CLASSES[d.kind].numeral} · modify stats`, origin);
     this.card.classList.add("compact-workshop");
     this.renderStats();
   }
+  private statsTabs() {
+    const tabs = el("nav", "calculator-tabs tower-stats-tabs");
+    tabs.append(
+      button(
+        "All stats",
+        () => {
+          this.statsTab = "stats";
+          this.renderStats();
+        },
+        this.statsTab === "stats" ? "selected" : "",
+      ),
+    );
+    if (this.digit && !["collector", "healer"].includes(this.digit.kind))
+      tabs.append(
+        button(
+          "Damage tiles",
+          () => {
+            this.statsTab = "tiles";
+            this.renderStats();
+          },
+          this.statsTab === "tiles" ? "selected" : "",
+        ),
+      );
+    return tabs;
+  }
   private renderStats() {
+    if (this.statsTab === "tiles") {
+      this.renderDamageEditor();
+      return;
+    }
+    const d = this.digit!,
+      c = CLASSES[d.kind];
+    this.content.replaceChildren(this.statsTabs());
+    const heading = el("div", "tower-stats-heading");
+    heading.append(
+      towerPortrait(d.kind),
+      el("h3", "", `${c.name} ${c.numeral}`),
+    );
+    this.content.append(heading);
+    const grid = el("section", "tower-stat-grid");
+    grid.setAttribute("aria-label", "Tower full stats");
+    for (const s of towerFullStats(d, this.game))
+      grid.append(stat(s.icon, s.label, s.value));
+    this.content.append(
+      grid,
+      el(
+        "p",
+        "muted tower-stats-note",
+        ["collector", "healer"].includes(d.kind)
+          ? "Healing and collection work automatically. Support towers do not use damage tiles."
+          : "Choose Damage tiles to edit the equipped equation. Its damage bonus is limited to this tower’s cap.",
+      ),
+    );
+  }
+  private renderDamageEditor() {
     const d = this.digit!;
-    this.content.replaceChildren();
+    this.content.replaceChildren(this.statsTabs());
     this.content.append(
       el("h3", "", "Damage"),
       el(
@@ -807,23 +866,22 @@ export class Workshop {
   }
   openDefeat() {
     this.show("The defence has fallen");
-    const r = this.game.recovered;
-    this.content.append(
+    this.card.classList.add("defeat-workshop");
+    const summary = el("div", "defeat-summary");
+    summary.append(
+      el(
+        "strong",
+        "",
+        `Wave ${Math.max(1, this.game.waves.index + 1)} · ${this.game.combat.defeated} enemies defeated`,
+      ),
       el(
         "p",
         "muted",
-        `Level ${Math.max(1, this.game.waves.index + 1)} · ${this.game.combat.defeated} enemies defeated.`,
+        "Restore your wave-start tower setup. Purchased upgrades stay paid and unlocked; keep 25% of resource gains and 10% of gained tiles (maximum five).",
       ),
     );
-    if (r)
-      this.content.append(
-        el(
-          "p",
-          "",
-          "Retry restores the wave-start tower formation, modifications and health. Purchased upgrades stay paid and unlocked. Keep 25% of unspent resource gains and 10% of gained tiles (rounded down, maximum 5). Press Resume after restoring.",
-        ),
-      );
-    this.content.append(
+    const actions = el("div", "defeat-actions");
+    actions.append(
       button(
         "Resurrect",
         () => {
@@ -834,6 +892,7 @@ export class Workshop {
       ),
       button("View safe inventory", () => this.openInventory()),
     );
+    this.content.append(summary, actions);
   }
   destroy() {
     this.disposed = true;

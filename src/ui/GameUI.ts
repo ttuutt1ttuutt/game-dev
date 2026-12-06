@@ -1,3 +1,4 @@
+import { towerOverviewStats } from "./TowerStats";
 import { towerPortrait } from "./UnitArt";
 import { animateVisibility } from "./motion";
 import type { Enemy } from "../entities/Enemy";
@@ -29,6 +30,8 @@ export class GameUI {
   private wave = el("strong");
   private towerCount = el("small", "tower-count");
   private bottleStatus = el("small", "bottle-status");
+  private hoverStatsEnabled = true;
+  private hoverToggle = el("input");
   private timer = el("span", "muted");
   private pause!: HTMLButtonElement;
   private speed!: HTMLButtonElement;
@@ -106,7 +109,19 @@ export class GameUI {
     );
     actionLabel(towerBook, "Tower codex", "book");
     actions.append(calculator, xp, research, inventory, codex, towerBook);
-    this.hud.append(this.bottleStatus, actions);
+    const preferences = el("label", "hover-preference");
+    this.hoverToggle.type = "checkbox";
+    try {
+      this.hoverStatsEnabled =
+        localStorage.getItem("digit-frontier-hover-stats") !== "off";
+    } catch {}
+    this.hoverToggle.checked = this.hoverStatsEnabled;
+    this.hoverToggle.onchange = () =>
+      this.setHoverStats(this.hoverToggle.checked);
+    preferences.append(this.hoverToggle, el("span", "", "Hover to see stats"));
+    preferences.title =
+      "Turn hover previews on or off. Clicking a tower always opens its overview.";
+    this.hud.append(this.bottleStatus, actions, preferences);
 
     const waveInfo = el("div", "wave-info");
     waveInfo.append(this.wave, this.timer);
@@ -296,7 +311,26 @@ export class GameUI {
   get inspectedDigit() {
     return this.popup.hidden ? undefined : this.popupDigit;
   }
+  setHoverStats(enabled: boolean) {
+    this.hoverStatsEnabled = enabled;
+    this.hoverToggle.checked = enabled;
+    this.hoverUntil = 0;
+    try {
+      localStorage.setItem(
+        "digit-frontier-hover-stats",
+        enabled ? "on" : "off",
+      );
+    } catch {}
+    if (!enabled) {
+      this.hoverEnemy();
+      if (this.popupDigit !== this.pinnedDigit) {
+        if (this.pinnedDigit?.alive) this.presentDigit(this.pinnedDigit);
+        else this.hideDigit();
+      }
+    }
+  }
   hoverDigit(d?: Digit) {
+    if (!this.hoverStatsEnabled) return;
     if (this.workshop.dialog.open) return;
     if (d) {
       this.hoverUntil = 0;
@@ -320,6 +354,7 @@ export class GameUI {
     animateVisibility(this.popup, true);
   }
   hoverEnemy(enemy?: Enemy) {
+    if (!this.hoverStatsEnabled) enemy = undefined;
     if (this.workshop.dialog.open) enemy = undefined;
     if (enemy === this.hoveredEnemy) return;
     this.hoveredEnemy = enemy;
@@ -521,7 +556,8 @@ export class GameUI {
     const d = this.popupDigit;
     if (d && !g.combat.digits.includes(d)) this.hideDigit();
     if (d && !this.popup.hidden) {
-      const signature = `${d.id}:${d.grid.join(":")}`;
+      const overview = towerOverviewStats(d, g);
+      const signature = `${d.id}:${d.grid.join(":")}:${overview.map((s) => s.label + s.value).join(":")}`;
       if (signature !== this.signature) {
         this.signature = signature;
         this.popup.replaceChildren();
@@ -537,38 +573,15 @@ export class GameUI {
         this.healthLabel = el("small", "muted");
         this.popup.append(heading, this.healthLabel);
         const stats = el("div", "mini-stats");
-        stats.append(
-          stat("damage", "Damage", String(d.damage)),
-          stat("speed", "Move speed", String(d.speed)),
-          stat("tiles", "Collect radius", String(d.pickupRadius)),
-          stat(
-            "speed",
-            "Attack speed",
-            ["collector", "healer"].includes(d.kind)
-              ? "—"
-              : attackSpeedLabel(d.attackInterval),
-          ),
-          stat("damage", "Damage cap", String(d.damageCap)),
+        for (const item of overview)
+          stats.append(stat(item.icon, item.label, item.value));
+        this.popup.append(stats);
+        const modify = button(
+          "Modify stats",
+          () => this.workshop.openNumbers(d, modify.getBoundingClientRect()),
+          "primary",
         );
-        this.popup.append(
-          stats,
-          el(
-            "small",
-            "muted",
-            `Death burst: ${towerDeathDamage(CLASSES[d.kind].cost)} damage · ${DEATH_BURST.radius} radius`,
-          ),
-        );
-        this.popup.append(
-          el("p", "unit-description", CLASSES[d.kind].description),
-        );
-        if (d.kind !== "collector" && d.kind !== "healer") {
-          const modify = button(
-            "Modify stats",
-            () => this.workshop.openNumbers(d, modify.getBoundingClientRect()),
-            "primary",
-          );
-          this.popup.append(modify);
-        }
+        this.popup.append(modify);
         const equipped = el("section", "equipped-mini");
         equipped.setAttribute("aria-label", "Equipped tiles");
         equipped.append(el("small", "", "Equipped tiles"));
@@ -583,11 +596,14 @@ export class GameUI {
           );
         }
         equipped.append(slots);
-        this.popup.append(equipped);
+        if (!["collector", "healer"].includes(d.kind))
+          this.popup.append(equipped);
       }
       if (this.healthLabel)
         this.healthLabel.textContent = `♥ ${Math.ceil(d.health)}/${d.maxHealth} HP`;
-      const damage = this.popup.querySelector(".mini-stats .stat strong");
+      const damage = this.popup.querySelector(
+        ".mini-stats .stat-damage strong",
+      );
       if (damage) damage.textContent = String(Number(d.damage.toFixed(2)));
     }
   }

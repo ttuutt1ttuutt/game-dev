@@ -335,8 +335,8 @@ test("enemy tiers scale HP, damage, armour, movement and range by 50 percent per
     assert.equal(c.spec[key], a.spec[key] * 2.25);
   }
   assert.equal(a.spec.attackInterval, b.spec.attackInterval);
-  assert.equal(ENEMIES.basic.damage, 12);
-  assert.equal(ENEMIES.basic.speed, 39);
+  assert.equal(ENEMIES.basic.damage, 10.8);
+  assert.equal(ENEMIES.basic.speed, 35.1);
 });
 test("large XP bobs reach 300 without losing fractional XP during merges", () => {
   const l = new LootSystem();
