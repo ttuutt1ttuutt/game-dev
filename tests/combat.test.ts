@@ -49,11 +49,11 @@ test("enemies remain alive at the kingdom and repeatedly deal smaller damage on 
   c.update(0);
   assert.equal(c.enemies.length, 1);
   assert.equal(e.health, e.maxHealth);
-  assert.equal(c.baseHealth, 99);
-  c.update(0.5);
-  assert.equal(c.baseHealth, 99);
-  c.update(1);
   assert.equal(c.baseHealth, 98);
+  c.update(0.5);
+  assert.equal(c.baseHealth, 98);
+  c.update(1);
+  assert.equal(c.baseHealth, 96);
   assert.equal(c.enemies.length, 1);
 });
 test("retaliating enemies destroy towers and clean up attacker references", () => {

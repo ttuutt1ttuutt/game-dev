@@ -1,5 +1,5 @@
 import { OBSTACLES, OUTPOSTS, type Obstacle } from "../data/balance";
-import { ENEMIES } from "../data/campaign";
+import { ENEMIES, tierScale } from "../data/campaign";
 import { NavigationSystem } from "./NavigationSystem";
 import { Enemy } from "../entities/Enemy";
 import type { GameSession } from "./GameSession";
@@ -35,7 +35,7 @@ export class FrontierSystem {
           x: o.x + Math.cos(angle) * radius,
           y: o.y + Math.sin(angle) * radius,
         },
-        ENEMIES[kind].boss ? 10 : 3,
+        (ENEMIES[kind].boss ? 10 : 3) * tierScale(ENEMIES[kind].boss ? 5 : 3),
         ENEMIES[kind].boss ? 5 : 3,
       );
       e.damageReduction = 0.5;
@@ -90,11 +90,15 @@ export class FrontierSystem {
       ...this.outposts.flatMap((o) => [o.castle, ...o.guards]),
     );
   }
-  alertGuards() {
+  alertGuards(digits: import("../entities/Digit").Digit[] = []) {
     for (const outpost of this.outposts)
       if (!outpost.conquered) {
         const attackers = new Set([
           ...outpost.castle.attackers,
+          ...digits.filter(
+            (d) =>
+              d.alive && Math.hypot(d.x - outpost.x, d.y - outpost.y) <= 310,
+          ),
           ...outpost.guards.flatMap((g) => [...g.attackers]),
         ]);
         for (const guard of outpost.guards)
@@ -108,10 +112,10 @@ export class FrontierSystem {
     o.conquered = true;
     for (const guard of o.guards) guard.health = 0;
     g.research.points += 3;
-    g.experience += 150;
+    g.gainExperience(150);
     g.conqueredCapacity += 2;
     g.combat.enemies = g.combat.enemies.filter((e) => e.outpostId !== o.id);
-    g.lastPickup = `${o.name} conquered · +3 RP · +150 XP · +2 tower spaces`;
+    g.lastPickup = `${o.name} conquered · +3 RP · +75 XP · +2 tower spaces`;
     g.pickupSerial++;
     return true;
   }
@@ -119,6 +123,24 @@ export class FrontierSystem {
     dt: number,
     g: GameSession,
   ): { events: CombatEvent[]; changed: boolean } {
+    for (const outpost of this.outposts)
+      if (!outpost.conquered)
+        for (const guard of outpost.guards) {
+          if (!guard.alive) continue;
+          guard.guardRadius = 340;
+          guard.patrolClock -= dt;
+          if (guard.patrolClock <= 0) {
+            guard.patrolClock = 2 + g.roll() * 3;
+            const a = guard.age * 0.23 + guard.x * 0.01;
+            const radius = guard.isBoss ? 180 : 120 + g.roll() * 100;
+            const post = {
+              x: outpost.x + Math.cos(a) * radius,
+              y: outpost.y + Math.sin(a) * radius,
+            };
+            if (g.navigation.valid(post, ENEMIES[guard.kind].radius + 3))
+              guard.guardPost = post;
+          }
+        }
     let changed = false;
     const events: CombatEvent[] = [];
     for (const tree of this.trees) {

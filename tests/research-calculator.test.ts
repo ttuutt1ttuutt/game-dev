@@ -4,32 +4,32 @@ import { ResearchSystem, researchNode } from "../src/systems/ResearchSystem";
 import { GameSession } from "../src/systems/GameSession";
 import { tileCount } from "../src/systems/TileSystem";
 import { Enemy } from "../src/entities/Enemy";
-test("research branches validate parent, currency and repeats without a final rank", () => {
+test("research branches validate parent, currency and repeats with capped ranks", () => {
   const r = new ResearchSystem();
   r.points = 100000;
   assert.throws(() => r.unlock("division"));
   r.unlock("multiplication");
   r.unlock("exponents");
-  for (let n = 1; n <= 20; n++) r.unlock(`math-${n}`);
-  assert.equal(r.rank("math"), 20);
-  assert.ok(researchNode("math-10000"));
-  assert.ok(r.visibleNodes().some((n) => n.id === "math-23"));
+  for (let n = 1; n <= 5; n++) r.unlock(`math-${n}`);
+  assert.equal(r.rank("math"), 5);
+  assert.equal(researchNode("math-6"), undefined);
+  assert.ok(r.visibleNodes().some((n) => n.id === "math-5"));
   const points = r.points;
   assert.throws(() => r.unlock("math-20"));
   assert.throws(() => r.unlock("unknown"));
   assert.equal(r.points, points);
 });
-test("number discount is exactly one XP for the first rank and applies to purchases", () => {
+test("number discount is exactly two XP for the first rank and applies to purchases", () => {
   const g = new GameSession();
   g.research.points = 10;
   g.discover("extraExperience");
   g.discover("discount-1");
-  assert.equal(g.numberBoxCost(1), 14);
+  assert.equal(g.numberBoxCost(1), 33);
   g.experience = 100;
   g.buyNumberBox(1);
-  assert.equal(g.experience, 86);
+  assert.equal(g.experience, 67);
 });
-test("experience echo research creates a separate physical bob; collector windfall adds 3", () => {
+test("experience echo research creates a separate physical bob; collector windfall adds 1.5", () => {
   const g = new GameSession(() => 0.01);
   g.research.points = 20;
   g.discover("extraExperience");
@@ -40,7 +40,7 @@ test("experience echo research creates a separate physical bob; collector windfa
     { id: 98, x: collector.x, y: collector.y, kind: "experience", amount: 1 },
   ];
   g.update(0);
-  assert.equal(g.experience, 4);
+  assert.equal(g.experience, 2.5);
   const enemy = new Enemy("basic", { x: 1000, y: 1200 });
   enemy.health = 1;
   g.combat.enemies = [enemy];
@@ -73,7 +73,7 @@ test("calculator merge spends only on a valid affordable confirmation and preser
   assert.equal(g.energy, energy - p.energy);
   assert.equal(g.experience, 100 - p.experience);
   assert.equal(g.tiles.bag["n:5"], 1);
-  assert.deepEqual(g.calculator.grid, [null, "+", null]);
+  assert.deepEqual(g.calculator.grid, [null, "+", null, null, null]);
   g.calculator.remove(1);
   assert.equal(g.tiles.bag["s:+"], 1);
 });
@@ -123,6 +123,6 @@ test("calculator reserved tiles are restored from the wave snapshot", () => {
   g.startWave();
   g.calculator.remove(0);
   g.resurrect();
-  assert.deepEqual(g.calculator.grid, [2, "+", 3]);
+  assert.deepEqual(g.calculator.grid, [2, "+", 3, null, null]);
   assert.equal(tileCount(g.tiles.bag), 4);
 });

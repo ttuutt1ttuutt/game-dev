@@ -1,3 +1,4 @@
+import { CampSystem } from "./CampSystem";
 import { cloneWaveState } from "./WaveSnapshot";
 import { FrontierSystem } from "./FrontierSystem";
 import { Wall } from "../entities/Wall";
@@ -5,6 +6,11 @@ import { SupportSystem } from "./SupportSystem";
 import { CalculatorSystem } from "./CalculatorSystem";
 import {
   CLASSES,
+  DAMAGE_CAPS,
+  ENERGY_BOTTLE,
+  KINGDOM_HEALING,
+  SYMBOL_PACKS,
+  RESEARCH_GEMS,
   WALL,
   LAUNCHER,
   RICOCHET,
@@ -52,6 +58,7 @@ export class GameSession {
   support = new SupportSystem();
   loot: LootSystem;
   frontier = new FrontierSystem();
+  camps = new CampSystem();
   group = new Set<number>();
   conqueredCapacity = 0;
   navigation = NAVIGATION;
@@ -64,6 +71,9 @@ export class GameSession {
   lastRetrySummary = "";
   private permanentSpent = { energy: 0, experience: 0, researchPoints: 0 };
   surgeUnlocked = false;
+  energyBottleRemaining = 0;
+  kingdomHealingRank = 0;
+  private purchasedResearch = 0;
   energy = PROGRESSION.startingEnergy;
   experience = 0;
   selected = 1;
@@ -103,10 +113,75 @@ export class GameSession {
   }
   get damageInputCap() {
     return (
-      KINGDOM.initialDamageCap +
+      DAMAGE_CAPS.balanced +
       this.damageInputRank * KINGDOM.damageCapStep +
-      this.research.rank("math")
+      this.research.rank("math") * 2
     );
+  }
+  gainEnergy(amount: number) {
+    this.energy +=
+      amount *
+      0.5 *
+      (this.energyBottleRemaining > 0 ? ENERGY_BOTTLE.multiplier : 1);
+  }
+  gainExperience(amount: number, scaled = false) {
+    this.experience += scaled ? amount : amount * 0.5;
+  }
+  buyEnergyBottle() {
+    this.editable();
+    if (this.experience < ENERGY_BOTTLE.cost)
+      throw new Error("Not enough experience.");
+    if (this.energyBottleRemaining > 0)
+      throw new Error("The Energy Bottle is already active.");
+    this.experience -= ENERGY_BOTTLE.cost;
+    this.permanentSpent.experience += ENERGY_BOTTLE.cost;
+    this.energyBottleRemaining = ENERGY_BOTTLE.duration;
+  }
+  buyResearchPoint() {
+    this.editable();
+    if (this.experience < RESEARCH_GEMS.price)
+      throw new Error("Not enough experience.");
+    this.experience -= RESEARCH_GEMS.price;
+    this.permanentSpent.experience += RESEARCH_GEMS.price;
+    this.research.points++;
+    this.purchasedResearch++;
+  }
+  buySymbolPack(tier: number) {
+    this.editable();
+    const pack = SYMBOL_PACKS.find((p) => p.tier === tier);
+    if (!pack) throw new Error("Unknown symbol pack.");
+    if (this.experience < pack.cost) throw new Error("Not enough experience.");
+    const symbols: Tile[] = [];
+    for (let i = 0; i < (tier === 1 ? 1 : 3); i++) {
+      const roll = this.random();
+      const group =
+        roll < pack.basic
+          ? ["+", "−"]
+          : roll < pack.basic + pack.advanced
+            ? ["×", "÷"]
+            : ["^"];
+      const symbol = group[
+        Math.min(group.length - 1, Math.floor(this.random() * group.length))
+      ] as Tile;
+      symbols.push(symbol);
+    }
+    this.experience -= pack.cost;
+    for (const tile of symbols) addTile(this.tiles.bag, tile);
+    return symbols;
+  }
+  get kingdomHealingCost() {
+    return KINGDOM_HEALING.costs[this.kingdomHealingRank] ?? null;
+  }
+  upgradeKingdomHealing() {
+    this.editable();
+    const cost = this.kingdomHealingCost;
+    if (cost === null) throw new Error("Kingdom healing is fully upgraded.");
+    if (this.energy < cost) throw new Error("Not enough Energy.");
+    this.energy -= cost;
+    this.permanentSpent.energy += cost;
+    this.kingdomHealingRank++;
+    this.support.kingdomHeal =
+      KINGDOM_HEALING.fractions[this.kingdomHealingRank];
   }
   get upgradeCost() {
     return KINGDOM.upgradeCost(this.damageInputRank);
@@ -285,6 +360,7 @@ export class GameSession {
   private waveLoot() {
     if (!this.waves.active || this.boxWave === this.waves.index) return;
     this.boxWave = this.waves.index;
+    this.camps.trySpawn(this);
     const symbols = SYMBOL_TILES.filter((s) => {
       try {
         this.research.validateSymbol(s);
@@ -440,7 +516,9 @@ export class GameSession {
       p,
       Math.max(0, ...this.combat.digits.map((d) => d.id)) + 1,
     );
-    d.inputCap = this.damageInputCap;
+    d.capBonus =
+      this.damageInputRank * KINGDOM.damageCapStep +
+      this.research.rank("math") * 2;
     d.navigation = this.navigation;
     this.energy -= CLASSES[kind].cost;
     this.combat.digits.push(d);
@@ -454,7 +532,10 @@ export class GameSession {
     this.permanentSpent.energy += this.upgradeCost;
     this.energy -= this.upgradeCost;
     this.damageInputRank++;
-    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+    for (const d of this.combat.digits)
+      d.capBonus =
+        this.damageInputRank * KINGDOM.damageCapStep +
+        this.research.rank("math") * 2;
   }
   private selectedUnit() {
     this.editable();
@@ -502,14 +583,7 @@ export class GameSession {
     if (!d) return "Select a tower.";
     if (d.grid.some((t) => t === null)) return "";
     try {
-      if (d.grid[1] === "÷" && d.grid[0]! > this.damageInputCap)
-        return `First digit exceeds the damage input limit of ${this.damageInputCap}.`;
-      const n = validateRecipe(d.grid as Recipe);
-      return n < 0
-        ? "Damage addition cannot be negative."
-        : n > this.damageInputCap
-          ? `Damage input limit is ${this.damageInputCap}. Upgrade it at the kingdom.`
-          : "";
+      return d.result === null ? "Use a valid, non-negative equation." : "";
     } catch (e) {
       return (e as Error).message;
     }
@@ -519,8 +593,19 @@ export class GameSession {
     const points = this.research.points;
     this.research.unlock(id);
     this.permanentSpent.researchPoints += points - this.research.points;
+    if (id.startsWith("walls-"))
+      for (const wall of this.combat.walls)
+        if (wall.alive) {
+          const next = WALL.health[this.wallTier];
+          const increase = Math.max(0, next - wall.maxHealth);
+          wall.maxHealth += increase;
+          wall.health += increase;
+        }
     this.syncResearch();
-    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+    for (const d of this.combat.digits)
+      d.capBonus =
+        this.damageInputRank * KINGDOM.damageCapStep +
+        this.research.rank("math") * 2;
   }
   private syncResearch() {
     const hp = this.research.unlocked.has("healingParadise") ? 10 : 0;
@@ -537,7 +622,7 @@ export class GameSession {
   numberBoxCost(tier: number) {
     const box = NUMBER_BOXES.find((b) => b.tier === tier);
     if (!box) throw new Error("Unknown number lootbox tier.");
-    return Math.max(1, box.cost - this.research.rank("discount"));
+    return Math.max(1, box.cost - 2 * this.research.rank("discount"));
   }
   buyNumberBox(tier: number) {
     this.editable();
@@ -556,15 +641,8 @@ export class GameSession {
     if (symbol) addTile(this.tiles.bag, symbol);
     return { number, symbol, cost };
   }
-  buyTile(tile: Tile) {
-    this.editable();
-    if (readTile(tileKey(tile)) === null) throw new Error("Unknown tile.");
-    if (typeof tile === "number")
-      throw new Error("Buy a tiered number lootbox instead.");
-    const cost = EXPERIENCE_SHOP.symbolCost(tile);
-    if (this.experience < cost) throw new Error("Not enough experience.");
-    this.experience -= cost;
-    addTile(this.tiles.bag, tile);
+  buyTile(_tile: Tile) {
+    throw new Error("Buy a symbol pack or number lootbox instead.");
   }
   startWave() {
     this.editable();
@@ -613,8 +691,11 @@ export class GameSession {
       tiles: this.tiles,
       calculatorGrid: this.calculator.grid,
       support: this.support,
+      kingdomHealingRank: this.kingdomHealingRank,
+      energyBottleRemaining: this.energyBottleRemaining,
       loot: this.loot,
       frontier: this.frontier,
+      camps: this.camps,
       conqueredCapacity: this.conqueredCapacity,
       boxWave: this.boxWave,
       surgeUnlocked: this.surgeUnlocked,
@@ -629,6 +710,7 @@ export class GameSession {
   private captureWave() {
     this.checkpoint = cloneWaveState(this.waveState());
     this.permanentSpent = { energy: 0, experience: 0, researchPoints: 0 };
+    this.purchasedResearch = 0;
     this.waveSerial++;
   }
   get retryLevel() {
@@ -646,6 +728,8 @@ export class GameSession {
     const retainedUpgrades = {
       damageInputRank: this.damageInputRank,
       towerLimitRank: this.towerLimitRank,
+      kingdomHealingRank: this.kingdomHealingRank,
+      energyBottleRemaining: this.energyBottleRemaining,
       surgeUnlocked: this.surgeUnlocked,
       research: cloneWaveState(this.research),
       launcherRank: this.combat.launcherRank,
@@ -671,7 +755,7 @@ export class GameSession {
       this.permanentSpent.experience,
     );
     const points = retained(
-      state.research.points,
+      state.research.points + this.purchasedResearch,
       this.research.points,
       this.permanentSpent.researchPoints,
     );
@@ -713,6 +797,10 @@ export class GameSession {
     this.damageInputRank = retainedUpgrades.damageInputRank;
     this.towerLimitRank = retainedUpgrades.towerLimitRank;
     this.surgeUnlocked = retainedUpgrades.surgeUnlocked;
+    this.kingdomHealingRank = retainedUpgrades.kingdomHealingRank;
+    this.energyBottleRemaining = retainedUpgrades.energyBottleRemaining;
+    this.support.kingdomHeal =
+      KINGDOM_HEALING.fractions[this.kingdomHealingRank];
     this.research = retainedUpgrades.research;
     this.research.points = points.total;
     this.energy = energy.total;
@@ -720,7 +808,20 @@ export class GameSession {
     this.combat.launcherRank = retainedUpgrades.launcherRank;
     this.combat.ricochetRank = retainedUpgrades.ricochetRank;
     this.syncResearch();
-    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+    if (this.research.rank("walls") > state.research.rank("walls"))
+      for (const wall of this.combat.walls)
+        if (wall.alive) {
+          const delta = Math.max(
+            0,
+            WALL.health[this.wallTier] - wall.maxHealth,
+          );
+          wall.maxHealth += delta;
+          wall.health += delta;
+        }
+    for (const d of this.combat.digits)
+      d.capBonus =
+        this.damageInputRank * KINGDOM.damageCapStep +
+        this.research.rank("math") * 2;
     for (const tile of keptTiles) addTile(this.tiles.bag, tile);
     this.lastRetrySummary = `Retained +${energy.gain} Energy · +${experience.gain} XP · +${points.gain} RP · ${keptTiles.length} tiles. Purchased upgrades kept.`;
     this.group.clear();
@@ -749,11 +850,15 @@ export class GameSession {
           d.kind === "collector" &&
           this.research.collectorChance > 0 &&
           this.random() < this.research.collectorChance
-            ? 3
+            ? 1.5
             : 0;
         collectedAmount = item.amount + extra;
-        this.experience += collectedAmount;
+        this.gainExperience(collectedAmount, true);
         this.lastPickup = `+${collectedAmount} experience${extra ? " (windfall +3)" : ""}`;
+      } else if (item.kind === "research") {
+        this.research.points += item.amount;
+        collectedAmount = item.amount;
+        this.lastPickup = `+${item.amount} Research Points`;
       } else if (item.kind === "tile") {
         addTile(this.tiles.bag, item.tile);
         this.lastPickup = `+${item.tile} tile`;
@@ -762,7 +867,7 @@ export class GameSession {
           item.kind === "lootbox" ? item.contents : this.loot.starter();
         for (const tile of [...contents.numbers, ...contents.symbols])
           addTile(this.tiles.bag, tile);
-        this.experience += contents.experience;
+        this.gainExperience(contents.experience, true);
         this.lastPickup = `${item.kind === "lootbox" ? "Lootbox" : "Starter package"} opened · ${contents.numbers.length} numbers + ${contents.symbols.length} symbols + ${contents.experience} XP`;
       }
       events.push({
@@ -770,6 +875,7 @@ export class GameSession {
         x: item.x,
         y: item.y,
         amount: collectedAmount,
+        resource: item.kind === "research" ? "research" : "experience",
         drop: item.kind === "tile" ? item.tile : undefined,
       });
       this.pickupSerial++;
@@ -784,6 +890,7 @@ export class GameSession {
     if (this.paused) return [];
     if (this.combat.walls.filter((w) => w.alive).length !== this.wallCount)
       this.refreshWalls();
+    this.energyBottleRemaining = Math.max(0, this.energyBottleRemaining - dt);
     this.loot.update(dt);
     this.ability.update(dt);
     const previousWave = this.waves.index;
@@ -793,8 +900,11 @@ export class GameSession {
     this.waveLoot();
     if (this.waves.index !== previousWave) this.captureWave();
     this.combat.formationRank = this.research.formationRank;
-    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
-    this.frontier.alertGuards();
+    for (const d of this.combat.digits)
+      d.capBonus =
+        this.damageInputRank * KINGDOM.damageCapStep +
+        this.research.rank("math") * 2;
+    this.frontier.alertGuards(this.combat.digits);
     const events = this.combat.update(dt, this.ability.haste);
     for (const id of this.group)
       if (!this.combat.digits.some((d) => d.id === id && d.alive))
@@ -806,7 +916,7 @@ export class GameSession {
     for (const e of events) {
       if (e.type === "defeat" && e.enemy) {
         if (this.frontier.conquer(e.enemy, this)) continue;
-        this.energy += ENEMIES[e.enemy.kind].reward;
+        this.gainEnergy(ENEMIES[e.enemy.kind].reward);
         const level =
           Math.max(1, this.waves.index + 1, e.enemy.lootLevel) +
           (e.enemy.kind === "sentinel"
@@ -856,6 +966,7 @@ export class GameSession {
         e.digit.grid = [null, null, null];
       }
     }
+    this.camps.update(this);
     events.push(...this.collect());
     if (
       this.combat.baseHealth <= 0 ||
@@ -865,10 +976,11 @@ export class GameSession {
       this.recover();
     } else if (
       this.waves.allSpawned &&
-      !this.combat.enemies.some((e) => e.outpostId === null)
+      !this.combat.enemies.some(
+        (e) => e.outpostId === null && e.campId === null,
+      )
     ) {
-      this.energy += this.waves.current.energy;
-      this.research.points += this.waves.current.research;
+      this.gainEnergy(this.waves.current.energy);
       events.push(...this.support.endWave(this.combat));
       this.waves.complete();
       if ((this.waves.index + 1) % 5 === 0) this.unlockDeposits();

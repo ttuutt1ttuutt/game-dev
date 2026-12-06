@@ -43,12 +43,18 @@ export function applyFormations(digits: Digit[], rank: number) {
 }
 export class SupportSystem {
   healingMultiplier = 1;
+  kingdomHeal = 0;
   private clocks = new Map<Digit, number>();
-  private heal(d: Digit, percent: number, events: CombatEvent[]) {
+  private heal(
+    d: Digit,
+    percent: number,
+    events: CombatEvent[],
+    maxPercent = Infinity,
+  ) {
     if (!d.alive) return;
     const amount = Math.min(
       d.maxHealth - d.health,
-      d.maxHealth * percent * this.healingMultiplier,
+      d.maxHealth * Math.min(maxPercent, percent * this.healingMultiplier),
     );
     if (amount > 0) {
       d.health += amount;
@@ -105,7 +111,12 @@ export class SupportSystem {
   endWave(combat: CombatSystem) {
     const events: CombatEvent[] = [];
     for (const d of combat.digits)
-      this.heal(d, SUPPORT.waveHeal * kingdomStrength(d), events);
+      this.heal(
+        d,
+        this.kingdomHeal * kingdomStrength(d),
+        events,
+        0.3 * kingdomStrength(d),
+      );
     return events;
   }
 }

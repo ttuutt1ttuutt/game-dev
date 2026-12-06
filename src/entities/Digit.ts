@@ -1,5 +1,5 @@
 import { DIGIT_POSITION, type Point } from "../data/balance";
-import { CLASSES, type DigitClass } from "../data/campaign";
+import { CLASSES, DAMAGE_CAPS, type DigitClass } from "../data/campaign";
 import { NAVIGATION, followRoute } from "../systems/NavigationSystem";
 import { validateRecipe, type Tile } from "../systems/TileSystem";
 export type Grid = [
@@ -50,7 +50,16 @@ export class Digit {
   formationRate = 0;
   formationActive = false;
   grid: Grid = [null, null, null];
-  inputCap = 20;
+  capBonus = 0;
+  get damageCap() {
+    return DAMAGE_CAPS[this.kind] + this.capBonus;
+  }
+  get inputCap() {
+    return this.damageCap;
+  }
+  set inputCap(value: number) {
+    this.capBonus = value - DAMAGE_CAPS[this.kind];
+  }
   constructor(
     public kind: DigitClass = "balanced",
     position: Point = { ...DIGIT_POSITION },
@@ -81,15 +90,22 @@ export class Digit {
   get result(): number | null {
     if (this.grid.some((t) => t === null)) return null;
     try {
-      if (this.grid[1] === "÷" && this.grid[0]! > this.inputCap) return null;
-      const v = validateRecipe(
-        this.grid as [
-          number,
-          import("../systems/TileSystem").SymbolTile,
-          number,
-        ],
-      );
-      return v >= 0 && v <= this.inputCap ? v : null;
+      const [a, op, b] = this.grid as [number, string, number];
+      const v =
+        op === "+"
+          ? a + b
+          : op === "−"
+            ? a - b
+            : op === "×"
+              ? a * b
+              : op === "÷"
+                ? b === 0
+                  ? NaN
+                  : a / b
+                : op === "^"
+                  ? a ** b
+                  : NaN;
+      return Number.isFinite(v) && v >= 0 ? Math.min(v, this.damageCap) : null;
     } catch {
       return null;
     }
@@ -114,7 +130,9 @@ export class Digit {
       ? 0
       : CLASSES[this.kind].damage +
           this.formationDamage +
-          (this.dividesBullets ? this.grid[0]! : (this.result ?? 0));
+          (this.dividesBullets
+            ? Math.min(this.damageCap, this.grid[0]!)
+            : (this.result ?? 0));
   }
   get hoverY() {
     return (

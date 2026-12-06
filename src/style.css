@@ -1874,3 +1874,832 @@ button[aria-busy="true"] {
     animation: none;
   }
 }
+/* The battlefield uses the viewport; pages are bounded workspaces. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+main {
+  max-width: none;
+  width: 100%;
+  height: 100dvh;
+  padding: 10px 14px;
+  display: grid;
+  grid-template-rows: 32px auto minmax(0, 1fr) 14px;
+  gap: 8px;
+}
+main > header {
+  padding: 0 0 7px;
+  min-height: 0;
+}
+.intro {
+  display: none;
+}
+main > footer {
+  padding: 0;
+  margin: 0;
+  font-size: 8px;
+  line-height: 14px;
+}
+.battle-layout,
+.battle-layout.inspecting,
+.battle-layout.shop-collapsed,
+.battle-layout.shop-collapsed.inspecting {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 190px;
+  gap: 10px;
+  min-height: 0;
+  height: 100%;
+}
+.left-rail {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shop-sidebar {
+  flex: 0 1 auto;
+  padding: 10px;
+  min-height: 0;
+}
+.digit-shop-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.digit-shop-heading strong {
+  font-size: 12px;
+}
+.tower-count {
+  font-size: 9px;
+  color: #a9c9ac;
+  margin-left: auto;
+}
+.digit-shop-heading .shop-toggle {
+  flex: 0 0 25px;
+  width: 25px;
+  margin: 0;
+}
+.shop-content {
+  gap: 5px;
+}
+.shop-content > button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 3px 7px;
+  width: 100%;
+  min-height: 45px;
+}
+.unit-art {
+  display: inline-flex;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+.unit-art svg {
+  width: 100%;
+  height: 100%;
+}
+.shop-content .unit-art {
+  width: 39px;
+  height: 39px;
+}
+.tower-shop-label {
+  font-size: 10px;
+  text-align: left;
+}
+.ability-card {
+  margin: 0;
+  border: 1px solid #4b6771;
+  border-radius: 10px;
+  background: #1b3038;
+  padding: 10px;
+}
+.ability-card h3 {
+  margin: 0 0 7px;
+}
+.ability-card p {
+  font-size: 10px;
+  line-height: 1.4;
+  margin: 7px 0 0;
+}
+.ability-card button {
+  padding: 8px 4px;
+  font-size: 11px;
+}
+#game {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100% !important;
+  margin: 0 !important;
+}
+.hud {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 12px 10px;
+  min-height: 0;
+  margin: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.hud .stat {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 6px 7px;
+  gap: 9px;
+}
+.hud .stat strong {
+  font-size: 17px;
+}
+.hud .stat small {
+  font-size: 10px;
+}
+.hud .hud-actions {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: 100%;
+  gap: 5px;
+  padding: 10px 0 0;
+  margin: 3px 0 0;
+  border-top: 1px solid #49616d;
+}
+.hud .hud-actions button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px;
+  font-size: 11px;
+}
+.bottle-status {
+  font-size: 10px;
+  color: #80dec0;
+}
+.world-controls {
+  padding: 7px 10px;
+  margin: 0;
+  gap: 6px;
+  min-height: 0;
+  position: relative;
+}
+.world-controls .wave-info {
+  min-width: 160px;
+}
+.world-controls button {
+  font-size: 11px;
+  padding: 8px 10px;
+}
+.world-controls .run-actions {
+  width: auto;
+}
+.game-message {
+  font-size: 10px;
+  margin: 0;
+  max-width: 100%;
+}
+.message-log {
+  width: auto;
+  margin: 0 0 0 auto;
+  border: 0;
+  padding: 0;
+}
+.message-log-list {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  top: 100%;
+  width: min(500px, 100%);
+  background: #172e38;
+  border: 1px solid #4d6872;
+  border-radius: 8px;
+  padding: 10px 10px 10px 25px;
+}
+.boss-list {
+  display: flex;
+  width: auto;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.boss-row {
+  font-size: 10px;
+  max-width: 220px;
+}
+.wave-announcement {
+  opacity: 0;
+  background: radial-gradient(ellipse, #10202755, transparent 75%);
+}
+.tower-inspector {
+  width: 230px;
+  padding: 12px;
+  max-height: calc(100% - 20px);
+  overflow: auto;
+}
+.tower-inspector .mini-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.selected,
+.expression-slot.selected,
+.research-node.chosen,
+.drag-over {
+  outline: 3px solid #ffe592 !important;
+  outline-offset: 2px;
+  border-color: #fff0ba !important;
+  background: #234f60 !important;
+  box-shadow:
+    0 0 0 5px #101e28,
+    0 0 18px #ffdb7740;
+}
+.workshop-dialog {
+  overflow: hidden;
+  padding: 12px;
+}
+.workshop-card {
+  width: min(1180px, 100%);
+  height: min(840px, calc(100dvh - 24px));
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.workshop-heading {
+  flex: 0 0 auto;
+  padding: 14px 20px;
+}
+.workshop-heading h2 {
+  font-size: 22px;
+  margin: 5px 0 0;
+}
+.workshop-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 16px 20px;
+}
+.workshop-content > p {
+  font-size: 12px;
+  margin: 8px 0;
+}
+.inventory-workshop .workshop-content {
+  overflow: auto;
+}
+.calculator-workshop .workshop-content {
+  display: flex;
+}
+.calculator-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  width: 100%;
+}
+.calculator-view p,
+.calculator-view h3 {
+  margin: 0;
+  font-size: 12px;
+}
+.calculator-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+}
+.calculator-tabs button {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.calculator-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(90px, 1.2fr);
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.calculator-grid.mode-split {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.calculator-grid.mode-salvage {
+  grid-template-columns: 1fr 1fr;
+  max-width: 400px;
+}
+.calculator-grid .expression-slot {
+  min-height: 80px;
+}
+.calculator-grid .expression-result {
+  min-height: 80px;
+}
+.calculator-actions {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.tile-return-zone {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 12px;
+}
+.tile-bag {
+  overflow: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-content: start;
+}
+.tile {
+  min-width: 50px;
+  min-height: 56px;
+  padding: 8px;
+}
+.shop-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.shop-workshop .workshop-content {
+  display: flex;
+  flex-direction: column;
+}
+.tile-market-layout {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 210px;
+}
+.shop-products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.upgrade-card {
+  padding: 12px;
+  margin: 0;
+  min-width: 0;
+}
+.upgrade-card h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.upgrade-card p {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.upgrade-card button {
+  padding: 8px 10px;
+  font-size: 12px;
+  max-width: 100%;
+  white-space: normal;
+}
+.shop-result {
+  margin: 10px 0 0;
+  font-size: 12px;
+  padding: 10px;
+}
+.shop-inventory {
+  position: static;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.shop-inventory-tiles {
+  min-height: 0;
+  max-height: none;
+  flex: 1;
+}
+.kingdom-workshop .workshop-content > .stat {
+  margin-bottom: 10px;
+}
+.kingdom-upgrades {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.research-workshop {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+.research-workshop .workshop-content {
+  padding: 12px;
+}
+.research-view {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+.research-toolbar {
+  margin: 0 0 8px;
+  padding: 0;
+}
+.research-viewport {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+.research-details {
+  margin: 8px 0 0;
+  padding: 12px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.research-details h3,
+.research-details p {
+  margin: 0;
+  font-size: 12px;
+}
+.research-details p {
+  flex: 1 1 300px;
+}
+.research-details button {
+  padding: 8px;
+}
+.codex-workshop .workshop-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.enemy-codex-book {
+  flex: 1;
+  min-height: 0;
+}
+.codex-leaf {
+  padding: 18px;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.codex-leaf > .unit-art {
+  width: 100px;
+  height: 100px;
+  align-self: center;
+}
+.codex-leaf h3 {
+  margin: 6px 0;
+  font-size: 23px;
+}
+.codex-leaf p {
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  margin: 6px 0 12px;
+}
+.codex-stats {
+  gap: 10px;
+  margin: auto 0 8px;
+  padding-top: 10px;
+}
+.codex-stats .stat small {
+  font-size: 10px;
+}
+.codex-stats .stat strong {
+  font-size: 15px;
+}
+.codex-archetype {
+  font-size: 11px;
+  margin-top: 7px;
+  color: #68543c;
+}
+.codex-toolbar,
+.codex-navigation {
+  margin: 0;
+  flex: 0 0 auto;
+}
+@media (max-height: 760px) {
+  .shop-content > button {
+    min-height: 36px;
+    padding: 1px 5px;
+  }
+  .shop-content .unit-art {
+    width: 32px;
+    height: 32px;
+  }
+  .ability-card p {
+    font-size: 9px;
+  }
+  .hud .stat {
+    padding: 4px 7px;
+  }
+  .hud .hud-actions button {
+    padding: 6px;
+  }
+  .upgrade-card p {
+    font-size: 11px;
+  }
+  .codex-leaf > .unit-art {
+    width: 70px;
+    height: 70px;
+  }
+  .codex-leaf p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 800px) {
+  main {
+    padding: 6px;
+    gap: 5px;
+  }
+  .battle-layout,
+  .battle-layout.inspecting,
+  .battle-layout.shop-collapsed,
+  .battle-layout.shop-collapsed.inspecting {
+    grid-template-columns: 100px minmax(0, 1fr) 126px;
+    gap: 5px;
+  }
+  .shop-sidebar,
+  .hud {
+    padding: 7px;
+  }
+  .digit-shop-heading strong {
+    font-size: 10px;
+  }
+  .tower-count {
+    width: 100%;
+    margin: 0;
+    font-size: 8px;
+  }
+  .shop-content > button {
+    flex-direction: column;
+    gap: 0;
+    padding: 2px;
+    min-height: 49px;
+  }
+  .shop-content .unit-art {
+    width: 30px;
+    height: 30px;
+  }
+  .tower-shop-label {
+    font-size: 8px;
+  }
+  .hud .stat {
+    gap: 4px;
+    padding: 5px 3px;
+  }
+  .hud .stat strong {
+    font-size: 13px;
+  }
+  .hud .stat small {
+    font-size: 8px;
+  }
+  .hud .stat .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .hud .hud-actions button {
+    font-size: 9px;
+    padding: 7px 4px;
+    gap: 4px;
+  }
+  .hud .hud-actions .icon {
+    width: 13px;
+    height: 13px;
+    flex-basis: 13px;
+  }
+  .ability-card {
+    padding: 5px;
+  }
+  .ability-card p {
+    font-size: 8px;
+  }
+  .ability-card button {
+    font-size: 9px;
+  }
+  .world-controls .wave-info {
+    min-width: 110px;
+  }
+  .world-controls button {
+    font-size: 9px;
+    padding: 6px;
+  }
+  .world-controls .run-actions {
+    gap: 4px;
+  }
+  .game-message {
+    max-height: 25px;
+    overflow: hidden;
+  }
+  .workshop-content {
+    padding: 12px;
+  }
+  .kingdom-upgrades {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .upgrade-card p {
+    font-size: 10px;
+  }
+  .upgrade-card h3 {
+    font-size: 12px;
+  }
+  .upgrade-card button {
+    font-size: 10px;
+    padding: 7px;
+  }
+  .tile-market-layout {
+    grid-template-columns: minmax(0, 1fr) 145px;
+  }
+}
+@media (max-width: 600px) {
+  main > header .tag,
+  main > footer {
+    display: none;
+  }
+  main {
+    grid-template-rows: 26px auto minmax(0, 1fr);
+  }
+  .battle-layout,
+  .battle-layout.inspecting,
+  .battle-layout.shop-collapsed,
+  .battle-layout.shop-collapsed.inspecting {
+    grid-template-columns: 76px minmax(0, 1fr) 105px;
+    gap: 4px;
+  }
+  .hud,
+  .shop-sidebar {
+    padding: 5px;
+  }
+  .hud .stat .icon {
+    display: none;
+  }
+  .hud .hud-actions .icon {
+    display: none;
+  }
+  .hud .hud-actions button {
+    font-size: 9px;
+    justify-content: center;
+  }
+  .digit-shop-heading .shop-toggle {
+    flex-basis: 20px;
+    width: 20px;
+  }
+  .workshop-dialog {
+    padding: 6px;
+  }
+  .workshop-card {
+    height: calc(100dvh - 12px);
+    max-height: calc(100dvh - 12px);
+  }
+  .workshop-heading {
+    padding: 10px 12px;
+  }
+  .workshop-heading h2 {
+    font-size: 18px;
+  }
+  .workshop-content {
+    padding: 10px;
+  }
+  .shop-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .calculator-tabs {
+    gap: 6px;
+  }
+  .calculator-tabs button {
+    font-size: 10px;
+    padding: 7px;
+  }
+  .tile-market-layout {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+  .shop-inventory {
+    width: 100%;
+    max-height: 120px;
+    flex: 0 0 auto;
+    padding: 8px;
+  }
+  .shop-inventory h3 {
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .shop-inventory > small,
+  .shop-inventory > p {
+    display: none;
+  }
+  .shop-inventory-tiles {
+    margin-top: 4px;
+    max-height: 70px;
+  }
+  .inventory-chip {
+    font-size: 10px;
+    padding: 4px;
+  }
+  .tile-market-stock {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+  }
+  .shop-products {
+    gap: 7px;
+  }
+  .upgrade-card {
+    padding: 9px;
+  }
+  .upgrade-card p {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .shop-result {
+    padding: 6px;
+    font-size: 10px;
+  }
+  .calculator-grid {
+    gap: 5px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .calculator-grid .expression-result {
+    grid-column: 1/-1;
+    min-height: 50px;
+  }
+  .calculator-grid .expression-slot {
+    min-height: 64px;
+    padding: 6px 2px;
+  }
+  .expression-slot strong {
+    font-size: 22px;
+  }
+  .expression-slot small {
+    font-size: 7px;
+  }
+  .calculator-actions .stat strong {
+    font-size: 12px;
+  }
+  .calculator-view > p {
+    font-size: 10px;
+  }
+  .enemy-codex-book {
+    grid-template-columns: 1fr;
+  }
+  .codex-leaf {
+    padding: 14px;
+  }
+  .codex-leaf > .unit-art {
+    width: 90px;
+    height: 90px;
+  }
+  .codex-stats {
+    gap: 14px;
+  }
+  .research-toolbar .muted {
+    display: none;
+  }
+  .research-details p {
+    font-size: 10px;
+    flex-basis: 100%;
+  }
+}
+.compact-workshop .workshop-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.compact-workshop .workshop-content > h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.compact-workshop .workshop-content > p {
+  margin: 0;
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+.compact-workshop .expression-grid,
+.compact-workshop .workshop-content > .stat {
+  flex: 0 0 auto;
+}
+.compact-workshop .tile-return-zone {
+  margin-top: 3px;
+}
+.compact-workshop .tile-return-zone > h3 {
+  font-size: 13px;
+  margin: 0;
+}
+.compact-workshop .tile-return-zone > p {
+  font-size: 10px;
+  margin: 6px 0;
+}
+#game {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#game canvas {
+  margin: auto !important;
+  flex-shrink: 0;
+}

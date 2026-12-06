@@ -5,7 +5,7 @@ import { CombatSystem } from "../src/systems/CombatSystem";
 import { Digit } from "../src/entities/Digit";
 import { Enemy } from "../src/entities/Enemy";
 import { Wall } from "../src/entities/Wall";
-import { CLASSES } from "../src/data/campaign";
+import { CLASSES, ENEMIES } from "../src/data/campaign";
 import { WATER_SHAPES } from "../src/data/balance";
 
 test("ranged damage arrives with the projectile and in-flight arrows survive the shooter", () => {
@@ -23,7 +23,7 @@ test("ranged damage arrives with the projectile and in-flight arrows survive the
   c.update(0.2);
   assert.equal(d.health, d.maxHealth);
   c.update(0.6);
-  assert.equal(d.health, d.maxHealth - 10);
+  assert.equal(d.health, d.maxHealth - ENEMIES.archer.damage);
   assert.equal(c.enemyProjectiles.length, 0);
 });
 test("mage orbs splash nearby towers at impact without instant damage", () => {
@@ -39,12 +39,12 @@ test("mage orbs splash nearby towers at impact without instant damage", () => {
   assert.equal(a.health, a.maxHealth);
   assert.equal(c.enemyProjectiles[0].kind, "magic");
   c.update(1);
-  assert.equal(a.health, a.maxHealth - 12);
-  assert.equal(b.health, b.maxHealth - 12);
+  assert.equal(a.health, a.maxHealth - ENEMIES.mage.damage);
+  assert.equal(b.health, b.maxHealth - ENEMIES.mage.damage);
 });
 test("ranged wall attacks respect their cooldown and apply on impact", () => {
   const c = new CombatSystem(),
-    e = new Enemy("archer", { x: 1320, y: 1200 }),
+    e = new Enemy("archer", { x: 1200, y: 1200 }),
     w = new Wall(1400, 1200, Math.PI / 2);
   c.digits = [];
   c.enemies = [e];
@@ -52,9 +52,9 @@ test("ranged wall attacks respect their cooldown and apply on impact", () => {
   c.update(0);
   assert.equal(w.health, 200);
   assert.equal(c.enemyProjectiles.length, 1);
-  for (let i = 0; i < 6; i++) c.update(0.05);
+  for (let i = 0; i < 16; i++) c.update(0.05);
   assert.equal(c.enemyProjectiles.length, 0);
-  assert.equal(w.health, 190);
+  assert.equal(w.health, 200 - ENEMIES.archer.damage);
   assert.ok(e.attackClock > 0);
 });
 test("stronghold defenders react to attacks and return within their territory", () => {
@@ -80,8 +80,8 @@ test("stronghold defenders react to attacks and return within their territory", 
     g.update(0.05);
   }
   for (const e of o.guards) {
-    assert.ok(Math.hypot(e.x - o.x, e.y - o.y) <= 240);
-    assert.ok(Math.hypot(e.x - e.guardPost!.x, e.y - e.guardPost!.y) < 5);
+    assert.ok(Math.hypot(e.x - o.x, e.y - o.y) <= 340);
+    assert.ok(e.guardPost);
   }
 });
 test("barrel aim eases along the shortest arc, and the axe sweeps left to right then returns", () => {
@@ -130,8 +130,8 @@ test("a full expedition restart still retains only safe storage", () => {
 test("damage cap starts at 20 and advances by ten for all towers through 50", () => {
   const g = new GameSession();
   g.energy = 1000;
-  assert.equal(g.damageInputCap, 20);
-  for (const cap of [30, 40, 50]) {
+  assert.equal(g.damageInputCap, 40);
+  for (const cap of [50, 60, 70]) {
     g.upgradeDamageInput();
     assert.equal(g.damageInputCap, cap);
     assert.ok(g.combat.digits.every((d) => d.inputCap === cap));

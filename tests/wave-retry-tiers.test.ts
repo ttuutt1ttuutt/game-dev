@@ -24,11 +24,11 @@ test("wave populations are 25 percent lower, with rounding, and early waves are 
   assert.ok(createWave(5).enemies.includes("spitter"));
 });
 test("all enemy health values are reduced and boss movement stays slow", () => {
-  assert.equal(ENEMIES.basic.health, 24);
-  assert.equal(ENEMIES.fast.health, 19);
-  assert.equal(ENEMIES.fortress.health, 655);
+  assert.equal(ENEMIES.basic.health, 36);
+  assert.equal(ENEMIES.fast.health, 29);
+  assert.equal(ENEMIES.fortress.health, 983);
   for (const kind of ["boss", "juggernaut", "wraith"] as const)
-    assert.ok(ENEMIES[kind].speed <= 13);
+    assert.ok(ENEMIES[kind].speed <= 19.5);
 });
 test("T1 covers waves 1–10, tiers cap at ten, and scaled stats agree with the codex model", () => {
   assert.equal(enemyTier(1), 1);
@@ -40,12 +40,12 @@ test("T1 covers waves 1–10, tiers cap at ten, and scaled stats agree with the 
   const a = new Enemy("spitter"),
     b = new Enemy("spitter", undefined, tierScale(2), 2),
     z = new Enemy("spitter", undefined, tierScale(10), 10);
-  assert.equal(b.maxHealth, a.maxHealth * 1.25);
-  assert.equal(b.spec.damage, a.spec.damage * 1.25);
+  assert.equal(b.maxHealth, a.maxHealth * 1.5);
+  assert.equal(b.spec.damage, a.spec.damage * 1.5);
   assert.ok(b.spec.speed > a.spec.speed);
   assert.ok(b.spec.attackRange > a.spec.attackRange);
-  assert.ok(b.spec.attackInterval < a.spec.attackInterval);
-  assert.equal(z.maxHealth, a.maxHealth * 3.25);
+  assert.ok(b.spec.attackInterval === a.spec.attackInterval);
+  assert.equal(z.maxHealth, a.maxHealth * tierScale(10));
   assert.equal(createWave(10).healthScale, 1);
 });
 test("wave spawns receive their tier and health/damage scaling", () => {
@@ -55,8 +55,8 @@ test("wave spawns receive their tier and health/damage scaling", () => {
   g.update(0.5);
   const enemy = g.combat.enemies.find((e) => e.outpostId === null)!;
   assert.equal(enemy.tier, 2);
-  assert.equal(enemy.maxHealth, ENEMIES[enemy.kind].health * 1.25);
-  assert.equal(enemy.spec.damage, ENEMIES[enemy.kind].damage * 1.25);
+  assert.equal(enemy.maxHealth, ENEMIES[enemy.kind].health * 1.5);
+  assert.equal(enemy.spec.damage, ENEMIES[enemy.kind].damage * 1.5);
 });
 test("retry restores five modified towers, exact positions/HP, currencies and global upgrades", () => {
   const g = new GameSession(() => 0.5);
@@ -108,7 +108,7 @@ test("retry restores five modified towers, exact positions/HP, currencies and gl
   assert.equal(g.energy, energy);
   assert.equal(g.experience, 777);
   assert.equal(g.research.points, 15);
-  assert.equal(g.damageInputCap, 30);
+  assert.equal(g.damageInputCap, 50);
   assert.equal(g.towerLimit, 10);
   assert.deepEqual(g.tiles.bag, { "n:7": 8, "s:+": 3 });
   assert.equal(g.combat.baseHealth, 100);
@@ -251,7 +251,7 @@ test("new research and kingdom upgrades remain purchased without refunding their
   assert.ok(g.research.unlocked.has("multiplication"));
   assert.ok(g.research.unlocked.has("healingParadise"));
   assert.equal(g.digit!.bonusHealth, 10);
-  assert.equal(g.damageInputCap, 30);
+  assert.equal(g.damageInputCap, 50);
   assert.equal(g.towerLimit, 10);
   assert.equal(g.combat.launcherRank, 1);
   assert.equal(g.combat.ricochetRank, 1);

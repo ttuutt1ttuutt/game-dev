@@ -59,10 +59,10 @@ test("kingdom upgrade raises damage input by 10 for current and future towers", 
   g.setGridSlot(0, 5);
   g.setGridSlot(1, "×");
   g.setGridSlot(2, 5);
-  assert.equal(g.digit!.result, null);
-  assert.match(g.gridError(), /20/);
+  assert.equal(g.digit!.result, 25);
+  assert.equal(g.gridError(), "");
   g.upgradeDamageInput();
-  assert.equal(g.damageInputCap, 30);
+  assert.equal(g.damageInputCap, 50);
   assert.equal(g.digit!.result, 25);
   assert.equal(g.digit!.damage, 30);
   const d = g.deploy("rapid", { x: WORLD.center.x + 130, y: WORLD.center.y });
@@ -74,16 +74,16 @@ test("experience shop charges shared XP and cannot mint unaffordable tiles", () 
   assert.throws(() => g.buyTile(1));
   g.experience = 1000;
   g.buyNumberBox(1);
-  assert.equal(g.experience, 985);
+  assert.equal(g.experience, 965);
   assert.equal(
     Object.entries(g.tiles.bag)
       .filter(([key]) => key.startsWith("n:"))
       .reduce((sum, [, n]) => sum + n, 0),
     1,
   );
-  g.buyTile("+");
-  assert.equal(g.experience, 970);
-  assert.equal(g.tiles.bag["s:+"], 1);
+  assert.throws(() => g.buyTile("+"));
+  g.buySymbolPack(1);
+  assert.equal(g.experience, 865);
   assert.throws(() => g.buyTile(50));
 });
 test("retry restores loose/slotted tiles and resources, while a full restart resets them", () => {
@@ -117,7 +117,7 @@ test("retry restores loose/slotted tiles and resources, while a full restart res
   assert.equal(fresh.experience, 0);
   assert.equal(tileCount(fresh.tiles.bag), 0);
   assert.equal(fresh.bank.experience, 0);
-  assert.equal(fresh.damageInputCap, 20);
+  assert.equal(fresh.damageInputCap, 40);
   assert.equal(loadInventory(storage).energy, 0);
 });
 test("invalid math leaves result empty and removes any damage bonus", () => {

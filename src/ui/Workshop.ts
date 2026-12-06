@@ -1,6 +1,12 @@
+import { towerCodex } from "./TowerCodex";
 import { enemyCodex } from "./EnemyCodex";
 import {
   enemyTier,
+  attackSpeedLabel,
+  SYMBOL_PACKS,
+  ENERGY_BOTTLE,
+  RESEARCH_GEMS,
+  KINGDOM_HEALING,
   CLASSES,
   NUMBER_BOXES,
   EXPERIENCE_SHOP,
@@ -37,6 +43,7 @@ export class Workshop {
   private digit?: Digit;
   private active: 0 | 1 | 2 = 0;
   private shopResult = "";
+  private shopTab = "numbers";
   private purchaseUntil = 0;
   private purchaseTimer?: ReturnType<typeof setTimeout>;
   constructor(
@@ -81,6 +88,10 @@ export class Workshop {
       "compact-workshop",
       "research-workshop",
       "codex-workshop",
+      "shop-workshop",
+      "calculator-workshop",
+      "inventory-workshop",
+      "kingdom-workshop",
     );
     this.title.textContent = title;
     this.content.replaceChildren();
@@ -140,6 +151,11 @@ export class Workshop {
     this.show("Enemy codex", origin);
     this.card.classList.add("codex-workshop");
     enemyCodex(this.content, enemyTier(Math.max(1, this.game.waves.index + 1)));
+  }
+  openTowerCodex(origin?: DOMRect) {
+    this.show("Tower codex", origin);
+    this.card.classList.add("codex-workshop");
+    towerCodex(this.content);
   }
   private attempt(action: () => void, render?: () => void) {
     try {
@@ -208,8 +224,8 @@ export class Workshop {
         "p",
         "muted",
         d.dividesBullets
-          ? `Base ${CLASSES[d.kind].damage} + first digit, shared across the right digit’s bullets. First-digit limit: ${this.game.damageInputCap}.`
-          : `Base ${CLASSES[d.kind].damage} + equation bonus. Damage input limit: ${this.game.damageInputCap}. Upgrade the limit at the kingdom.`,
+          ? `Base ${CLASSES[d.kind].damage} + first digit, capped at ${d.damageCap}, shared across the right digit’s bullets.`
+          : `Base ${CLASSES[d.kind].damage} + equation bonus, capped at ${d.damageCap}. Larger results use the cap.`,
       ),
     );
     const grid = el("div", "expression-grid");
@@ -303,7 +319,7 @@ export class Workshop {
       );
     if (d.slowsOnHit)
       this.content.append(
-        el("p", "muted", "Hits slow by 15% for 4 seconds; stacks cap at 75%."),
+        el("p", "muted", "Hits slow by 1% for 4 seconds; stacks cap at 5%."),
       );
     const error = this.game.gridError(d);
     this.content.append(
@@ -376,165 +392,106 @@ export class Workshop {
     this.renderKingdom();
   }
   private renderKingdom() {
+    this.isKingdomPreview = true;
+    this.card.classList.add("kingdom-workshop");
     this.content.replaceChildren();
+    const g = this.game;
     this.content.append(
-      stat(
-        "base",
-        "Kingdom health",
-        `${Math.ceil(this.game.combat.baseHealth)}/100`,
-      ),
+      stat("base", "Kingdom HP", `${Math.ceil(g.combat.baseHealth)}/100`),
     );
-    const card = el("section", "upgrade-card");
-    card.append(
-      el("h3", "", "Increase damage input"),
-      el(
-        "p",
-        "muted",
-        "Applies to all current and future towers. Every level raises the permitted equation addition by 10.",
-      ),
-      el(
-        "strong",
+    const cards = el("div", "kingdom-upgrades");
+    const card = (
+      title: string,
+      description: string,
+      label: string,
+      cost: number | null,
+      action: () => void,
+    ) => {
+      const section = el("section", "upgrade-card");
+      section.append(el("h3", "", title), el("p", "muted", description));
+      const b = button(
+        cost === null ? "Fully upgraded" : `${label} · ${cost} Energy`,
+        () => this.attempt(action, () => this.renderKingdom()),
+        "primary",
+      );
+      b.disabled =
+        cost === null || g.energy < (cost ?? Infinity) || g.outcome === "lost";
+      section.append(b);
+      cards.append(section);
+    };
+    card(
+      "Damage caps",
+      `Boost every class cap by 10. Current Rapid ${20 + g.damageInputRank * 10 + g.research.rank("math") * 2}, Balanced ${g.damageInputCap}, Heavy ${60 + g.damageInputRank * 10 + g.research.rank("math") * 2}. Equations clamp at the cap instead of failing.`,
+      "Increase damage caps",
+      g.upgradeCost,
+      () => g.upgradeDamageInput(),
+    );
+    card(
+      "Tower capacity",
+      `${g.combat.digits.length}/${g.towerLimit} deployed. Add one space.`,
+      "Expand team",
+      g.towerLimitCost,
+      () => g.upgradeTowerLimit(),
+    );
+    card(
+      "Ricochet rounds",
+      "Rank I: 5% / one extra enemy. II: 10% / two. III: 15% / three. Closest unhit target within 224 units.",
+      "Upgrade ricochet",
+      g.ricochetCost,
+      () => g.upgradeRicochet(),
+    );
+    card(
+      "Automated launchers",
+      "Launch an AOE bomb at the furthest enemy. Rank II also targets the closest enemy.",
+      "Install launcher",
+      g.launcherCost,
+      () => g.upgradeLauncher(),
+    );
+    card(
+      "Kingdom healing",
+      `Rank ${g.kingdomHealingRank}/5 · ${Math.round(KINGDOM_HEALING.fractions[g.kingdomHealingRank] * 100)}% end-wave healing. Radius 200 inner / 400 outer. All outer buffs operate at 75% strength.`,
+      "Upgrade healing",
+      g.kingdomHealingCost,
+      () => g.upgradeKingdomHealing(),
+    );
+    const walls = el("section", "upgrade-card"),
+      select = el("select");
+    select.setAttribute("aria-label", "Wall tier");
+    for (let i = 0; i <= g.wallTier; i++) {
+      const o = el(
+        "option",
         "",
-        `${this.game.damageInputCap} → ${this.game.damageInputCap + 10}`,
-      ),
-    );
-    const buy = button(
-      `Upgrade damage input · ${this.game.damageInputCap} → ${this.game.damageInputCap + 10} · ${this.game.upgradeCost} Energy`,
-      () =>
-        this.confirm(
-          `Spend ${this.game.upgradeCost} Energy to increase every tower’s damage input limit by 10?`,
-          () => this.game.upgradeDamageInput(),
-          () => this.renderKingdom(),
-        ),
+        `${WALL.health[i]} HP · ${WALL.costs[i]} Energy`,
+      );
+      o.value = String(i);
+      select.append(o);
+    }
+    const place = button(
+      "Place wall",
+      () => {
+        const tier = Number(select.value);
+        this.dismiss();
+        this.placeWall(tier);
+      },
       "primary",
     );
-    buy.classList.add("damage-input-upgrade");
-    buy.disabled =
-      this.game.energy < this.game.upgradeCost || this.game.outcome === "lost";
-    card.append(buy);
-    const capacity = el("section", "upgrade-card");
-    capacity.append(
-      el("h3", "", "Tower limit"),
-      el(
-        "p",
-        "muted",
-        `All unit classes count towards the team limit. Each upgrade adds 1 space. ${this.game.combat.digits.length} deployed · ${this.game.towerLimit} → ${this.game.towerLimit + 1} maximum.`,
-      ),
-    );
-    const expand = button(
-      `Expand team · ${this.game.towerLimitCost} Energy`,
-      () =>
-        this.confirm(
-          `Spend ${this.game.towerLimitCost} Energy for 1 more tower space?`,
-          () => this.game.upgradeTowerLimit(),
-          () => this.renderKingdom(),
-        ),
-      "primary",
-    );
-    expand.disabled =
-      this.game.energy < this.game.towerLimitCost ||
-      this.game.outcome === "lost";
-    capacity.append(expand);
-    const ricochet = el("section", "upgrade-card");
-    ricochet.append(
-      el("h3", "", "Ricochet rounds"),
-      el(
-        "p",
-        "muted",
-        "Bullets bounce to the closest unhit enemy within four tower widths (224 world units). Rank I: one bounce at 25% damage. Rank II: two bounces at 50% damage per jump. Armour still applies; ice and melee do not ricochet.",
-      ),
-    );
-    const cost = this.game.ricochetCost;
-    const bounce = button(
-      cost === null ? "Ricochet complete" : `Upgrade ricochet · ${cost} Energy`,
-      () =>
-        this.confirm(
-          `Spend ${cost} Energy for the next ricochet upgrade?`,
-          () => this.game.upgradeRicochet(),
-          () => this.renderKingdom(),
-        ),
-      "primary",
-    );
-    bounce.disabled =
-      cost === null ||
-      this.game.energy < (cost ?? Infinity) ||
-      this.game.outcome === "lost";
-    ricochet.append(bounce);
-    this.content.append(ricochet);
-    const launcher = el("section", "upgrade-card");
-    launcher.append(
-      el("h3", "", "Automated launcher"),
-      el(
-        "p",
-        "muted",
-        `Every ${LAUNCHER.interval}s, launch a large ${LAUNCHER.radius}-radius bomb for ${LAUNCHER.damage} area damage at the enemy furthest from the kingdom. Rank 2 adds a second bomb at the closest enemy. Impacts lock onto the selected location. Installed: ${this.game.combat.launcherRank}/2.`,
-      ),
-    );
-    const launcherCost = this.game.launcherCost;
-    const install = button(
-      launcherCost === null
-        ? "Launchers complete"
-        : `Install launcher · ${launcherCost} Energy`,
-      () =>
-        this.confirm(
-          `Spend ${launcherCost} Energy to install the next launcher?`,
-          () => this.game.upgradeLauncher(),
-          () => this.renderKingdom(),
-        ),
-      "primary",
-    );
-    install.disabled =
-      launcherCost === null ||
-      this.game.energy < (launcherCost ?? Infinity) ||
-      this.game.outcome === "lost";
-    launcher.append(install);
-    const walls = el("section", "upgrade-card");
+    const sync = () =>
+      (place.disabled =
+        g.energy < WALL.costs[Number(select.value)] || g.outcome === "lost");
+    select.onchange = sync;
+    sync();
     walls.append(
       el("h3", "", "Defensive walls"),
       el(
         "p",
         "muted",
-        "Three blocks form one wall with shared health. Rotate freely before placing. Enemies strike walls obstructing their route; friendly towers navigate around them. The Healing Paradise research branch unlocks stronger tiers up to 800 HP.",
+        "Rotate three blocks before placing. Wall research upgrades existing walls, preserving damage already taken.",
       ),
+      select,
+      place,
     );
-    const tier = el("select");
-    tier.setAttribute("aria-label", "Wall tier");
-    for (let i = 0; i <= this.game.wallTier; i++) {
-      const option = el(
-        "option",
-        "",
-        `${WALL.health[i]} HP · ${WALL.costs[i]} Energy`,
-      );
-      option.value = String(i);
-      tier.append(option);
-    }
-    const wallBuy = button(
-      "Place wall",
-      () => {
-        const selected = Number(tier.value);
-        this.dismiss();
-        this.placeWall(selected);
-      },
-      "primary",
-    );
-    const syncWall = () => {
-      wallBuy.disabled =
-        this.game.energy < WALL.costs[Number(tier.value)] ||
-        this.game.outcome === "lost";
-    };
-    tier.onchange = syncWall;
-    syncWall();
-    walls.append(tier, wallBuy);
-    this.content.append(launcher, walls);
-    this.content.append(capacity);
-    this.content.append(
-      card,
-      el(
-        "p",
-        "kingdom-description",
-        `Kingdom support radius: ${SUPPORT.kingdomInner} inner / ${SUPPORT.kingdomOuter} outer. At every wave’s end, towers receive 15% max-HP healing inside and 11.25% in the extended area (75% strength). Outside 400 receives no kingdom healing. Damage-input upgrades remain global.`,
-      ),
-    );
+    cards.append(walls);
+    this.content.append(cards);
   }
   private purchase(button: HTMLButtonElement, action: () => void) {
     if (performance.now() < this.purchaseUntil) return;
@@ -560,89 +517,41 @@ export class Workshop {
     this.renderExperienceShop();
   }
   private renderExperienceShop() {
+    const g = this.game;
+    this.card.classList.add("shop-workshop");
     this.content.replaceChildren();
-    this.content.append(
-      stat("experience", "Experience", String(this.game.experience)),
-      el(
-        "p",
-        "muted",
-        "Buy T1–T4 number lootboxes for random numbers in their listed range. Bonus symbols can be any symbol, including locked ones; research is still needed to equip them.",
-      ),
+    const top = el("div", "shop-toolbar"),
+      tabs = el("nav", "calculator-tabs");
+    top.append(
+      stat("experience", "Experience", String(Number(g.experience.toFixed(2)))),
     );
-    const ability = el("section", "upgrade-card");
-    ability.append(
-      el("h3", "", "Abilities"),
-      el(
-        "p",
-        "muted",
-        "Unlock Numerical Surge for this expedition: all shooters fire 1.8× faster for 6 seconds. Reusable with a 25-second cooldown; retained in wave checkpoints.",
-      ),
-    );
-    const unlock = button(
-      this.game.surgeUnlocked
-        ? "Surge unlocked"
-        : "Unlock Numerical Surge · 200 XP",
-      () =>
-        this.confirm(
-          "Spend 200 XP to unlock Numerical Surge for this expedition?",
-          () => this.game.buySurge(),
-          () => this.renderExperienceShop(),
-        ),
-      "primary",
-    );
-    unlock.disabled =
-      this.game.surgeUnlocked ||
-      this.game.experience < 200 ||
-      this.game.outcome === "lost";
-    ability.append(unlock);
-    this.content.append(ability);
-    if (this.shopResult) {
-      const notice = el("p", "shop-result", this.shopResult);
-      notice.setAttribute("role", "status");
-      this.content.append(notice);
-    }
-    const boxes = el("section", "number-box-shop");
-    for (const box of NUMBER_BOXES) {
-      const card = el("section", "upgrade-card");
-      const cost = this.game.numberBoxCost(box.tier);
-      card.append(
-        el("h3", "", `T${box.tier} number lootbox`),
-        el(
-          "p",
-          "muted",
-          `One random number ${box.min}–${box.max} · ${(box.symbolChance * 100).toFixed(1)}% chance of one extra random symbol.`,
+    for (const [id, label] of [
+      ["numbers", "Number boxes"],
+      ["symbols", "Symbol packs"],
+      ["supplies", "Supplies & RP"],
+    ])
+      tabs.append(
+        button(
+          label,
+          () => {
+            this.shopTab = id;
+            this.renderExperienceShop();
+          },
+          this.shopTab === id ? "selected" : "",
         ),
       );
-      const buy = button(
-        `Buy T${box.tier} box · ${cost} XP`,
-        () =>
-          this.purchase(buy, () => {
-            const prize = this.game.buyNumberBox(box.tier);
-            this.shopResult = `T${box.tier} opened · number ${prize.number}${prize.symbol ? ` + bonus ${prize.symbol} symbol` : ""}`;
-          }),
-        "primary",
-      );
-      buy.disabled =
-        this.game.experience < cost ||
-        this.game.outcome === "lost" ||
-        performance.now() < this.purchaseUntil;
-      card.append(buy);
-      boxes.append(card);
-    }
-    const market = el("div", "tile-market-layout");
-    const stock = el("section", "tile-market-stock");
-    const inventory = el("aside", "shop-inventory");
+    top.append(tabs);
+    this.content.append(top);
+    const market = el("div", "tile-market-layout"),
+      stock = el("section", "tile-market-stock"),
+      inventory = el("aside", "shop-inventory");
     inventory.setAttribute("aria-label", "Available inventory");
     inventory.append(
       el("h3", "", "Your inventory"),
-      el(
-        "small",
-        "muted",
-        "Available tiles · equipped and safe tiles stay reserved",
-      ),
+      el("small", "muted", "Available bag tiles"),
     );
     const list = el("div", "shop-inventory-tiles");
-    for (const [key, count] of Object.entries(this.game.tiles.bag)) {
+    for (const [key, count] of Object.entries(g.tiles.bag)) {
       const tile = readTile(key);
       if (tile !== null && count > 0)
         list.append(
@@ -654,35 +563,99 @@ export class Workshop {
         );
     }
     if (!list.childElementCount)
-      list.append(el("p", "muted", "No available tiles yet."));
+      list.append(el("p", "muted", "No available tiles."));
     inventory.append(
       list,
       el(
         "p",
         "muted",
-        `Surge: ${this.game.surgeUnlocked ? "unlocked" : "not purchased"}`,
+        g.energyBottleRemaining > 0
+          ? `Energy ×1.1 · ${Math.ceil(g.energyBottleRemaining)}s remaining`
+          : "No Energy Bottle active",
       ),
     );
-    stock.append(boxes);
+    const products = el("div", "shop-products");
+    const product = (
+      name: string,
+      description: string,
+      cost: number,
+      action: () => void,
+      disabled = false,
+    ) => {
+      const c = el("section", "upgrade-card");
+      const buy = button(
+        `Buy ${name} · ${cost} XP`,
+        () => this.purchase(buy, action),
+        "primary",
+      );
+      buy.disabled =
+        disabled ||
+        g.experience < cost ||
+        g.outcome === "lost" ||
+        performance.now() < this.purchaseUntil;
+      c.append(el("h3", "", name), el("p", "muted", description), buy);
+      products.append(c);
+    };
+    if (this.shopTab === "numbers")
+      for (const box of NUMBER_BOXES)
+        product(
+          `T${box.tier} box`,
+          `One number ${box.min}–${box.max}. ${(box.symbolChance * 100).toFixed(1)}% bonus symbol chance.`,
+          g.numberBoxCost(box.tier),
+          () => {
+            const p = g.buyNumberBox(box.tier);
+            this.shopResult = `T${box.tier} opened · ${p.number}${p.symbol ? " + " + p.symbol : ""}`;
+          },
+        );
+    else if (this.shopTab === "symbols")
+      for (const pack of SYMBOL_PACKS)
+        product(
+          pack.name,
+          `${pack.tier === 1 ? 1 : 3} symbol${pack.tier === 1 ? "" : "s"}. ${pack.basic * 100}% +/− · ${(pack.advanced * 100).toFixed(2)}% ×/÷${pack.exponent ? " · " + (pack.exponent * 100).toFixed(2) + "% ^" : ""}. Research still required to equip locked symbols.`,
+          pack.cost,
+          () => {
+            this.shopResult = `${pack.name}: ${g.buySymbolPack(pack.tier).join(" · ")}`;
+          },
+        );
+    else {
+      product(
+        "Energy Bottle",
+        "All Energy received ×1.1 for five active-game minutes. Pausing stops the timer.",
+        ENERGY_BOTTLE.cost,
+        () => {
+          g.buyEnergyBottle();
+          this.shopResult = "Energy Bottle active · 5:00";
+        },
+        g.energyBottleRemaining > 0,
+      );
+      product(
+        "Research Point",
+        "Receive one RP immediately.",
+        RESEARCH_GEMS.price,
+        () => {
+          g.buyResearchPoint();
+          this.shopResult = "+1 Research Point";
+        },
+      );
+      product(
+        "Numerical Surge",
+        "Unlock reusable 1.8× fire rate for 6s; 25s cooldown.",
+        200,
+        () => {
+          g.buySurge();
+          this.shopResult = "Numerical Surge unlocked";
+        },
+        g.surgeUnlocked,
+      );
+    }
+    stock.append(products);
+    if (this.shopResult) {
+      const notice = el("p", "shop-result", this.shopResult);
+      notice.setAttribute("role", "status");
+      stock.append(notice);
+    }
     market.append(stock, inventory);
     this.content.append(market);
-    const symbols = el("section", "upgrade-card");
-    symbols.append(el("h3", "", "Symbol tiles"));
-    for (const symbol of ["+", "−", "×", "÷", "^"] as const) {
-      const cost = EXPERIENCE_SHOP.symbolCost(symbol),
-        b = button(`${symbol} · ${cost} XP`, () =>
-          this.purchase(b, () => {
-            this.game.buyTile(symbol);
-            this.shopResult = `Purchased ${symbol} symbol`;
-          }),
-        );
-      b.disabled =
-        this.game.experience < cost ||
-        this.game.outcome === "lost" ||
-        performance.now() < this.purchaseUntil;
-      symbols.append(b);
-    }
-    stock.append(symbols);
   }
   openResearch(origin?: DOMRect) {
     this.show("Research Points · discoveries", origin);
@@ -694,10 +667,12 @@ export class Workshop {
   }
   openCalculator(origin?: DOMRect) {
     this.show("Calculator · tile laboratory", origin);
+    this.card.classList.add("calculator-workshop");
     this.content.append(new CalculatorView(this.game).root);
   }
   openInventory(origin?: DOMRect) {
     this.show("Your inventory", origin);
+    this.card.classList.add("inventory-workshop");
     this.renderInventory();
   }
   private renderInventory() {

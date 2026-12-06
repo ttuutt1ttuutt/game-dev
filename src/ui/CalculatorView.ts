@@ -1,13 +1,13 @@
 import type { GameSession } from "../systems/GameSession";
-import type { CalculationMode } from "../systems/CalculatorSystem";
+import type { CalculationMode, CalcIndex } from "../systems/CalculatorSystem";
 import { readTile, tileKey, type Tile } from "../systems/TileSystem";
 import { button, el, stat } from "./elements";
 const MIME = "application/x-digit-frontier-calculator";
-type Drag = { source: "bag" | "slot"; tile: Tile; index?: 0 | 1 | 2 };
+type Drag = { source: "bag" | "slot"; tile: Tile; index?: CalcIndex };
 export class CalculatorView {
   readonly root = el("section", "calculator-view");
   private mode: CalculationMode = "merge";
-  private active: 0 | 1 | 2 = 0;
+  private active: CalcIndex = 0;
   private part = 1;
   constructor(private game: GameSession) {
     this.render();
@@ -21,7 +21,7 @@ export class CalculatorView {
       this.root.append(el("p", "error action-error", (e as Error).message));
     }
   }
-  private draggable(node: HTMLElement, data: Drag) {
+  private drag(node: HTMLElement, data: Drag) {
     node.draggable = true;
     node.ondragstart = (e) => {
       e.dataTransfer?.setData(MIME, JSON.stringify(data));
@@ -41,78 +41,64 @@ export class CalculatorView {
       e.stopPropagation();
       node.classList.remove("drag-over");
       this.attempt(() => {
-        const d = JSON.parse(
-          e.dataTransfer?.getData(MIME) ?? "null",
-        ) as Drag | null;
+        const d = JSON.parse(e.dataTransfer?.getData(MIME) ?? "null") as Drag;
         if (
           !d ||
           !["bag", "slot"].includes(d.source) ||
-          readTile(tileKey(d.tile)) === null
+          readTile(tileKey(d.tile)) === null ||
+          (d.source === "slot" &&
+            (![0, 1, 2, 3, 4].includes(d.index!) ||
+              this.game.calculator.grid[d.index!] !== d.tile))
         )
-          throw new Error("Drag an available calculator tile.");
-        if (
-          d.source === "slot" &&
-          (![0, 1, 2].includes(d.index as number) ||
-            this.game.calculator.grid[d.index!] !== d.tile)
-        )
-          throw new Error("That slot has changed.");
+          throw new Error("Drag an available tile.");
         action(d);
       });
     };
   }
   private render() {
+    const g = this.game,
+      calc = g.calculator;
     this.root.replaceChildren();
-    const calc = this.game.calculator;
-    const modes = el("nav", "calculator-tabs");
-    modes.append(
-      button(
-        "Merge tiles",
-        () => {
-          this.mode = "merge";
-          this.render();
-        },
-        this.mode === "merge" ? "selected" : "",
-      ),
-      button(
-        "Split with minus",
-        () => {
-          this.mode = "split";
-          calc.remove(2);
-          this.render();
-        },
-        this.mode === "split" ? "selected" : "",
-      ),
-    );
+    const tabs = el("nav", "calculator-tabs");
+    for (const [mode, label] of [
+      ["merge", "Merge tiles"],
+      ["split", "Split with minus"],
+      ["salvage", "Salvage tiles"],
+    ] as const)
+      tabs.append(
+        button(
+          label,
+          () => {
+            this.mode = mode;
+            this.active = 0;
+            if (mode === "salvage") calc.remove(1);
+            if (mode !== "merge")
+              for (const i of [2, 3, 4] as const) calc.remove(i);
+            this.render();
+          },
+          this.mode === mode ? "selected" : "",
+        ),
+      );
     this.root.append(
-      modes,
+      tabs,
       el(
         "p",
         "muted",
         this.mode === "merge"
-          ? "Use two number tiles and a reusable symbol to create one final number tile."
-          : "Splitting is available by default. Subtract a value to split one number into the remainder and the subtracted value. For example, 7 − 3 yields 4 and 3.",
+          ? "Build a three- or five-tile expression. Multiplication/division come before addition/subtraction."
+          : "split" === this.mode
+            ? "Split N − K into two number tiles: N − K and K."
+            : "Consume a number tile for 2 Energy and 2 XP per digit value.",
       ),
     );
-    const grid = el("div", "expression-grid");
-    for (const index of [0, 1, 2] as const) {
-      if (this.mode === "split" && index === 2) {
-        const select = el("select", "split-part");
-        select.setAttribute("aria-label", "Subtract value");
-        const n = calc.grid[0] ?? 2;
-        this.part = Math.min(this.part, Math.max(1, n - 1));
-        for (let k = 1; k < n; k++) {
-          const option = el("option", "", String(k));
-          option.value = String(k);
-          select.append(option);
-        }
-        select.value = String(this.part);
-        select.onchange = () => {
-          this.part = Number(select.value);
-          this.render();
-        };
-        grid.append(select);
-        continue;
-      }
+    const grid = el("div", `expression-grid calculator-grid mode-${this.mode}`);
+    const indices: CalcIndex[] =
+      this.mode === "merge"
+        ? [0, 1, 2, 3, 4]
+        : this.mode === "split"
+          ? [0, 1]
+          : [0];
+    for (const index of indices) {
       const tile = calc.grid[index],
         wrap = el("div", "slot-wrap"),
         b = button(
@@ -121,24 +107,29 @@ export class CalculatorView {
             this.active = index;
             this.render();
           },
-          `expression-slot ${this.active === index ? "selected" : ""}`,
+          `expression-slot ${index === this.active ? "selected" : ""}`,
         );
       b.setAttribute(
         "aria-label",
-        `Calculator ${index === 1 ? "symbol" : index === 0 ? "left number" : "right number"} slot`,
+        `Calculator ${index % 2 ? "symbol " + (index + 1) / 2 : "number " + (index / 2 + 1)} slot`,
       );
+      b.setAttribute("aria-pressed", String(index === this.active));
       b.append(
-        el("small", "", index === 1 ? "SYMBOL" : "NUMBER"),
-        el("strong", "", tile === null ? "—" : String(tile)),
+        el(
+          "small",
+          "",
+          `${index % 2 ? "SYMBOL" : "NUMBER"} ${index % 2 ? (index + 1) / 2 : index / 2 + 1}`,
+        ),
+        el("strong", "", tile == null ? "—" : String(tile)),
       );
-      if (tile !== null) this.draggable(b, { source: "slot", tile, index });
-      this.drop(b, (data) => {
-        if (data.source === "slot") calc.move(data.index!, index);
-        else calc.set(index, data.tile);
+      if (tile != null) this.drag(b, { source: "slot", index, tile });
+      this.drop(b, (d) => {
+        if (d.source === "slot") calc.move(d.index!, index);
+        else calc.set(index, d.tile);
         this.active = index;
       });
       wrap.append(b);
-      if (tile !== null)
+      if (tile != null)
         wrap.append(
           button(
             "×",
@@ -148,106 +139,119 @@ export class CalculatorView {
         );
       grid.append(wrap);
     }
-    const result = el("output", "expression-result");
-    result.setAttribute("aria-label", "Calculator result");
-    let preview: ReturnType<typeof calc.preview> | null = null,
+    if (this.mode === "split") {
+      const select = el("select", "split-part"),
+        n = calc.grid[0] ?? 2;
+      select.setAttribute("aria-label", "Subtract value");
+      this.part = Math.min(this.part, Math.max(1, n - 1));
+      for (let i = 1; i < n; i++) {
+        const o = el("option", "", String(i));
+        o.value = String(i);
+        select.append(o);
+      }
+      select.value = String(this.part);
+      select.onchange = () => {
+        this.part = Number(select.value);
+        this.render();
+      };
+      grid.append(select);
+    }
+    let preview: ReturnType<typeof calc.preview> | undefined,
       error = "";
     try {
       preview = calc.preview(this.mode, this.part);
     } catch (e) {
       error = (e as Error).message;
     }
-    result.append(
-      el("small", "", "FINAL TILE"),
-      el("strong", "", preview ? preview.outputs.join(" + ") : ""),
-    );
-    grid.append(result);
-    this.root.append(grid);
-    if (!preview) this.root.append(el("p", "muted", error));
-    const bag = el("div", "tile-bag");
-    for (const [key, count] of Object.entries(this.game.tiles.bag)) {
-      if (count <= 0) continue;
-      const tile = readTile(key);
-      if (tile === null) continue;
-      const b = button(
+    const output = el("output", "expression-result");
+    output.setAttribute("aria-label", "Calculator result");
+    output.append(
+      el("small", "", this.mode === "salvage" ? "SALVAGE" : "FINAL TILE"),
+      el(
+        "strong",
         "",
-        () =>
-          this.attempt(() => {
-            const index =
-              typeof tile === "string"
-                ? 1
-                : this.active === 2 && this.mode === "merge"
-                  ? 2
-                  : 0;
-            calc.set(index, tile);
-            this.active = index === 0 ? 1 : index === 1 ? 2 : 0;
-          }),
-        `tile ${typeof tile === "string" ? "symbol-tile" : ""}`,
-      );
-      this.draggable(b, { source: "bag", tile });
-      b.setAttribute("aria-label", `Calculator tile ${tile}, ${count} owned`);
-      b.append(el("strong", "", String(tile)), el("small", "", `×${count}`));
-      bag.append(b);
-    }
-    const returns = el("section", "tile-return-zone");
-    returns.setAttribute("aria-label", "Calculator tile inventory");
-    this.drop(returns, (data) => {
-      if (data.source === "slot") calc.remove(data.index!);
-    });
-    returns.append(
-      el("h3", "", "Your available tiles · drag slotted tiles here to return"),
-      bag,
+        preview
+          ? this.mode === "salvage"
+            ? `+${preview.reward} XP`
+            : preview.outputs.join(" & ")
+          : "",
+      ),
     );
-    this.root.append(returns);
+    grid.append(output);
+    this.root.append(grid);
+    if (error) this.root.append(el("p", "calculator-hint muted", error));
+    const actions = el("div", "calculator-actions");
     const apply = button(
-      this.mode === "merge" ? "Create final tile" : "Split number tile",
-      () => {
-        const box = el("div", "review-box");
-        this.root.querySelector(".review-box")?.remove();
-        box.append(
-          el(
-            "p",
-            "",
-            this.mode === "merge"
-              ? "Consume both numbers and pay the shown costs? The symbol stays in its slot."
-              : "Consume the original number and pay the shown costs? The minus symbol stays in its slot.",
-          ),
-          button(
-            "Confirm calculation",
-            () => this.attempt(() => calc.execute(this.mode, this.part)),
-            "primary",
-          ),
-        );
-        this.root.append(box);
-      },
+      this.mode === "merge"
+        ? "Create final tile"
+        : this.mode === "split"
+          ? "Split number tile"
+          : "Salvage number tile",
+      () => this.attempt(() => calc.execute(this.mode, this.part)),
       "primary",
     );
     apply.disabled =
       !preview ||
-      this.game.energy < (preview?.energy ?? Infinity) ||
-      this.game.experience < (preview?.experience ?? Infinity) ||
-      this.game.outcome === "lost";
-    const actions = el("div", "calculator-actions");
+      g.energy < (preview?.energy ?? Infinity) ||
+      g.experience < (preview?.experience ?? Infinity) ||
+      g.outcome === "lost";
     actions.append(
       apply,
       stat(
         "energy",
-        "Energy cost / owned",
-        `${preview?.energy ?? "—"} / ${this.game.energy}`,
+        this.mode === "salvage" ? "Energy received" : "Energy cost / owned",
+        this.mode === "salvage"
+          ? String(
+              (preview?.reward ?? 0) * (g.energyBottleRemaining > 0 ? 1.1 : 1),
+            )
+          : `${preview?.energy ?? "—"} / ${g.energy}`,
       ),
       stat(
         "experience",
-        "XP cost / owned",
-        `${preview?.experience ?? "—"} / ${this.game.experience}`,
+        this.mode === "salvage" ? "XP received" : "XP cost / owned",
+        this.mode === "salvage"
+          ? String(preview?.reward ?? 0)
+          : `${preview?.experience ?? "—"} / ${g.experience}`,
       ),
     );
-    this.root.append(
-      actions,
-      el(
-        "p",
-        "muted",
-        "Only whole, positive final tiles from 1 to 50 can be created. Costs scale with operand values, result and operation tier.",
-      ),
+    this.root.append(actions);
+    const inventory = el("section", "tile-return-zone");
+    inventory.setAttribute("aria-label", "Calculator tile inventory");
+    inventory.append(
+      el("h3", "", "Available tiles · drag a slot here to return it"),
     );
+    this.drop(inventory, (d) => {
+      if (d.source === "slot") calc.remove(d.index!);
+    });
+    const bag = el("div", "tile-bag");
+    for (const [key, count] of Object.entries(g.tiles.bag)) {
+      const tile = readTile(key);
+      if (tile === null || count <= 0) continue;
+      const b = button(
+        "",
+        () =>
+          this.attempt(() => {
+            const matches = indices.filter(
+              (i) => Boolean(i % 2) === (typeof tile === "string"),
+            );
+            if (!matches.length)
+              throw new Error("Select a number tile for salvage.");
+            const index = matches.includes(this.active)
+              ? this.active
+              : (matches.find((i) => calc.grid[i] == null) ?? matches[0]);
+            calc.set(index, tile);
+            this.active = ((index + 1) % 5) as CalcIndex;
+          }),
+        `tile ${typeof tile === "string" ? "symbol-tile" : ""}`,
+      );
+      b.setAttribute("aria-label", `Calculator tile ${tile}, ${count} owned`);
+      b.append(el("strong", "", String(tile)), el("small", "", `×${count}`));
+      this.drag(b, { source: "bag", tile });
+      bag.append(b);
+    }
+    if (!bag.childElementCount)
+      bag.append(el("p", "muted", "No available tiles."));
+    inventory.append(bag);
+    this.root.append(inventory);
   }
 }

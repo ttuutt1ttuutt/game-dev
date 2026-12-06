@@ -63,6 +63,7 @@ test("end-wave healing uses full inner strength, 75 percent outer, and no suppor
     );
   for (const d of [inner, outer, far]) d.health = 10;
   c.digits = [inner, outer, far];
+  support.kingdomHeal = 0.15;
   support.endWave(c);
   assert.equal(inner.health, 38.5);
   assert.ok(Math.abs(outer.health - 31.375) < 1e-9);

@@ -9,10 +9,10 @@ export const CLASSES = {
     interval: 1,
     range: 46,
     pierce: 0,
-    speed: 85,
+    speed: 115,
     pickup: 36,
     description:
-      "Melee: 4 damage. Click trees to approach and cut (30 HP): 4 Energy per slice, 2–4 XP per tree. Regrows in 120s.",
+      "Melee: 4 damage. Click trees to approach and cut (30 HP): 4 Energy per slice, 1–2 XP per tree. Regrows in 120s.",
   },
   balanced: {
     name: "Balanced",
@@ -92,8 +92,8 @@ export const CLASSES = {
     cost: 200,
     health: 210,
     damage: 2,
-    interval: 3.5,
-    range: 125,
+    interval: 2.4,
+    range: 165,
     pierce: 0,
     speed: 65,
     pickup: 36,
@@ -123,17 +123,18 @@ const enemy = (
   data: Partial<EnemySpec> &
     Pick<EnemySpec, "name" | "health" | "speed" | "color">,
 ): EnemySpec => ({
-  armor: 0,
-  damage: 8,
   attackInterval: 1.35,
-  attackRange: 34,
   boss: false,
   auraRadius: 0,
   auraSpeed: 1,
   auraDamage: 1,
   splash: 0,
   ...data,
-  health: Math.round(Math.round(data.health * 0.7) * 1.1),
+  health: Math.round(Math.round(Math.round(data.health * 0.7) * 1.1) * 1.5),
+  damage: (data.damage ?? 8) * 1.5,
+  speed: data.speed * 1.5,
+  armor: (data.armor ?? 0) * 1.5,
+  attackRange: (data.attackRange ?? 34) * 1.5,
   reward: Math.round((data.reward ?? 12) * 0.9),
   radius: (data.radius ?? 12) * 0.9,
 });
@@ -278,7 +279,7 @@ export const ENEMIES = {
 export type EnemyKind = keyof typeof ENEMIES;
 export const enemyTier = (level: number) =>
   Math.min(10, Math.max(1, Math.ceil(level / 10)));
-export const tierScale = (tier: number) => 1 + (tier - 1) * 0.25;
+export const tierScale = (tier: number) => 1.5 ** (tier - 1);
 export interface Wave {
   tier: number;
   level: number;
@@ -343,9 +344,9 @@ export function createWave(level: number): Wave {
 }
 export const LOOT = {
   experienceChance: 0.5,
-  numberChance: 0.04,
-  symbolChance: 0.005,
-  advancedSymbolChance: 0.0001,
+  numberChance: 0.0025,
+  symbolChance: 0.0003125,
+  advancedSymbolChance: 0.00000625,
   uncommonNumberChance: 0.02,
 };
 export const EXPERIENCE_SHOP = {
@@ -412,15 +413,69 @@ export const WALL = {
 };
 
 export const RICOCHET = {
-  costs: [500, 2500],
+  costs: [500, 2500, 7500],
   radius: 224,
-  fractions: [0, 0.25, 0.5],
-  targets: [0, 1, 2],
+  fractions: [0, 0.05, 0.1, 0.15],
+  targets: [0, 1, 2, 3],
 };
 
 export const NUMBER_BOXES = [
-  { tier: 1, min: 1, max: 5, cost: 15, symbolChance: 0.004 },
-  { tier: 2, min: 6, max: 10, cost: 35, symbolChance: 0.006 },
-  { tier: 3, min: 11, max: 15, cost: 65, symbolChance: 0.008 },
-  { tier: 4, min: 16, max: 20, cost: 100, symbolChance: 0.01 },
+  { tier: 1, min: 1, max: 5, cost: 35, symbolChance: 0.004 },
+  { tier: 2, min: 6, max: 10, cost: 100, symbolChance: 0.006 },
+  { tier: 3, min: 11, max: 15, cost: 280, symbolChance: 0.008 },
+  { tier: 4, min: 16, max: 20, cost: 620, symbolChance: 0.01 },
 ] as const;
+
+export const DAMAGE_CAPS: Record<DigitClass, number> = {
+  rapid: 20,
+  balanced: 40,
+  heavy: 60,
+  lumberjack: 25,
+  ice: 30,
+  collector: 0,
+  healer: 0,
+};
+export const KINGDOM_HEALING = {
+  costs: [500, 2000, 5000, 12000, 25000],
+  fractions: [0, 0.06, 0.12, 0.18, 0.24, 0.3],
+};
+export const ENERGY_BOTTLE = { cost: 250, duration: 300, multiplier: 1.1 };
+export const RESEARCH_GEMS = { chance: 0.0001, price: 2000 };
+export const SYMBOL_PACKS = [
+  {
+    tier: 1,
+    name: "Beginner symbol pack",
+    cost: 100,
+    basic: 0.998,
+    advanced: 0.002,
+    exponent: 0,
+  },
+  {
+    tier: 2,
+    name: "Advanced symbol pack",
+    cost: 400,
+    basic: 0.75,
+    advanced: 0.2492,
+    exponent: 0.0008,
+  },
+  {
+    tier: 3,
+    name: "Elite symbol pack",
+    cost: 1000,
+    basic: 0.25,
+    advanced: 0.5,
+    exponent: 0.25,
+  },
+] as const;
+export const CAMP = { chance: 0.0005, troops: 5 };
+export function attackSpeedLabel(interval: number) {
+  return interval >= 2.5
+    ? "Very slow"
+    : interval >= 1.3
+      ? "Slow"
+      : interval >= 0.7
+        ? "Moderate"
+        : interval >= 0.4
+          ? "Fast"
+          : "Very fast";
+}

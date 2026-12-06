@@ -1,5 +1,5 @@
 import { WORLD, type Point } from "../data/balance";
-import { LOOT } from "../data/campaign";
+import { LOOT, RESEARCH_GEMS } from "../data/campaign";
 import type { Tile, SymbolTile } from "./TileSystem";
 export type BoxContents = {
   numbers: number[];
@@ -23,6 +23,7 @@ export type Loot =
       tile: Tile;
       availableIn?: number;
     }
+  | { id: number; x: number; y: number; kind: "research"; amount: number }
   | { id: number; x: number; y: number; kind: "package" }
   | {
       id: number;
@@ -31,7 +32,9 @@ export type Loot =
       kind: "lootbox";
       contents: BoxContents;
     };
-export const XP_DENOMINATIONS = [3, 5, 7, 10, 15, 25, 30, 50] as const;
+export const XP_DENOMINATIONS = [
+  3, 5, 7, 10, 15, 25, 30, 50, 100, 200, 300,
+] as const;
 export function numberRange(_level: number) {
   return { min: 1, max: 10 };
 }
@@ -82,6 +85,7 @@ export class LootSystem {
         this.experience(
           { x: x + (i % 3) * 14, y: y + Math.floor(i / 3) * 14 },
           amount,
+          true,
         ),
       );
     }
@@ -96,13 +100,16 @@ export class LootSystem {
       availableIn,
     });
   }
-  experience(point: Point, amount: number) {
+  researchGem(point: Point, amount: number) {
+    this.items.push({ id: this.next++, ...point, kind: "research", amount });
+  }
+  experience(point: Point, amount: number, scaled = false) {
     this.items.push({
       id: this.next++,
       x: point.x,
       y: point.y,
       kind: "experience",
-      amount,
+      amount: scaled ? amount : amount * 0.5,
       age: 0,
     });
   }
@@ -130,6 +137,10 @@ export class LootSystem {
     if (this.random() < LOOT.numberChance)
       this.tile({ x: point.x + 12, y: point.y + 8 }, this.enemyNumber());
     this.symbolDrop(point, waveLevel);
+    if (this.random() < RESEARCH_GEMS.chance) {
+      const amount = level >= 21 ? 1 + Math.floor(this.random() * 2) : 1;
+      if (amount) this.researchGem(point, amount);
+    }
   }
   private enemyNumber() {
     const rare = this.random() < LOOT.uncommonNumberChance;
@@ -148,6 +159,10 @@ export class LootSystem {
       );
   }
   bossDrops(point: Point, level: number, waveLevel = level) {
+    this.researchGem(
+      { x: point.x + 40, y: point.y },
+      1 + Math.floor(this.random() * 2),
+    );
     // Guaranteed physical rewards, collected by moving a tower into range.
     for (let i = 0; i < 5; i++) {
       const angle = (i * Math.PI * 2) / 5;
@@ -198,7 +213,7 @@ export class LootSystem {
     const contents: BoxContents = {
       numbers: [],
       symbols: [],
-      experience: 10 + level * 3,
+      experience: (10 + level * 3) * 0.5,
     };
     for (let i = 0; i < Math.min(20, 3 + Math.floor(level / 3)); i++)
       contents.numbers.push(this.enemyNumber());
@@ -214,6 +229,6 @@ export class LootSystem {
     const numbers = [1, 2, 3, 4, 5, 6, 7];
     for (let i = 0; i < 3; i++) numbers.push(1 + Math.floor(this.random() * 7));
     const symbols: SymbolTile[] = ["+", "+", "+", "+", "−"];
-    return { numbers, symbols, experience: 40 };
+    return { numbers, symbols, experience: 20 };
   }
 }

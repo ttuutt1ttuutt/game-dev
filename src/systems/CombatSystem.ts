@@ -3,6 +3,7 @@ import { applyFormations } from "./SupportSystem";
 import { BALANCE, WORLD } from "../data/balance";
 import {
   ENEMIES,
+  tierScale,
   CLASSES,
   DEATH_BURST,
   ICE,
@@ -35,6 +36,7 @@ export type CombatEvent = {
   enemy?: Enemy;
   digit?: Digit;
   amount?: number;
+  resource?: "research" | "experience";
   radius?: number;
   drop?: import("./TileSystem").Tile;
 };
@@ -47,6 +49,7 @@ export type EnemyProjectile = {
   splash: number;
   kind: "arrow" | "magic";
   remaining: number;
+  speed: number;
 };
 export class CombatSystem {
   enemyProjectiles: EnemyProjectile[] = [];
@@ -130,7 +133,16 @@ export class CombatSystem {
       damage,
       splash: source.kind === "mage" ? 44 : 0,
       kind: source.kind === "mage" ? "magic" : "arrow",
-      remaining: 5,
+      speed:
+        (source.kind === "mage" ? 160 : 220) * 1.5 * tierScale(source.tier),
+      remaining: Math.max(
+        5,
+        Math.hypot(goal.x - source.x, goal.y - source.y) /
+          ((source.kind === "mage" ? 160 : 220) *
+            1.5 *
+            tierScale(source.tier)) +
+          2,
+      ),
     });
   }
   private updateEnemyProjectiles(dt: number, events: CombatEvent[]) {
@@ -147,7 +159,7 @@ export class CombatSystem {
         dx = goal.x - p.x,
         dy = goal.y - p.y,
         distance = Math.hypot(dx, dy),
-        step = (p.kind === "magic" ? 160 : 220) * dt;
+        step = p.speed * dt;
       if (distance <= step) {
         if (p.target instanceof Wall) {
           p.target.health = Math.max(0, p.target.health - p.damage);
@@ -256,8 +268,10 @@ export class CombatSystem {
         ? this.digits.filter(
             (d) =>
               d.alive &&
-              Math.hypot(d.x - e.guardHome!.x, d.y - e.guardHome!.y) <=
-                e.guardRadius &&
+              (Math.hypot(d.x - e.guardHome!.x, d.y - e.guardHome!.y) <=
+                e.guardRadius ||
+                (e.isRanged &&
+                  Math.hypot(d.x - e.x, d.y - e.y) <= spec.attackRange)) &&
               (e.attackers.has(d) ||
                 Math.hypot(d.x - e.x, d.y - e.y) <= spec.attackRange + 20),
           )
@@ -270,7 +284,7 @@ export class CombatSystem {
       );
       const candidates =
         guardCandidates ??
-        (spec.attackRange >= 100 && supports.length
+        (e.isRanged && supports.length
           ? supports
           : [
               ...new Set([
@@ -293,8 +307,7 @@ export class CombatSystem {
         ? spec.attackRange
         : e.guardHome
           ? 4
-          : WORLD.homeRadius +
-            (spec.attackRange >= 100 ? spec.attackRange : spec.radius);
+          : WORLD.homeRadius + (e.isRanged ? spec.attackRange : spec.radius);
       const inFormation =
         !target &&
         !e.guardHome &&
@@ -330,7 +343,7 @@ export class CombatSystem {
         if (e.attackClock === 0 && !(e.kind === "juggernaut" && e.warning)) {
           const amount = spec.damage * e.damageBuff;
           e.attackClock = spec.attackInterval;
-          if (spec.attackRange >= 100) {
+          if (e.isRanged) {
             this.fireEnemy(e, wall, amount, events);
             continue;
           }
@@ -354,7 +367,7 @@ export class CombatSystem {
         ) {
           e.attackClock = spec.attackInterval;
           e.aim = Math.atan2(target.y - e.y, target.x - e.x);
-          if (spec.attackRange >= 100) {
+          if (e.isRanged) {
             this.fireEnemy(e, target, spec.damage * e.damageBuff, events);
             continue;
           }
@@ -384,7 +397,7 @@ export class CombatSystem {
           !e.guardHome &&
           e.distanceToHome <=
             WORLD.homeRadius +
-              (spec.attackRange >= 100 ? spec.attackRange : spec.radius) +
+              (e.isRanged ? spec.attackRange : spec.radius) +
               0.01 &&
           e.attackClock === 0
         ) {
@@ -393,7 +406,7 @@ export class CombatSystem {
             1,
             Math.round(spec.damage * 0.15 * e.damageBuff),
           );
-          if (spec.attackRange >= 100) {
+          if (e.isRanged) {
             this.fireEnemy(e, null, amount, events);
             continue;
           }

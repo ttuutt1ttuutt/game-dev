@@ -10,6 +10,24 @@ export class ResearchMap {
     null;
   constructor(private game: GameSession) {
     this.render();
+    requestAnimationFrame(() => this.fit());
+  }
+  private fit() {
+    const nodes = this.game.research.visibleNodes();
+    const width = Math.max(...nodes.map((n) => n.x)) + 310,
+      height = Math.max(...nodes.map((n) => n.y)) + 200;
+    this.zoom = Math.min(
+      1,
+      Math.max(
+        0.15,
+        Math.min(
+          (this.viewport.clientWidth - 12) / width,
+          (this.viewport.clientHeight - 12) / height,
+        ),
+      ),
+    );
+    this.render();
+    this.viewport.scrollLeft = this.viewport.scrollTop = 0;
   }
   private setZoom(
     next: number,
@@ -17,7 +35,7 @@ export class ResearchMap {
     y = this.viewport.clientHeight / 2,
   ) {
     this.pan = null;
-    const zoom = Math.max(0.25, Math.min(2, next));
+    const zoom = Math.max(0.15, Math.min(2, next));
     const worldX = (this.viewport.scrollLeft + x) / this.zoom,
       worldY = (this.viewport.scrollTop + y) / this.zoom;
     this.zoom = zoom;
@@ -41,9 +59,10 @@ export class ResearchMap {
       el(
         "span",
         "muted",
-        "Scroll to zoom · drag to pan · repeatable branches keep growing",
+        "Scroll to zoom · drag to pan · capped research branches",
       ),
     );
+    toolbar.append(button("Fit tree", () => this.fit()));
     this.root.append(toolbar);
     const nodes = this.game.research.visibleNodes(),
       width = Math.max(...nodes.map((n) => n.x)) + 310,

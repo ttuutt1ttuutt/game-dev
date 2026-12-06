@@ -82,14 +82,14 @@ test("starter contains ten numbers in 1–7, four plus and one minus, plus physi
     assert.ok(p.numbers.every((n) => n >= 1 && n <= 7));
     assert.equal(p.symbols.filter((s) => s === "+").length, 4);
     assert.equal(p.symbols.filter((s) => s === "−").length, 1);
-    assert.equal(p.experience, 40);
+    assert.equal(p.experience, 20);
   }
   const g = new GameSession();
   assert.equal(g.experience, 0);
   g.loot.items[0].x = g.digit!.x;
   g.loot.items[0].y = g.digit!.y;
   g.update(0);
-  assert.equal(g.experience, 40);
+  assert.equal(g.experience, 20);
   assert.equal(tileCount(g.tiles.bag), 15);
 });
 
@@ -106,7 +106,7 @@ test("boss kills leave large physical XP rewards and three low numbers, with sym
   assert.equal(xp.length, 5);
   assert.equal(
     xp.reduce((s, i) => s + (i.kind === "experience" ? i.amount : 0), 0),
-    200,
+    100,
   );
   assert.equal(
     g.loot.items.filter((i) => i.kind === "tile" && typeof i.tile === "number")
@@ -121,14 +121,11 @@ test("boss kills leave large physical XP rewards and three low numbers, with sym
   assert.equal(g.experience, 0);
 });
 
-test("small numbers and basic signs are affordable and larger numbers still scale", () => {
-  assert.ok(NUMBER_BOXES[0].cost >= 10 && NUMBER_BOXES[0].cost <= 25);
-  for (const s of ["+", "−"])
-    assert.ok(
-      EXPERIENCE_SHOP.symbolCost(s) >= 10 &&
-        EXPERIENCE_SHOP.symbolCost(s) <= 25,
-    );
-  assert.ok(NUMBER_BOXES[3].cost > NUMBER_BOXES[0].cost);
+test("number lootboxes use the revised escalating prices", () => {
+  assert.deepEqual(
+    NUMBER_BOXES.map((b) => b.cost),
+    [35, 100, 280, 620],
+  );
 });
 
 test("kingdom capacity upgrades permit deployment beyond nine and charge increasing Energy atomically", () => {

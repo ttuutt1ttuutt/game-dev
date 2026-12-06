@@ -1,56 +1,76 @@
-import type { Grid } from "../entities/Digit";
 import { CALCULATOR } from "../data/campaign";
+import { evaluateExpression } from "./FormulaSystem";
 import {
   addTile,
   readTile,
   tileKey,
-  validateRecipe,
   type Tile,
-  type Recipe,
+  type SymbolTile,
 } from "./TileSystem";
 import type { GameSession } from "./GameSession";
-export type CalculationMode = "merge" | "split";
+export type CalculationMode = "merge" | "split" | "salvage";
+export type CalcIndex = 0 | 1 | 2 | 3 | 4;
+export type CalculatorGrid = [
+  number | null,
+  SymbolTile | null,
+  number | null,
+  SymbolTile | null,
+  number | null,
+];
 export class CalculatorSystem {
-  grid: Grid = [null, null, null];
+  grid: CalculatorGrid = [null, null, null, null, null];
   constructor(private owner: GameSession) {}
-  set(index: 0 | 1 | 2, tile: Tile) {
+  private editable() {
     if (this.owner.outcome === "lost")
-      throw new Error("Start a living expedition first.");
+      throw new Error("Restore a living wave first.");
+  }
+  set(index: CalcIndex, tile: Tile) {
+    this.editable();
     if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index > 4 ||
       readTile(tileKey(tile)) === null ||
-      (index === 1) !== (typeof tile === "string")
+      Boolean(index % 2) !== (typeof tile === "string")
     )
       throw new Error("Use a matching number or symbol slot.");
     if (typeof tile === "string") this.owner.research.validateSymbol(tile);
     this.owner.tiles.take(tile);
     const old = this.grid[index];
-    if (old !== null) addTile(this.owner.tiles.bag, old);
+    if (old != null) addTile(this.owner.tiles.bag, old);
     (this.grid as (Tile | null)[])[index] = tile;
   }
-  remove(index: 0 | 1 | 2) {
+  remove(index: CalcIndex) {
+    this.editable();
     const tile = this.grid[index];
-    if (tile !== null) {
+    if (tile != null) {
       addTile(this.owner.tiles.bag, tile);
       this.grid[index] = null;
     }
   }
-  move(from: 0 | 1 | 2, to: 0 | 1 | 2) {
-    if (this.owner.outcome === "lost")
-      throw new Error("Start a living expedition first.");
-    if ((from === 1) !== (to === 1))
-      throw new Error("Use a matching number or symbol slot.");
-    const value = this.grid[from];
-    (this.grid as (Tile | null)[])[from] = this.grid[to];
-    (this.grid as (Tile | null)[])[to] = value;
+  move(from: CalcIndex, to: CalcIndex) {
+    this.editable();
+    if (from < 0 || to < 0 || from > 4 || to > 4 || from % 2 !== to % 2)
+      throw new Error("Use matching slots.");
+    const grid = this.grid as (Tile | null)[],
+      old = grid[from];
+    grid[from] = grid[to];
+    grid[to] = old;
   }
   preview(mode: CalculationMode, part = 1) {
-    if (this.owner.outcome === "lost")
-      throw new Error("Start a living expedition first.");
+    this.editable();
     const factor = this.owner.research.calculatorFactor;
-    let outputs: number[], scale: number;
-    if (mode === "split") {
+    let outputs: number[] = [],
+      scale = 0,
+      reward = 0;
+    if (mode === "salvage") {
       const n = this.grid[0];
-      if (n === null || this.grid[1] !== "−")
+      if (!n)
+        throw new Error("Place a number in the first slot to salvage it.");
+      reward = n * 2;
+    } else if (mode === "split") {
+      const n = this.grid[0];
+      if (n == null || this.grid[1] !== "−")
         throw new Error(
           "Place a number and a minus tile in the first two boxes.",
         );
@@ -61,20 +81,40 @@ export class CalculatorSystem {
       outputs = [n - part, part];
       scale = n * 1.15;
     } else {
-      if (this.grid.some((t) => t === null))
-        throw new Error("Fill number · symbol · number.");
-      const recipe = this.grid as Recipe;
-      this.owner.research.validateSymbol(recipe[1]);
-      const result = validateRecipe(recipe);
+      const count = this.grid[3] != null || this.grid[4] != null ? 5 : 3,
+        tiles = this.grid.slice(0, count);
+      if (tiles.length < count || tiles.some((t) => t == null))
+        throw new Error(
+          "Fill number · symbol · number; use both extra slots for a longer expression.",
+        );
+      for (const tile of tiles)
+        if (typeof tile === "string") this.owner.research.validateSymbol(tile);
+      const result = evaluateExpression(tiles.join(" "), true);
       if (!Number.isInteger(result) || result < 1 || result > 50)
         throw new Error("The final tile must be a whole number from 1 to 50.");
       outputs = [result];
-      scale = (recipe[0] + recipe[2] + result) * CALCULATOR.factor[recipe[1]];
+      scale =
+        (tiles.reduce<number>(
+          (s, t) => s + (typeof t === "number" ? t : 0),
+          0,
+        ) +
+          result) *
+        tiles.reduce<number>(
+          (s, t) => s * (typeof t === "string" ? CALCULATOR.factor[t] : 1),
+          1,
+        );
     }
     return {
       outputs,
-      energy: Math.max(1, Math.ceil((3 + scale / 6) * factor)),
-      experience: Math.max(1, Math.ceil((6 + scale / 3) * factor)),
+      energy:
+        mode === "salvage"
+          ? 0
+          : Math.max(1, Math.ceil((3 + scale / 6) * factor)),
+      experience:
+        mode === "salvage"
+          ? 0
+          : Math.max(1, Math.ceil((6 + scale / 3) * factor)),
+      reward,
     };
   }
   execute(mode: CalculationMode, part = 1) {
@@ -84,8 +124,13 @@ export class CalculatorSystem {
     this.owner.energy -= p.energy;
     this.owner.experience -= p.experience;
     this.grid[0] = null;
-    if (mode === "merge") this.grid[2] = null;
-    else this.remove(2);
+    if (mode === "salvage") {
+      this.owner.gainEnergy(p.reward * 2);
+      this.owner.gainExperience(p.reward * 2);
+    } else if (mode === "merge") {
+      this.grid[2] = null;
+      this.grid[4] = null;
+    } else for (const index of [2, 3, 4] as const) this.remove(index);
     for (const value of p.outputs) addTile(this.owner.tiles.bag, value);
     return p;
   }

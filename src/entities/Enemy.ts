@@ -9,6 +9,8 @@ export class Enemy {
   squad: number | null = null;
   formationLeader: Enemy | null = null;
   formationOffset: Point | null = null;
+  patrolClock = 0;
+  campId: number | null = null;
   guardHome: Point | null = null;
   guardPost: Point | null = null;
   guardRadius = 240;
@@ -30,7 +32,7 @@ export class Enemy {
   minusSlow = 0;
   minusClock = 0;
   applyMinusSlow() {
-    this.minusSlow = Math.min(0.75, this.minusSlow + 0.15);
+    this.minusSlow = Math.min(0.05, this.minusSlow + 0.01);
     this.minusClock = 4;
   }
   damageBuff = 1;
@@ -53,6 +55,9 @@ export class Enemy {
     this.route = [];
     this.routeGoal = null;
   }
+  get isRanged() {
+    return ["archer", "mage", "spitter"].includes(this.kind);
+  }
   get spec() {
     const base = ENEMIES[this.kind],
       rank = this.tier - 1;
@@ -61,9 +66,9 @@ export class Enemy {
       health: this.maxHealth,
       damage: base.damage * tierScale(this.tier),
       armor: base.armor * tierScale(this.tier),
-      speed: base.speed * (1 + rank * 0.05),
-      attackRange: base.attackRange * (1 + rank * 0.025),
-      attackInterval: base.attackInterval / (1 + rank * 0.03),
+      speed: base.speed * tierScale(this.tier),
+      attackRange: base.attackRange * tierScale(this.tier),
+      attackInterval: base.attackInterval,
     };
   }
   get lootLevel() {

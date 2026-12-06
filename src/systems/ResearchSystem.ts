@@ -48,7 +48,7 @@ const fixed: ResearchNode[] = [
     id: "minusSlow",
     name: "Subzero subtraction",
     description:
-      "Minus equations retain their damage subtraction and hits add a 15% slow for 4s. Stacks cap at 75% movement reduction.",
+      "Minus equations retain their damage subtraction and hits add a 1% slow for 4s. Stacks cap at 5% movement reduction.",
     cost: 3,
     parent: "multiplication",
     x: 330,
@@ -69,7 +69,7 @@ const fixed: ResearchNode[] = [
     id: "extraExperience",
     name: "Experience echoes",
     description:
-      "Each defeated enemy has a separate 10% chance to drop one extra 1-XP bob.",
+      "Each defeated enemy has a separate 10% chance to drop one extra 0.5-XP bob.",
     cost: 2,
     parent: null,
     x: 70,
@@ -92,7 +92,7 @@ for (let tier = 1; tier <= 3; tier++)
   fixed.push({
     id: `walls-${tier}`,
     name: ["Reinforced walls", "Steel walls", "Citadel walls"][tier - 1],
-    description: `Unlock ${200 + tier * 200}-HP walls for ${[175, 250, 350][tier - 1]} Energy each. Existing walls stay unchanged.`,
+    description: `Unlock ${200 + tier * 200}-HP walls for ${[175, 250, 350][tier - 1]} Energy each. Existing walls immediately gain the same increase in current and maximum HP.`,
     cost: tier + 1,
     parent: tier === 1 ? "healingParadise" : `walls-${tier - 1}`,
     x: 330 + (tier - 1) * 260,
@@ -148,7 +148,15 @@ export function researchNode(id: string): ResearchNode | undefined {
     /^(discount|collectorLuck|formation|math|splitEfficiency)-(\d+)$/.exec(id);
   if (!match) return;
   const rank = Number(match[2]);
-  if (!Number.isSafeInteger(rank) || rank < 1 || rank > 1000000) return;
+  if (!Number.isSafeInteger(rank) || rank < 1) return;
+  const limits: Record<string, number> = {
+    discount: 5,
+    collectorLuck: 3,
+    formation: 3,
+    math: 5,
+    splitEfficiency: 5,
+  };
+  if (rank > limits[match[1]]) return;
   const kind = match[1],
     previous =
       rank > 1
@@ -163,14 +171,14 @@ export function researchNode(id: string): ResearchNode | undefined {
   const properties = {
     discount: {
       name: `Tile economy ${roman(rank)}`,
-      description: "Reduce every number-lootbox price by 1 XP (minimum 1).",
+      description: "Reduce every number-lootbox price by 2 XP (minimum 1).",
       x: 330 + (rank - 1) * 260,
       y: 350,
       branch: "fortune",
     },
     collectorLuck: {
       name: `Collector windfall ${roman(rank)}`,
-      description: `Collector XP bobs have ${(100 * (1 - 0.98 ** rank)).toFixed(2)}% chance to grant +3 XP. First rank: 2%.`,
+      description: `Collector XP bobs have ${rank * 2}% chance to grant +1.5 XP. Maximum 6%.`,
       x: 330 + (rank - 1) * 260,
       y: 500,
       branch: "fortune",
@@ -185,14 +193,14 @@ export function researchNode(id: string): ResearchNode | undefined {
     math: {
       name: `Applied mathematics ${roman(rank)}`,
       description:
-        "Increase every tower’s damage-input limit by 1. Repeatable without a final tier.",
+        "Increase every tower’s individual damage cap by 2. Maximum five ranks.",
       x: 850 + (rank - 1) * 260,
       y: 25,
       branch: "math",
     },
     splitEfficiency: {
       name: `Precise calculation ${roman(rank)}`,
-      description: `Calculator costs reduced by ${(100 * (1 - 0.98 ** rank)).toFixed(2)}%. First rank: 2%; diminishing returns.`,
+      description: `Calculator costs reduced by ${rank * 2}%. Maximum five ranks (10%).`,
       x: 590 + (rank - 1) * 260,
       y: 170,
       branch: "math",
@@ -202,7 +210,9 @@ export function researchNode(id: string): ResearchNode | undefined {
     id,
     parent: previous,
     rank,
-    cost: rank + (kind === "math" ? 3 : kind === "splitEfficiency" ? 2 : 1),
+    cost: (kind === "collectorLuck" || kind === "formation"
+      ? [3, 6, 10]
+      : [2, 3, 5, 7, 9])[rank - 1],
     ...properties,
   } as ResearchNode;
 }
@@ -221,10 +231,10 @@ export class ResearchSystem {
     return this.unlocked.has("strongerAllies") ? 1 + this.rank("formation") : 0;
   }
   get collectorChance() {
-    return 1 - 0.98 ** this.rank("collectorLuck");
+    return 0.02 * Math.min(3, this.rank("collectorLuck"));
   }
   get calculatorFactor() {
-    return 0.98 ** this.rank("splitEfficiency");
+    return 1 - 0.02 * Math.min(5, this.rank("splitEfficiency"));
   }
   visibleNodes() {
     const nodes = [...fixed];
@@ -235,8 +245,10 @@ export class ResearchSystem {
       "math",
       "splitEfficiency",
     ])
-      for (let n = 1; n <= this.rank(prefix) + 3; n++)
-        nodes.push(researchNode(`${prefix}-${n}`)!);
+      for (let n = 1; n <= 5; n++) {
+        const node = researchNode(`${prefix}-${n}`);
+        if (node) nodes.push(node);
+      }
     return nodes;
   }
   unlock(id: Discovery) {

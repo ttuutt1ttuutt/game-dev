@@ -120,7 +120,17 @@ export class WaveSystem {
           this.current.enemies[this.spawned],
         ],
         angle = this.random() * Math.PI * 2,
-        radius = 570 + this.random() * 150,
+        radius =
+          750 +
+          this.random() *
+            (Math.min(
+              2600,
+              (WORLD.width / 2 - 180) /
+                Math.max(0.001, Math.abs(Math.cos(angle))),
+              (WORLD.height / 2 - 180) /
+                Math.max(0.001, Math.abs(Math.sin(angle))),
+            ) -
+              750),
         squadId = this.batchIndex;
       const members = kinds.map((kind, i) => {
         const ranged = ENEMIES[kind].attackRange >= 100;

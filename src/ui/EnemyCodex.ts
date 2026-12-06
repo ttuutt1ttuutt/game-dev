@@ -1,4 +1,10 @@
-import { ENEMIES, tierScale, type EnemyKind } from "../data/campaign";
+import {
+  ENEMIES,
+  tierScale,
+  attackSpeedLabel,
+  type EnemyKind,
+} from "../data/campaign";
+import { enemyPortrait, enemyArchetype } from "./UnitArt";
 import { Enemy } from "../entities/Enemy";
 import { button, el, stat } from "./elements";
 const descriptions: Record<EnemyKind, string> = {
@@ -18,7 +24,7 @@ const descriptions: Record<EnemyKind, string> = {
   sentinel:
     "Durable melee guard. Protects its kingdom and returns when attackers leave its territory.",
   fortress:
-    "A rival kingdom with 17 defenders, including two elite bosses. Stronghold units resist 50% of physical damage; magical frost bypasses it. Conquest: 3 RP, 150 XP and two tower spaces.",
+    "A rival kingdom with 17 defenders, including two elite bosses. Stronghold units resist 50% of physical damage; magical frost bypasses it. Conquest: 3 RP, 75 XP and two tower spaces.",
   boss: "A slow giant that signals a short charge. First bosses arrive at wave 10, then every fifth wave.",
   juggernaut:
     "A very slow armoured boss. Signals a powerful splash strike before attacking.",
@@ -41,6 +47,7 @@ export function enemyCodex(container: HTMLElement, initialTier: number) {
     "juggernaut",
     "wraith",
   ];
+  const pageSize = matchMedia("(max-width:600px)").matches ? 1 : 2;
   let page = 0,
     tier = initialTier;
   const toolbar = el("div", "codex-toolbar"),
@@ -77,8 +84,8 @@ export function enemyCodex(container: HTMLElement, initialTier: number) {
   };
   function render() {
     book.replaceChildren();
-    for (let side = 0; side < 2; side++) {
-      const kind = kinds[page * 2 + side],
+    for (let side = 0; side < pageSize; side++) {
+      const kind = kinds[page * pageSize + side],
         leaf = el("article", "codex-leaf");
       if (!kind) {
         leaf.append(
@@ -94,29 +101,17 @@ export function enemyCodex(container: HTMLElement, initialTier: number) {
       }
       const enemy = new Enemy(kind, undefined, tierScale(tier), tier),
         spec = enemy.spec;
-      const sketch = el(
-        "div",
-        `codex-sketch ${spec.boss ? "codex-boss" : ""}`,
-        spec.boss
-          ? "♛"
-          : kind === "fortress"
-            ? "♜"
-            : kind === "mage"
-              ? "✧"
-              : kind === "archer" || kind === "spitter"
-                ? "➶"
-                : "◆",
-      );
-      sketch.style.setProperty(
-        "--enemy-ink",
-        `#${spec.color.toString(16).padStart(6, "0")}`,
+      const sketch = enemyPortrait(
+        kind,
+        ["sentinel", "archer", "mage"].includes(kind),
       );
       leaf.append(
         el(
           "small",
           "codex-index",
-          `${spec.boss ? "BOSS · " : ""}T${tier} / ${String(page * 2 + side + 1).padStart(2, "0")}`,
+          `${spec.boss ? "BOSS · " : ""}T${tier} / ${String(page * pageSize + side + 1).padStart(2, "0")}`,
         ),
+        el("small", "codex-archetype", `Archetype: ${enemyArchetype(kind)}`),
         sketch,
         el("h3", "", spec.name),
         el("p", "", descriptions[kind]),
@@ -133,14 +128,14 @@ export function enemyCodex(container: HTMLElement, initialTier: number) {
         el(
           "small",
           "",
-          `Attack every ${spec.attackInterval.toFixed(2)}s · Armour ${spec.armor.toFixed(1)}`,
+          `Attack speed: ${attackSpeedLabel(spec.attackInterval)} · Armour ${spec.armor.toFixed(1)}`,
         ),
       );
       book.append(leaf);
     }
     previous.disabled = page === 0;
-    next.disabled = page === Math.ceil(kinds.length / 2) - 1;
-    counter.textContent = `${page + 1} / ${Math.ceil(kinds.length / 2)}`;
+    next.disabled = page === Math.ceil(kinds.length / pageSize) - 1;
+    counter.textContent = `${page + 1} / ${Math.ceil(kinds.length / pageSize)}`;
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
       book.animate(
         [

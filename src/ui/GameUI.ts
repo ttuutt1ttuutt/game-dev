@@ -1,7 +1,9 @@
+import { towerPortrait } from "./UnitArt";
 import { animateVisibility } from "./motion";
 import type { Enemy } from "../entities/Enemy";
 import {
   CLASSES,
+  attackSpeedLabel,
   ENEMIES,
   DEATH_BURST,
   towerDeathDamage,
@@ -25,6 +27,8 @@ export class GameUI {
   private controls = el("section", "world-controls");
   private values: HTMLElement[] = [];
   private wave = el("strong");
+  private towerCount = el("small", "tower-count");
+  private bottleStatus = el("small", "bottle-status");
   private timer = el("span", "muted");
   private pause!: HTMLButtonElement;
   private speed!: HTMLButtonElement;
@@ -97,8 +101,12 @@ export class GameUI {
     actionLabel(xp, "Experience shop", "shop");
     actionLabel(research, "Discoveries", "points");
     actionLabel(inventory, "Inventory", "inventory");
-    actions.append(calculator, xp, research, inventory, codex);
-    this.hud.append(actions);
+    const towerBook = button("Tower codex", () =>
+      this.workshop.openTowerCodex(towerBook.getBoundingClientRect()),
+    );
+    actionLabel(towerBook, "Tower codex", "book");
+    actions.append(calculator, xp, research, inventory, codex, towerBook);
+    this.hud.append(this.bottleStatus, actions);
 
     const waveInfo = el("div", "wave-info");
     waveInfo.append(this.wave, this.timer);
@@ -171,11 +179,11 @@ export class GameUI {
     dock.setAttribute("aria-label", "Digit shop");
     const shopContent = el("div", "shop-content");
     const toggle = button(
-      "▾ Digit shop",
+      "▾",
       () => {
         const collapsed = this.layout.classList.toggle("shop-collapsed");
         if (!collapsed) animateVisibility(shopContent, true);
-        toggle.textContent = collapsed ? "▸" : "▾ Digit shop";
+        toggle.textContent = collapsed ? "▸" : "▾";
         toggle.setAttribute(
           "aria-label",
           collapsed ? "Expand Digit shop" : "Collapse Digit shop",
@@ -186,12 +194,18 @@ export class GameUI {
     );
     toggle.setAttribute("aria-label", "Collapse Digit shop");
     toggle.setAttribute("aria-expanded", "true");
-    dock.append(toggle, shopContent);
+    const shopHeading = el("div", "digit-shop-heading");
+    shopHeading.append(el("strong", "", "Digit shop"), this.towerCount, toggle);
+    dock.append(shopHeading, shopContent);
     for (const kind of Object.keys(CLASSES) as DigitClass[]) {
       const c = CLASSES[kind],
-        b = button(`${c.numeral} ${c.name} · ${c.cost}`, () => place(kind));
+        b = button("", () => place(kind));
+      b.append(
+        towerPortrait(kind),
+        el("span", "tower-shop-label", `${c.name} · ${c.cost}`),
+      );
+      b.setAttribute("aria-label", `${c.name} tower · ${c.cost} Energy`);
       b.title = c.description;
-      b.prepend(icon("energy"));
       shopContent.append(b);
       this.deploys.push(b);
     }
@@ -206,10 +220,11 @@ export class GameUI {
         "Unlock in the experience shop for 200 XP. Shooters fire 1.8× faster for 6s; 25s cooldown.",
       ),
     );
-    shopContent.append(ability, this.pickup);
+    const leftRail = el("aside", "left-rail");
+    leftRail.append(dock, ability, this.pickup);
     this.battlefield = document.querySelector("#game")!;
-    this.battlefield.before(this.hud, this.controls, this.layout);
-    this.layout.append(dock, this.battlefield);
+    this.battlefield.before(this.controls, this.layout);
+    this.layout.append(leftRail, this.battlefield, this.hud);
     this.battlefield.append(this.popup, this.enemyPopup, this.waveTitle);
     this.enemyPopup.hidden = true;
     this.enemyPopup.setAttribute("aria-label", "Enemy preview");
@@ -396,18 +411,18 @@ export class GameUI {
           [
             { opacity: 0, transform: "translate(-50%,-50%) scale(.8)" },
             {
-              opacity: 1,
+              opacity: 0.55,
               transform: "translate(-50%,-50%) scale(1)",
               offset: 0.15,
             },
-            { opacity: 1, offset: 0.7 },
+            { opacity: 0.55, offset: 0.7 },
             { opacity: 0, transform: "translate(-50%,-55%) scale(1.02)" },
           ],
           { duration: 3200, fill: "both" },
         );
       else
         this.waveTitle.animate(
-          [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+          [{ opacity: 0.55 }, { opacity: 0.55, offset: 0.8 }, { opacity: 0 }],
           { duration: 3200, fill: "both" },
         );
       this.record(
@@ -423,8 +438,13 @@ export class GameUI {
       else this.renderEnemy();
     }
     this.values[0].textContent = `${Math.ceil(g.combat.baseHealth)}/100`;
-    this.values[1].textContent = String(g.energy);
-    this.values[2].textContent = String(g.experience);
+    this.towerCount.textContent = `${Math.max(0, g.towerLimit - g.combat.digits.length)} free · ${g.combat.digits.length}/${g.towerLimit}`;
+    this.bottleStatus.textContent =
+      g.energyBottleRemaining > 0
+        ? `Energy ×1.1 · ${Math.ceil(g.energyBottleRemaining)}s`
+        : "";
+    this.values[1].textContent = String(Number(g.energy.toFixed(2)));
+    this.values[2].textContent = String(Number(g.experience.toFixed(2)));
     this.values[3].textContent = String(g.research.points);
     this.values[4].textContent = String(tileCount(g.tiles.bag));
     this.wave.textContent =
@@ -521,6 +541,14 @@ export class GameUI {
           stat("damage", "Damage", String(d.damage)),
           stat("speed", "Move speed", String(d.speed)),
           stat("tiles", "Collect radius", String(d.pickupRadius)),
+          stat(
+            "speed",
+            "Attack speed",
+            ["collector", "healer"].includes(d.kind)
+              ? "—"
+              : attackSpeedLabel(d.attackInterval),
+          ),
+          stat("damage", "Damage cap", String(d.damageCap)),
         );
         this.popup.append(
           stats,

@@ -12,7 +12,7 @@ import { NavigationSystem } from "../src/systems/NavigationSystem";
 test("nearby XP bobs merge only after five seconds and preserve every experience point", () => {
   const l = new LootSystem();
   l.items = [];
-  for (let i = 0; i < 10; i++) l.experience({ x: 1000 + i, y: 1000 }, 1);
+  for (let i = 0; i < 10; i++) l.experience({ x: 1000 + i, y: 1000 }, 1, true);
   l.update(4.99);
   assert.equal(l.items.length, 10);
   l.update(0.01);
@@ -20,11 +20,11 @@ test("nearby XP bobs merge only after five seconds and preserve every experience
   assert.equal(l.items[0].kind, "experience");
   assert.equal((l.items[0] as { amount: number }).amount, 10);
 });
-test("XP merging uses larger denominations, caps bobs at fifty and preserves remainders", () => {
+test("XP merging uses larger denominations, caps bobs at three hundred and preserves remainders", () => {
   for (const total of [3, 5, 7, 10, 15, 25, 30, 50, 99, 101]) {
     const l = new LootSystem();
     l.items = [];
-    for (let i = 0; i < total; i++) l.experience({ x: 1000, y: 1000 }, 1);
+    for (let i = 0; i < total; i++) l.experience({ x: 1000, y: 1000 }, 1, true);
     l.update(5);
     const xp = l.items.filter((i) => i.kind === "experience");
     assert.equal(
@@ -34,7 +34,7 @@ test("XP merging uses larger denominations, caps bobs at fifty and preserves rem
     assert.ok(
       xp.every(
         (i) =>
-          i.amount <= 50 &&
+          i.amount <= 300 &&
           (i.amount <= 2 || XP_DENOMINATIONS.includes(i.amount as never)),
       ),
     );
@@ -43,7 +43,7 @@ test("XP merging uses larger denominations, caps bobs at fifty and preserves rem
 test("distant or fresh XP is not swept into another cluster and stable denominations do not churn", () => {
   const l = new LootSystem();
   l.items = [];
-  l.experience({ x: 1000, y: 1000 }, 1);
+  l.experience({ x: 1000, y: 1000 }, 1, true);
   l.experience({ x: 1010, y: 1000 }, 2);
   l.experience({ x: 1500, y: 1000 }, 5);
   l.update(4);
@@ -70,13 +70,15 @@ test("enemy number tiles use 98 percent 1–5 and two percent 6–10 at every wa
     assert.deepEqual(drops([0.99, 0.99, 0, 0.01999, 0.999, 0.99], wave), [10]);
   }
 });
-test("basic symbols have a 0.5 percent roll; advanced symbols have a separate 0.01 percent roll starting at wave twenty", () => {
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.00499, 0], 1), ["+"]);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.005], 1), []);
+test("basic symbols have a 0.03125 percent roll; advanced symbols have a separate 0.000625 percent roll starting at wave twenty", () => {
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.00031249, 0], 1), ["+"]);
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.0003125], 1), []);
   assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0, 0], 19), []);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000099, 0], 20), ["×"]);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000099, 0.99], 20), ["÷"]);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.0001], 20), []);
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000006249, 0], 20), ["×"]);
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000006249, 0.99], 20), [
+    "÷",
+  ]);
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.00000625], 20), []);
 });
 test("boss and supply numbers stay at ten or below even at high waves", () => {
   const l = new LootSystem(() => 0);
@@ -149,7 +151,7 @@ test("strongholds have exactly seventeen protected defenders with clear posts an
     assert.equal(o.guards.length, 17);
     assert.equal(o.guards.filter((e) => e.kind === "armored").length, 7);
     assert.equal(o.guards.filter((e) => e.kind === "sentinel").length, 5);
-    assert.equal(o.guards.filter((e) => e.spec.attackRange >= 100).length, 3);
+    assert.equal(o.guards.filter((e) => e.isRanged).length, 3);
     assert.equal(o.guards.filter((e) => e.isBoss).length, 2);
     for (const e of o.guards) {
       assert.equal(e.damageReduction, 0.5);

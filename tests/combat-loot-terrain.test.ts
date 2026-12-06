@@ -118,7 +118,7 @@ test("division shares base plus first digit exactly across n bullets, including 
     assert.ok(Math.abs(e.health - 985) < 1e-8);
   }
 });
-test("division distributes over multiple targets and respects the first digit's input limit", () => {
+test("division distributes over multiple targets and clamps the first digit at the class cap", () => {
   const c = new CombatSystem(),
     d = c.digit;
   d.grid = [12, "÷", 4];
@@ -128,10 +128,11 @@ test("division distributes over multiple targets and respects the first digit's 
   c.update(0);
   assert.equal(new Set(c.projectiles.map((p) => p.target)).size, 2);
   d.grid = [50, "÷", 50];
-  assert.equal(d.result, null);
-  assert.equal(d.volleySize, 1);
+  assert.equal(d.result, 1);
+  assert.equal(d.volleySize, 50);
+  assert.equal(d.damage, d.damageCap + 5);
 });
-test("minus hits stack to 75%, survive shooter death, expire after four seconds and do not increase damage", () => {
+test("minus hits stack to 5%, survive shooter death, expire after four seconds and do not increase damage", () => {
   const g = new GameSession();
   g.research.points = 10;
   g.discover("multiplication");
@@ -155,9 +156,9 @@ test("minus hits stack to 75%, survive shooter death, expire after four seconds 
       slowOnHit: true,
     });
   g.combat.update(0);
-  assert.equal(e.minusSlow, 0.75);
+  assert.equal(e.minusSlow, 0.05);
   g.combat.update(0);
-  assert.equal(e.slowMultiplier, 0.25);
+  assert.equal(e.slowMultiplier, 0.95);
   g.combat.projectiles = [];
   g.combat.update(4);
   assert.equal(e.minusSlow, 0);

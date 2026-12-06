@@ -575,7 +575,7 @@ export class BattleScene extends Phaser.Scene {
                 ? e.drop !== undefined
                   ? `+ ${e.drop}`
                   : e.amount
-                    ? `+${e.amount} XP`
+                    ? `+${e.amount} ${e.resource === "research" ? "RP" : "XP"}`
                     : "PACKAGE OPEN"
                 : undefined,
             );
@@ -951,19 +951,24 @@ export class BattleScene extends Phaser.Scene {
           this.lootLabels.set(item.id, label);
         }
       } else {
-        const color = item.kind === "experience" ? 0xf0d186 : 0xc3eb97;
+        const color =
+          item.kind === "experience"
+            ? 0xf0d186
+            : item.kind === "research"
+              ? 0xbca1ff
+              : 0xc3eb97;
         const xpRadius =
           item.kind === "experience"
-            ? 8 + Math.min(9, Math.log2(Math.max(1, item.amount)) * 1.6)
+            ? 8 + Math.min(16, Math.sqrt(Math.max(0.5, item.amount)) * 0.9)
             : 10;
         g.fillStyle(color, 0.22);
         g.fillCircle(item.x, item.y, xpRadius + 5);
         g.fillStyle(0x213b35);
-        if (item.kind === "experience")
+        if (item.kind === "experience" || item.kind === "research")
           g.fillPoints(this.polygon(item.x, item.y, xpRadius, 4), true);
         else g.fillRoundedRect(item.x - 10, item.y - 12, 20, 24, 3);
         g.lineStyle(1, color);
-        if (item.kind === "experience")
+        if (item.kind === "experience" || item.kind === "research")
           g.strokePoints(this.polygon(item.x, item.y, xpRadius, 4), true);
         else g.strokeRoundedRect(item.x - 10, item.y - 12, 20, 24, 3);
         if (!label) {
@@ -971,8 +976,8 @@ export class BattleScene extends Phaser.Scene {
             .text(
               item.x,
               item.y,
-              item.kind === "experience"
-                ? String(item.amount)
+              item.kind === "experience" || item.kind === "research"
+                ? String(item.amount) + (item.kind === "research" ? " RP" : "")
                 : String(item.tile),
               {
                 fontFamily: "Arial",
@@ -983,6 +988,35 @@ export class BattleScene extends Phaser.Scene {
             .setOrigin(0.5);
           this.lootLabels.set(item.id, label);
         }
+      }
+    }
+    for (const camp of s.camps.camps) {
+      g.fillStyle(camp.cleared ? 0x40534b : 0x664e3b, 0.6);
+      g.fillCircle(camp.x, camp.y, 48);
+      g.lineStyle(6, 0x958268);
+      g.lineBetween(camp.x - 22, camp.y + 14, camp.x + 22, camp.y - 10);
+      g.lineBetween(camp.x - 20, camp.y - 12, camp.x + 20, camp.y + 14);
+      if (!camp.cleared) {
+        g.fillStyle(0xe8944c);
+        g.fillTriangle(
+          camp.x,
+          camp.y - 36,
+          camp.x - 15,
+          camp.y + 8,
+          camp.x + 15,
+          camp.y + 8,
+        );
+        g.lineStyle(3, 0xb9a27a);
+        g.lineBetween(camp.x + 43, camp.y + 20, camp.x + 43, camp.y - 50);
+        g.fillStyle(0xc4757e);
+        g.fillTriangle(
+          camp.x + 43,
+          camp.y - 50,
+          camp.x + 70,
+          camp.y - 40,
+          camp.x + 43,
+          camp.y - 30,
+        );
       }
     }
     for (const o of s.frontier.outposts) {
@@ -1065,6 +1099,36 @@ export class BattleScene extends Phaser.Scene {
           r * 2,
           e.kind === "armored" ? 2 : 6,
         );
+      if (e.outpostId !== null) {
+        g.fillStyle(0x728796);
+        g.fillRoundedRect(e.x - r * 0.8, ey - r * 0.95, r * 1.6, r * 0.9, 3);
+        g.lineStyle(Math.max(2, r * 0.12), 0xb9c6cd);
+        g.lineBetween(
+          e.x - r * 0.75,
+          ey - r * 0.25,
+          e.x + r * 0.75,
+          ey - r * 0.25,
+        );
+        g.lineStyle(Math.max(2, r * 0.14), 0x22343f);
+        g.lineBetween(
+          e.x - r * 0.5,
+          ey - r * 0.45,
+          e.x + r * 0.5,
+          ey - r * 0.45,
+        );
+        g.lineBetween(e.x, ey - r * 0.7, e.x, ey + r * 0.15);
+        g.fillStyle(0x9fadb6);
+        g.fillPoints(
+          [
+            { x: e.x - r, y: ey + r * 0.15 },
+            { x: e.x - r * 0.35, y: ey + r * 0.15 },
+            { x: e.x - r * 0.35, y: ey + r * 0.85 },
+            { x: e.x - r * 0.7, y: ey + r * 1.1 },
+            { x: e.x - r, y: ey + r * 0.85 },
+          ],
+          true,
+        );
+      }
       g.fillStyle(0x422f35);
       g.fillCircle(e.x - 4, ey - 2, 2);
       g.fillCircle(e.x + 4, ey - 2, 2);
