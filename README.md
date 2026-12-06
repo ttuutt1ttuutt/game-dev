@@ -27,10 +27,10 @@ In the cloud workspace, use `npm ci --cache /workspace/.npm-cache` if the defaul
 - **Right-click towers** to toggle them into a movement group without opening previews. **Right-drag** draws a selection box. **Left-click clear ground** to give the group spaced, reachable destinations; Escape clears the selection. Group commands validate every route before moving any unit.
 - Tower drag-and-drop is disabled. **Dragging the map pans the camera**, even if the drag begins over a tower. It does not relocate the tower.
 - **Scroll over the map** to zoom in/out. The + / − controls provide an alternative. **⌖ Recenter kingdom** pans back to your home.
-- The visible canvas is a viewport into a **3200 × 2400** world, not the edge of the battlefield. The lighter forest, irregular ponds, small lake and continuous curved river are real movement obstacles; leaves/shadows are decoration. Collision footprints are slightly smaller than the artwork. The world is larger than the viewport but is finite.
+- The visible canvas is a viewport into a **6400 × 4800** (four times the original area) world, not the edge of the battlefield. The lighter forest, irregular ponds, small lake and continuous curved river are real movement obstacles; leaves/shadows are decoration. Collision footprints are slightly smaller than the artwork. The world is larger than the viewport but is finite.
 - **Pause** freezes simulation, while **1× → 2× → 4× → 8×** cycles simulation speed. Previews also pause and restore the prior pause state. Speed affects movement, combat, loot collection, wave timers and cooldowns.
 
-The collapsible left **Digit shop** deploys units onto clear ground after you choose a class. Hold **Ctrl** while clicking to place multiple units of that class; release Ctrl to finish. Energy is charged when the placement succeeds. The initial nine-unit limit includes support units; kingdom upgrades and each conquered rival kingdom add two spaces. Movement is free and uses class-specific speed, not dragging.
+The collapsible left **Digit shop** deploys units onto clear ground after you choose a class. Hold **Ctrl** while clicking to place multiple units of that class; release Ctrl to finish. Energy is charged when the placement succeeds. The initial nine-unit limit includes support units; kingdom upgrades add **one space per level**, and each conquered rival kingdom adds two spaces. Movement is free and uses class-specific speed, not dragging.
 
 | Unit          |       Cost | Base damage | Move speed | Role                                                                |
 | ------------- | ---------: | ----------: | ---------: | ------------------------------------------------------------------- |
@@ -54,13 +54,14 @@ The package contains **ten number tiles**, all from **1–7** (one of each plus 
 
 ## Physical loot and experience
 
-Ordinary enemy kills now leave more physical experience. Each kill independently rolls:
+Ordinary enemy kills leave physical experience with reduced drop odds. Each kill independently rolls:
 
-- **Two 80% XP-drop rolls** initially; additional rolls unlock at higher loot levels, up to five. Each bob is worth **1, 2 or 5 XP** initially (60% / 30% / 10%), with a higher minimum at later levels.
+- **Two 50% XP-drop rolls** initially; additional rolls unlock at higher loot levels, up to five. Each bob is worth **1, 2 or 5 XP** initially (60% / 30% / 10%), with a higher minimum at later levels.
 - **4%** chance of a physical random number tile.
-- **0.5%** chance of a physical unlocked symbol tile.
+- **0.5%** chance of a **+ or −** tile.
+- From **wave 20**, a separate **0.01%** chance of a **× or ÷** tile (equally likely), even if the research is still locked. Enemy kills never drop ^.
 
-Neither is granted until a living tower is in collection range. Move a tower to the item, or use a Collector to gather a larger area. Loot does not disappear on a timer. Dropped number ranges increase with the current level, capped at 50: early levels give smaller values; higher levels have a higher minimum and maximum. Stronger enemy roles use higher loot levels for better number bands and XP; Sentinels have a substantial loot-level bonus.
+Neither is granted until a living tower is in collection range. Move a tower to the item, or use a Collector to gather a larger area. Loot does not disappear on a timer. Enemy and supply-box numbers are **1–5 on 98% of number rolls**, with **2% yielding 6–10**, at every wave. Numbers above 10 are reserved for the shop (or player calculations). Stronger roles still improve XP yields, without increasing number quality. Ordinary enemy Energy rewards are reduced by approximately **10%**, rounded to whole Energy.
 
 Experience is a **shared spendable currency**, not automatic per-tower levelling. Energy rewards still arrive on kills; Research Points still arrive on wave completion. The HUD shows all currencies separately.
 
@@ -73,9 +74,13 @@ Open **Experience shop** for **number lootboxes**, replacing direct number purch
 | T3  | 11–15        |       65 |                0.8% |
 | T4  | 16–20        |      100 |                1.0% |
 
-**Tile economy** reduces each box price by 1 XP per rank (minimum 1). Individual symbols remain available: **+ 15 XP**, **− 20 XP**, **×/÷ 150 XP**, **^ 300 XP**. Purchases show odds and require confirmation, then display the result. Numbers above 20 still come from enemy loot or calculator results.
+**Tile economy** reduces each box price by 1 XP per rank (minimum 1). Individual symbols remain available: **+ 15 XP**, **− 20 XP**, **×/÷ 150 XP**, **^ 300 XP**. Purchases show odds and display their result immediately, with a 0.2-second cooldown. Numbers above 20 can be created using the calculator.
 
 When a tower is destroyed, **all equipped tiles** scatter as separate ground items, including duplicate numbers. They have a brief 0.35-second landing delay before collection. Nothing is lost to a random death-drop roll. Shots already in flight can still land after the shooter dies.
+
+Nearby uncollected XP bobs merge after **five simulation seconds**, within a **110-unit** area. Merged bobs use **3, 5, 7, 10, 15, 25, 30 or 50 XP** denominations; larger totals split into multiple bobs, and 1–2 XP remainders stay intact. No XP is lost or created. Bigger bobs have larger artwork, and distant loot stays where it dropped.
+
+The Experience shop shows an **available inventory panel beside the merchandise**, listing bag tile counts and Surge ownership. Equipped/calculator/safe tiles are reserved separately. Lootbox and symbol purchases are immediate, with a **spinner and 0.2-second shared cooldown**; they no longer open confirmation prompts. Costs and results update after purchase. Other upgrade confirmations remain.
 
 ## Modify stats: damage only
 
@@ -125,11 +130,13 @@ Pages expand smoothly from their opening control over a darkened background, inc
 
 At the kingdom, an enemy **stays alive and repeatedly attacks** on its cooldown. Each kingdom hit is deliberately smaller than its tower attack. Defenders must kill it; reaching the kingdom no longer makes it disappear or automatically completes its wave. Nearby Herald/Crown auras still buff enemies. Bosses retain charging, area strikes and aura roles, with distinct health bars.
 
-Enemies now have **30% less base HP**, and each wave has **25% fewer enemies** than its previous population formula (rounded to the nearest enemy). Waves **1–4 contain only Marauders and weaker Raiders**; Hex Spitters arrive at wave 5, armoured units at 7, heralds at 8 and brutes at 9. **T1 covers waves 1–10**, T2 covers 11–20, up to **T10 at wave 91 onward**. Each tier adds 25% of base HP, damage and armour; movement increases 5%, range 2.5%, and attack frequency 3% per tier. Tier stats cap at T10 while population, spawn pressure and boss mixtures continue the endless progression. Bosses now move slowly (base speeds 9–13) with only a modest 15% movement surge during their signalled ability.
+Enemy base HP has been increased by **10% over the previous balance** (after its earlier 30% reduction), and each wave has **25% fewer enemies** than its previous population formula (rounded to the nearest enemy). Waves **1–4 contain only Marauders and weaker Raiders**; Hex Spitters arrive at wave 5, armoured units at 7, heralds at 8 and brutes at 9. **T1 covers waves 1–10**, T2 covers 11–20, up to **T10 at wave 91 onward**. Each tier adds 25% of base HP, damage and armour; movement increases 5%, range 2.5%, and attack frequency 3% per tier. Tier stats cap at T10 while population, spawn pressure and boss mixtures continue the endless progression. Bosses now move slowly (base speeds 9–13) with only a modest 15% movement surge during their signalled ability.
+
+**Half of each wave**, rounded down, arrives in coordinated squads of 2–4, interleaved with solitary arrivals. Squads share an approach direction and pace: tanks lead, ranged units follow behind, all-melee packs travel together, and wave bosses have AOE Mage escorts. Retaliating against a nearby tower can break formation. Squad composition preserves the wave population.
 
 **Enemy codex** opens a two-page book with enemy descriptions, health, damage, range, speed, armour and attack interval. Turn pages and select T1–T10 to inspect the exact scaled stats. **Hover an enemy** on the map for a compact live HP/damage/range card. Each wave opens with a central fading **“Wave X: …”** title; boss waves add a red **BOSS INCOMING** warning.
 
-Waves auto-start after a **30-second interval** once the previous wave is cleared. **Start level now** skips the remaining wait. Use **Pause** whenever needed; there is no automatic fifth-wave pause. Health, count and enemy mixtures scale over the endless expedition; bosses first appear at **wave 10**, then **15, 20, 25…**, rotating three boss types with multiple bosses later. Waves 1–9 contain no bosses. Each boss guarantees five physical XP pickups worth `20 + 2 × level` each (**200 total XP at wave 10**), **three level-scaled number tiles** and **two random symbol tiles**. Move towers to collect them; advanced symbols still require their discoveries.
+Waves auto-start after a **30-second interval** once the previous wave is cleared. **Start level now** skips the remaining wait. Use **Pause** whenever needed; there is no automatic fifth-wave pause. Health, count and enemy mixtures scale over the endless expedition; bosses first appear at **wave 10**, then **15, 20, 25…**, rotating three boss types with multiple bosses later. Waves 1–9 contain no bosses. Each boss guarantees five physical XP pickups worth `20 + 2 × level` each (**200 total XP at wave 10**), **three low-number tiles**. Symbols now use the same 0.5% basic / wave-20 0.01% advanced rolls instead of guaranteed boss symbols. Move towers to collect them; advanced symbols still require their discoveries.
 
 **Numerical Surge** must first be **unlocked for 200 XP** in the Experience shop, once per expedition. The unlock survives wave retries and resets on a full expedition restart. Its reusable button is below the Digit shop, with its description: all shooters fire **1.8× faster for six simulation seconds**, with a **25-second cooldown**. Collectors and Healers receive no firing benefit.
 
@@ -137,7 +144,7 @@ Waves auto-start after a **30-second interval** once the previous wave is cleare
 
 The **Lumberjack** costs **60 Energy**, has **190 HP**, and deals **4 melee damage** once per second in a **90° forward cone** within 46 units plus the victim’s collision radius. Its axe swings left to right with a rotating tip. Rear and distant enemies are spared. Click a tree to assign a clear approach position. When no enemy is in melee range, it automatically cuts a nearby tree. Trees have **30 HP**; each slice deals 4 damage and costs **4 Energy**. The final slice leaves **2–4 physical XP** at the stump. With less than 4 Energy, it stops cutting and continues fighting enemies. Felled trees stop blocking routes and regenerate after **120 simulation seconds**, waiting if a unit or wall occupies the trunk. The forest and research bonuses reset with the expedition.
 
-Two rival kingdoms stand at **(550, 450)** in the northwest and **(2650, 1950)** in the southeast. Each has **595 HP** and three strong defenders: a **Sentinel, Archer and Mage**. Attacking a defender or its kingdom alerts nearby guards to pursue the attacking allies within their **240-radius territory**; they return to their posts when the attacker leaves it. Archers carry tiny bows and fire visible arrows; mages fire visible splash-damage orbs. Ranged damage lands when the projectile arrives, and enemies gently wobble as they move. Click a rival kingdom with a selected tower to approach within attack range, or move a group nearby. Send allies there to destroy the kingdom; conquest pays **3 Research Points, 150 XP and +2 tower capacity**, exactly once. Surviving defenders disperse. Remote guards and kingdoms do not block wave completion. A wave retry restores the outpost state recorded at the wave start; conquests reset on a full expedition restart.
+Two rival kingdoms stand at **(−500, −300)** in the northwest and **(3700, 2700)** in the southeast. Each has **2,620 HP** and **17 defenders: 3 ranged (2 Archers and 1 Mage), 7 armoured tanks, 5 strong melee Sentinels and 2 elite bosses**. Standard defenders have 3× base health with T3 offensive stats; bosses have 10× base health and T5 offensive stats (roughly 4,770 / 8,860 HP). The kingdom and all defenders reduce physical tower damage by **50%**, after armour. This applies to shots, ricochets, melee, tower death bursts and kingdom bombs. Ice Blaster hits and lingering frost are magical and bypass that resistance. They are not targeted by normal enemies. Guard bosses are territorial defenders, so their presence does not announce a wave boss at the start of the game. Attacking a defender or its kingdom alerts nearby guards to pursue the attacking allies within their **240-radius territory**; they return to their posts when the attacker leaves it. Archers carry tiny bows and fire visible arrows; mages fire visible splash-damage orbs. Ranged damage lands when the projectile arrives, and enemies gently wobble as they move. Click a rival kingdom with a selected tower to approach within attack range, or move a group nearby. Send allies there to destroy the kingdom; conquest pays **3 Research Points, 150 XP and +2 tower capacity**, exactly once. Surviving defenders disperse. Remote guards and kingdoms do not block wave completion. A wave retry restores the outpost state recorded at the wave start; conquests reset on a full expedition restart.
 
 ## Kingdom defenses and wave lootboxes
 
@@ -173,7 +180,7 @@ Safe inventory and best level use this browser's local storage. If storage is un
 - `src/data/balance.ts`: large world, kingdom and deterministic tree/rock obstacle layout.
 - `src/data/campaign.ts`: classes, movement/collection radii, enemy roles, endless waves, loot odds, prices and global upgrade costs.
 - `src/systems/NavigationSystem.ts`: collision-aware A* routes, safe smoothing and route following.
-- `src/systems/LootSystem.ts`: physical XP/number drops, level-scaled number bands and starter package.
+- `src/systems/LootSystem.ts`: physical XP drops, five-second local XP merging, restricted number/symbol drops and starter package.
 - `src/systems/GameSession.ts`: ownership, slotted grids, purchases, global upgrades, collection and one-time recovery.
 - `src/systems/CombatSystem.ts`: provoked targeting, muzzle projectiles, frost fields and tower destruction.
 - `src/systems/FrontierSystem.ts`: regenerating trees, Lumberjack harvesting, guarded kingdoms and one-time conquest rewards.

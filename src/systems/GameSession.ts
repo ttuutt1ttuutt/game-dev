@@ -816,7 +816,8 @@ export class GameSession {
               : e.enemy.kind === "armored"
                 ? 2
                 : 0);
-        if (e.enemy.isBoss) this.loot.bossDrops(e, level);
+        if (e.enemy.isBoss)
+          this.loot.bossDrops(e, level, Math.max(1, this.waves.index + 1));
         else
           this.loot.drops(
             e,
@@ -829,6 +830,7 @@ export class GameSession {
                 return false;
               }
             }),
+            Math.max(1, this.waves.index + 1),
           );
         if (
           this.research.unlocked.has("extraExperience") &&

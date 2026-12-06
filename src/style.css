@@ -1788,3 +1788,89 @@ canvas {
 .codex-leaf > small:last-child {
   color: #68543c;
 }
+.tile-market-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 18px;
+  align-items: start;
+}
+.tile-market-stock,
+.shop-inventory {
+  min-width: 0;
+}
+.shop-inventory {
+  position: sticky;
+  top: 0;
+  padding: 16px;
+  background: #223c40;
+  border: 1px solid #68867b;
+  border-radius: 12px;
+}
+.shop-inventory h3 {
+  margin-top: 0;
+  color: #d5eab5;
+}
+.shop-inventory-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+  max-height: 330px;
+  overflow: auto;
+}
+.inventory-chip {
+  display: inline-block;
+  border: 1px solid #7d9471;
+  border-radius: 6px;
+  background: #354b3e;
+  color: #e1edb7;
+  padding: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.inventory-chip.symbol-tile {
+  border-color: #a48cb4;
+  color: #e4cef4;
+  background: #473e58;
+}
+.purchase-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid #d4e8a855;
+  border-top-color: #e3f1c5;
+  border-radius: 50%;
+  animation: purchasing 0.5s linear infinite;
+  vertical-align: middle;
+}
+button[aria-busy="true"] {
+  opacity: 0.8;
+}
+.guard-resistance {
+  display: block;
+  color: #dfc99b;
+  line-height: 1.5;
+  margin-top: 12px;
+}
+@keyframes purchasing {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 700px) {
+  .tile-market-layout {
+    grid-template-columns: 1fr;
+  }
+  .shop-inventory {
+    position: static;
+    grid-row: 1;
+  }
+  .shop-inventory-tiles {
+    max-height: 150px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .purchase-spinner {
+    animation: none;
+  }
+}

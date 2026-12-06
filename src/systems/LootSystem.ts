@@ -7,7 +7,14 @@ export type BoxContents = {
   experience: number;
 };
 export type Loot =
-  | { id: number; x: number; y: number; kind: "experience"; amount: number }
+  | {
+      id: number;
+      x: number;
+      y: number;
+      kind: "experience";
+      amount: number;
+      age?: number;
+    }
   | {
       id: number;
       x: number;
@@ -24,11 +31,9 @@ export type Loot =
       kind: "lootbox";
       contents: BoxContents;
     };
-export function numberRange(level: number) {
-  return {
-    min: Math.min(50, 1 + Math.floor((level - 1) * 1.5)),
-    max: Math.min(50, 4 + level * 4),
-  };
+export const XP_DENOMINATIONS = [3, 5, 7, 10, 15, 25, 30, 50] as const;
+export function numberRange(_level: number) {
+  return { min: 1, max: 10 };
 }
 export class LootSystem {
   items: Loot[] = [
@@ -37,9 +42,49 @@ export class LootSystem {
   private next = 2;
   constructor(private random: () => number = Math.random) {}
   update(dt: number) {
-    for (const item of this.items)
+    for (const item of this.items) {
+      if (item.kind === "experience") item.age = (item.age ?? 0) + dt;
       if (item.kind === "tile" && item.availableIn)
         item.availableIn = Math.max(0, item.availableIn - dt);
+    }
+    const visited = new Set<number>();
+    const old = this.items.filter(
+      (i): i is Extract<Loot, { kind: "experience" }> =>
+        i.kind === "experience" && (i.age ?? 0) >= 5,
+    );
+    for (const seed of old) {
+      if (visited.has(seed.id)) continue;
+      const cluster = old.filter(
+        (i) =>
+          !visited.has(i.id) && Math.hypot(i.x - seed.x, i.y - seed.y) <= 110,
+      );
+      for (const i of cluster) visited.add(i.id);
+      if (cluster.length < 2) continue;
+      const sum = cluster.reduce((total, i) => total + i.amount, 0),
+        amounts: number[] = [];
+      let remainder = sum;
+      for (const value of [...XP_DENOMINATIONS].reverse())
+        while (remainder >= value) {
+          amounts.push(value);
+          remainder -= value;
+        }
+      if (remainder) amounts.push(remainder);
+      if (
+        amounts.length >= cluster.length &&
+        Math.max(...amounts) <= Math.max(...cluster.map((i) => i.amount))
+      )
+        continue;
+      const x = cluster.reduce((v, i) => v + i.x * i.amount, 0) / sum,
+        y = cluster.reduce((v, i) => v + i.y * i.amount, 0) / sum;
+      const ids = new Set(cluster.map((i) => i.id));
+      this.items = this.items.filter((i) => !ids.has(i.id));
+      amounts.forEach((amount, i) =>
+        this.experience(
+          { x: x + (i % 3) * 14, y: y + Math.floor(i / 3) * 14 },
+          amount,
+        ),
+      );
+    }
   }
   tile(point: Point, tile: Tile, availableIn = 0) {
     this.items.push({
@@ -58,9 +103,15 @@ export class LootSystem {
       y: point.y,
       kind: "experience",
       amount,
+      age: 0,
     });
   }
-  drops(point: Point, level: number, symbols: SymbolTile[] = ["+", "−"]) {
+  drops(
+    point: Point,
+    level: number,
+    _symbols: SymbolTile[] = ["+", "−"],
+    waveLevel = level,
+  ) {
     const rolls = Math.min(5, 2 + Math.floor((level - 1) / 8));
     for (let i = 0; i < rolls; i++)
       if (this.random() < LOOT.experienceChance) {
@@ -76,20 +127,27 @@ export class LootSystem {
           amount,
         );
       }
-    if (this.random() < LOOT.numberChance) {
-      const band = numberRange(level);
-      this.tile(
-        { x: point.x + 12, y: point.y + 8 },
-        band.min + Math.floor(this.random() * (band.max - band.min + 1)),
-      );
-    }
+    if (this.random() < LOOT.numberChance)
+      this.tile({ x: point.x + 12, y: point.y + 8 }, this.enemyNumber());
+    this.symbolDrop(point, waveLevel);
+  }
+  private enemyNumber() {
+    const rare = this.random() < LOOT.uncommonNumberChance;
+    return (rare ? 6 : 1) + Math.floor(this.random() * 5);
+  }
+  private symbolDrop(point: Point, waveLevel: number) {
     if (this.random() < LOOT.symbolChance)
       this.tile(
         { x: point.x - 12, y: point.y + 8 },
-        symbols[Math.floor(this.random() * symbols.length)] ?? "+",
+        this.random() < 0.5 ? "+" : "−",
+      );
+    if (waveLevel >= 20 && this.random() < LOOT.advancedSymbolChance)
+      this.tile(
+        { x: point.x + 12, y: point.y - 12 },
+        this.random() < 0.5 ? "×" : "÷",
       );
   }
-  bossDrops(point: Point, level: number) {
+  bossDrops(point: Point, level: number, waveLevel = level) {
     // Guaranteed physical rewards, collected by moving a tower into range.
     for (let i = 0; i < 5; i++) {
       const angle = (i * Math.PI * 2) / 5;
@@ -101,26 +159,20 @@ export class LootSystem {
         20 + level * 2,
       );
     }
-    const range = numberRange(level);
     for (let i = 0; i < 3; i++)
       this.tile(
         { x: point.x - 24 + i * 24, y: point.y + 16 },
-        range.min + Math.floor(this.random() * (range.max - range.min + 1)),
+        this.enemyNumber(),
       );
-    const symbols: SymbolTile[] = ["+", "−", "×", "÷", "^"];
-    for (let i = 0; i < 2; i++)
-      this.tile(
-        { x: point.x - 14 + i * 28, y: point.y - 16 },
-        symbols[Math.floor(this.random() * symbols.length)],
-      );
+    this.symbolDrop(point, waveLevel);
   }
   waveBox(level: number, symbols: SymbolTile[], valid: (p: Point) => boolean) {
     if (this.random() >= 0.25) return false;
     let point: Point | undefined;
     for (let i = 0; i < 80; i++) {
       const p = {
-        x: 80 + this.random() * (WORLD.width - 160),
-        y: 80 + this.random() * (WORLD.height - 160),
+        x: WORLD.minX + 80 + this.random() * (WORLD.width - 160),
+        y: WORLD.minY + 80 + this.random() * (WORLD.height - 160),
       };
       if (valid(p)) {
         point = p;
@@ -128,23 +180,28 @@ export class LootSystem {
       }
     }
     if (!point)
-      for (let x = 100; x < WORLD.width - 100 && !point; x += 100)
-        for (let y = 100; y < WORLD.height - 100; y += 100)
+      for (
+        let x = WORLD.minX + 100;
+        x < WORLD.minX + WORLD.width - 100 && !point;
+        x += 100
+      )
+        for (
+          let y = WORLD.minY + 100;
+          y < WORLD.minY + WORLD.height - 100;
+          y += 100
+        )
           if (valid({ x, y })) {
             point = { x, y };
             break;
           }
     if (!point) return false;
-    const band = numberRange(level),
-      contents: BoxContents = {
-        numbers: [],
-        symbols: [],
-        experience: 10 + level * 3,
-      };
+    const contents: BoxContents = {
+      numbers: [],
+      symbols: [],
+      experience: 10 + level * 3,
+    };
     for (let i = 0; i < Math.min(20, 3 + Math.floor(level / 3)); i++)
-      contents.numbers.push(
-        band.min + Math.floor(this.random() * (band.max - band.min + 1)),
-      );
+      contents.numbers.push(this.enemyNumber());
     for (let i = 0; i < Math.min(8, 1 + Math.floor(level / 5)); i++)
       contents.symbols.push(
         symbols[Math.floor(this.random() * symbols.length)] ?? "+",

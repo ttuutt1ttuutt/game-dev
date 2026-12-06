@@ -37,6 +37,8 @@ export class Workshop {
   private digit?: Digit;
   private active: 0 | 1 | 2 = 0;
   private shopResult = "";
+  private purchaseUntil = 0;
+  private purchaseTimer?: ReturnType<typeof setTimeout>;
   constructor(
     private game: GameSession,
     private restart: () => void,
@@ -416,14 +418,14 @@ export class Workshop {
       el(
         "p",
         "muted",
-        `All unit classes count towards the team limit. Each upgrade adds 2 spaces. ${this.game.combat.digits.length} deployed · ${this.game.towerLimit} → ${this.game.towerLimit + 2} maximum.`,
+        `All unit classes count towards the team limit. Each upgrade adds 1 space. ${this.game.combat.digits.length} deployed · ${this.game.towerLimit} → ${this.game.towerLimit + 1} maximum.`,
       ),
     );
     const expand = button(
       `Expand team · ${this.game.towerLimitCost} Energy`,
       () =>
         this.confirm(
-          `Spend ${this.game.towerLimitCost} Energy for 2 more tower spaces?`,
+          `Spend ${this.game.towerLimitCost} Energy for 1 more tower space?`,
           () => this.game.upgradeTowerLimit(),
           () => this.renderKingdom(),
         ),
@@ -534,6 +536,24 @@ export class Workshop {
       ),
     );
   }
+  private purchase(button: HTMLButtonElement, action: () => void) {
+    if (performance.now() < this.purchaseUntil) return;
+    this.attempt(() => {
+      action();
+      this.purchaseUntil = performance.now() + 200;
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.prepend(el("span", "purchase-spinner"));
+      this.purchaseTimer = setTimeout(() => {
+        if (
+          !this.disposed &&
+          this.dialog.open &&
+          this.title.textContent === "Experience shop"
+        )
+          this.renderExperienceShop();
+      }, 200);
+    });
+  }
   openExperienceShop(origin?: DOMRect) {
     this.show("Experience shop", origin);
     this.shopResult = "";
@@ -596,37 +616,73 @@ export class Workshop {
       const buy = button(
         `Buy T${box.tier} box · ${cost} XP`,
         () =>
-          this.confirm(
-            `Spend ${cost} XP for a random ${box.min}–${box.max} number? Bonus symbol chance: ${(box.symbolChance * 100).toFixed(1)}%.`,
-            () => {
-              const prize = this.game.buyNumberBox(box.tier);
-              this.shopResult = `T${box.tier} opened · number ${prize.number}${prize.symbol ? ` + bonus ${prize.symbol} symbol` : ""}`;
-            },
-            () => this.renderExperienceShop(),
-          ),
+          this.purchase(buy, () => {
+            const prize = this.game.buyNumberBox(box.tier);
+            this.shopResult = `T${box.tier} opened · number ${prize.number}${prize.symbol ? ` + bonus ${prize.symbol} symbol` : ""}`;
+          }),
         "primary",
       );
       buy.disabled =
-        this.game.experience < cost || this.game.outcome === "lost";
+        this.game.experience < cost ||
+        this.game.outcome === "lost" ||
+        performance.now() < this.purchaseUntil;
       card.append(buy);
       boxes.append(card);
     }
-    this.content.append(boxes);
+    const market = el("div", "tile-market-layout");
+    const stock = el("section", "tile-market-stock");
+    const inventory = el("aside", "shop-inventory");
+    inventory.setAttribute("aria-label", "Available inventory");
+    inventory.append(
+      el("h3", "", "Your inventory"),
+      el(
+        "small",
+        "muted",
+        "Available tiles · equipped and safe tiles stay reserved",
+      ),
+    );
+    const list = el("div", "shop-inventory-tiles");
+    for (const [key, count] of Object.entries(this.game.tiles.bag)) {
+      const tile = readTile(key);
+      if (tile !== null && count > 0)
+        list.append(
+          el(
+            "span",
+            `inventory-chip ${typeof tile === "string" ? "symbol-tile" : ""}`,
+            `${tile} × ${count}`,
+          ),
+        );
+    }
+    if (!list.childElementCount)
+      list.append(el("p", "muted", "No available tiles yet."));
+    inventory.append(
+      list,
+      el(
+        "p",
+        "muted",
+        `Surge: ${this.game.surgeUnlocked ? "unlocked" : "not purchased"}`,
+      ),
+    );
+    stock.append(boxes);
+    market.append(stock, inventory);
+    this.content.append(market);
     const symbols = el("section", "upgrade-card");
     symbols.append(el("h3", "", "Symbol tiles"));
     for (const symbol of ["+", "−", "×", "÷", "^"] as const) {
       const cost = EXPERIENCE_SHOP.symbolCost(symbol),
         b = button(`${symbol} · ${cost} XP`, () =>
-          this.confirm(
-            `Buy ${symbol} for ${cost} experience?`,
-            () => this.game.buyTile(symbol),
-            () => this.renderExperienceShop(),
-          ),
+          this.purchase(b, () => {
+            this.game.buyTile(symbol);
+            this.shopResult = `Purchased ${symbol} symbol`;
+          }),
         );
-      b.disabled = this.game.experience < cost || this.game.outcome === "lost";
+      b.disabled =
+        this.game.experience < cost ||
+        this.game.outcome === "lost" ||
+        performance.now() < this.purchaseUntil;
       symbols.append(b);
     }
-    this.content.append(symbols);
+    stock.append(symbols);
   }
   openResearch(origin?: DOMRect) {
     this.show("Research Points · discoveries", origin);
@@ -806,6 +862,7 @@ export class Workshop {
   }
   destroy() {
     this.disposed = true;
+    clearTimeout(this.purchaseTimer);
     this.dialog.remove();
   }
 }

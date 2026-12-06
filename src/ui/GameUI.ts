@@ -345,6 +345,16 @@ export class GameUI {
       stat("range", "Attack range", spec.attackRange.toFixed(0)),
     );
     this.enemyPopup.append(stats);
+    if (enemy.squad !== null)
+      this.enemyPopup.append(el("small", "muted", "Coordinated enemy squad"));
+    if (enemy.damageReduction)
+      this.enemyPopup.append(
+        el(
+          "small",
+          "guard-resistance",
+          "Stronghold guard · 50% physical resistance · magical frost bypasses it",
+        ),
+      );
   }
 
   hideDigit() {
@@ -470,7 +480,9 @@ export class GameUI {
       this.record(g.lastPickup);
     }
     this.pickup.hidden = performance.now() > this.pickupUntil;
-    const bosses = g.combat.enemies.filter((e) => e.isBoss);
+    const bosses = g.combat.enemies.filter(
+      (e) => e.isBoss && e.outpostId === null,
+    );
     while (this.bossList.childElementCount > bosses.length)
       this.bossList.lastElementChild?.remove();
     bosses.forEach((e, i) => {

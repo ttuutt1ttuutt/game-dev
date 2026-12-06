@@ -24,9 +24,9 @@ test("wave populations are 25 percent lower, with rounding, and early waves are 
   assert.ok(createWave(5).enemies.includes("spitter"));
 });
 test("all enemy health values are reduced and boss movement stays slow", () => {
-  assert.equal(ENEMIES.basic.health, 22);
-  assert.equal(ENEMIES.fast.health, 17);
-  assert.equal(ENEMIES.fortress.health, 595);
+  assert.equal(ENEMIES.basic.health, 24);
+  assert.equal(ENEMIES.fast.health, 19);
+  assert.equal(ENEMIES.fortress.health, 655);
   for (const kind of ["boss", "juggernaut", "wraith"] as const)
     assert.ok(ENEMIES[kind].speed <= 13);
 });
@@ -109,7 +109,7 @@ test("retry restores five modified towers, exact positions/HP, currencies and gl
   assert.equal(g.experience, 777);
   assert.equal(g.research.points, 15);
   assert.equal(g.damageInputCap, 30);
-  assert.equal(g.towerLimit, 11);
+  assert.equal(g.towerLimit, 10);
   assert.deepEqual(g.tiles.bag, { "n:7": 8, "s:+": 3 });
   assert.equal(g.combat.baseHealth, 100);
   assert.equal(g.combat.ricochetRank, 1);
@@ -252,7 +252,7 @@ test("new research and kingdom upgrades remain purchased without refunding their
   assert.ok(g.research.unlocked.has("healingParadise"));
   assert.equal(g.digit!.bonusHealth, 10);
   assert.equal(g.damageInputCap, 30);
-  assert.equal(g.towerLimit, 11);
+  assert.equal(g.towerLimit, 10);
   assert.equal(g.combat.launcherRank, 1);
   assert.equal(g.combat.ricochetRank, 1);
   assert.equal(g.surgeUnlocked, true);

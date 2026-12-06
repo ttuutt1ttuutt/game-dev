@@ -1,5 +1,6 @@
 import { OBSTACLES, OUTPOSTS, type Obstacle } from "../data/balance";
 import { ENEMIES } from "../data/campaign";
+import { NavigationSystem } from "./NavigationSystem";
 import { Enemy } from "../entities/Enemy";
 import type { GameSession } from "./GameSession";
 import type { CombatEvent } from "./CombatSystem";
@@ -13,14 +14,31 @@ export class FrontierSystem {
     (o, id) => ({ ...o, id, health: 30, regrow: 0 }),
   );
   outposts = OUTPOSTS.map((o, id) => {
-    const castle = new Enemy("fortress", o);
+    const castle = new Enemy("fortress", o, 4);
     castle.outpostId = id;
-    const guards = Array.from({ length: 3 }, (_, i) => {
-      const angle = (i * Math.PI * 2) / 3;
-      const e = new Enemy((["sentinel", "archer", "mage"] as const)[i], {
-        x: o.x + Math.cos(angle) * 120,
-        y: o.y + Math.sin(angle) * 120,
-      });
+    castle.damageReduction = 0.5;
+    const kinds = [
+      "archer",
+      "archer",
+      "mage",
+      ...Array(7).fill("armored"),
+      ...Array(5).fill("sentinel"),
+      "boss",
+      "juggernaut",
+    ] as import("../data/campaign").EnemyKind[];
+    const guards = kinds.map((kind, i) => {
+      const angle = (i * Math.PI * 2) / kinds.length;
+      const radius = i < 3 ? 105 : i < 15 ? 170 : 205;
+      const e = new Enemy(
+        kind,
+        {
+          x: o.x + Math.cos(angle) * radius,
+          y: o.y + Math.sin(angle) * radius,
+        },
+        ENEMIES[kind].boss ? 10 : 3,
+        ENEMIES[kind].boss ? 5 : 3,
+      );
+      e.damageReduction = 0.5;
       e.guardHome = { x: o.x, y: o.y };
       e.guardPost = { x: e.x, y: e.y };
       e.outpostId = id;
@@ -36,6 +54,38 @@ export class FrontierSystem {
     ];
   }
   install(g: GameSession) {
+    const navigation = new NavigationSystem(this.obstacles);
+    for (const outpost of this.outposts) {
+      const placed: Enemy[] = [];
+      for (const guard of outpost.guards) {
+        const preferred = { x: guard.x, y: guard.y };
+        let found = false;
+        for (let ring = 0; ring <= 8 && !found; ring++)
+          for (let i = 0; i < 32; i++) {
+            const angle = (i * Math.PI) / 16,
+              p = {
+                x: preferred.x + Math.cos(angle) * ring * 18,
+                y: preferred.y + Math.sin(angle) * ring * 18,
+              };
+            if (
+              Math.hypot(p.x - outpost.x, p.y - outpost.y) > 225 ||
+              !navigation.valid(p, ENEMIES[guard.kind].radius + 3) ||
+              placed.some(
+                (e) =>
+                  Math.hypot(e.x - p.x, e.y - p.y) <
+                  ENEMIES[e.kind].radius + ENEMIES[guard.kind].radius + 5,
+              )
+            )
+              continue;
+            guard.x = p.x;
+            guard.y = p.y;
+            guard.guardPost = { ...p };
+            placed.push(guard);
+            found = true;
+            break;
+          }
+      }
+    }
     g.combat.enemies.push(
       ...this.outposts.flatMap((o) => [o.castle, ...o.guards]),
     );

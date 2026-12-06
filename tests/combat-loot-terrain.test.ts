@@ -5,7 +5,7 @@ import { CombatSystem } from "../src/systems/CombatSystem";
 import { Digit } from "../src/entities/Digit";
 import { Enemy } from "../src/entities/Enemy";
 import { NUMBER_BOXES } from "../src/data/campaign";
-import { OBSTACLES, WATERS } from "../src/data/balance";
+import { OBSTACLES, WATERS, WORLD } from "../src/data/balance";
 import { tileCount } from "../src/systems/TileSystem";
 
 test("Lumberjack cleaves nearby enemies in a 90-degree forward cone, sparing rear and distant units", () => {
@@ -199,7 +199,10 @@ test("successful wave-box spawns produce a distinct notification serial exactly 
 test("water and smaller tree footprints block paths, while clicking obstacles chooses a clear side", () => {
   const g = new GameSession();
   assert.ok(WATERS.length > 0);
-  assert.ok(OBSTACLES.filter((o) => o.kind === "tree").length < 100);
+  assert.ok(
+    OBSTACLES.filter((o) => o.kind === "tree").length <
+      (100 * WORLD.width * WORLD.height) / (3200 * 2400),
+  );
   for (const w of WATERS) assert.equal(g.navigation.valid(w, 24, true), false);
   const rock = OBSTACLES.find((o) => o.kind === "rock")!;
   g.moveDigit(g.digit!, rock);

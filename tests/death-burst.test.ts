@@ -5,6 +5,7 @@ import { GameSession } from "../src/systems/GameSession";
 import { Digit } from "../src/entities/Digit";
 import { Enemy } from "../src/entities/Enemy";
 import {
+  ENEMIES,
   CLASSES,
   DEATH_BURST,
   towerDeathDamage,
@@ -80,9 +81,9 @@ test("burst kills follow the normal reward path once, with no duplicate projecti
   ];
   const energy = g.energy;
   g.update(0);
-  assert.equal(g.energy, energy + 12);
+  assert.equal(g.energy, energy + ENEMIES.basic.reward);
   assert.equal(g.combat.defeated, 1);
   assert.equal(g.combat.projectiles.length, 0);
   g.update(0);
-  assert.equal(g.energy, energy + 12);
+  assert.equal(g.energy, energy + ENEMIES.basic.reward);
 });

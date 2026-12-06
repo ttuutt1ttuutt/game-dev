@@ -5,6 +5,10 @@ import type { Digit } from "./Digit";
 import { NAVIGATION, followRoute } from "../systems/NavigationSystem";
 export class Enemy {
   navigation = NAVIGATION;
+  damageReduction = 0;
+  squad: number | null = null;
+  formationLeader: Enemy | null = null;
+  formationOffset: Point | null = null;
   guardHome: Point | null = null;
   guardPost: Point | null = null;
   guardRadius = 240;

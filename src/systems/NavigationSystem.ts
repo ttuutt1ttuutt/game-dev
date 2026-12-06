@@ -40,6 +40,10 @@ class Queue {
 export class NavigationSystem {
   readonly cell = 40;
   private caches = new Map<string, Uint8Array>();
+  private buckets = new Map<
+    string,
+    { x: number; y: number; radius: number }[]
+  >();
   constructor(
     readonly obstacles: readonly Pick<
       Obstacle,
@@ -47,15 +51,41 @@ export class NavigationSystem {
     >[] = OBSTACLES,
     readonly width = WORLD.width,
     readonly height = WORLD.height,
-  ) {}
+    readonly minX = width === WORLD.width ? WORLD.minX : 0,
+    readonly minY = height === WORLD.height ? WORLD.minY : 0,
+  ) {
+    for (const obstacle of obstacles)
+      for (
+        let x = Math.floor((obstacle.x - obstacle.radius) / 160);
+        x <= Math.floor((obstacle.x + obstacle.radius) / 160);
+        x++
+      )
+        for (
+          let y = Math.floor((obstacle.y - obstacle.radius) / 160);
+          y <= Math.floor((obstacle.y + obstacle.radius) / 160);
+          y++
+        ) {
+          const key = `${x}:${y}`,
+            bucket = this.buckets.get(key) ?? [];
+          bucket.push(obstacle);
+          this.buckets.set(key, bucket);
+        }
+  }
+  private nearby(minX: number, minY: number, maxX: number, maxY: number) {
+    const found = new Set<{ x: number; y: number; radius: number }>();
+    for (let x = Math.floor(minX / 160); x <= Math.floor(maxX / 160); x++)
+      for (let y = Math.floor(minY / 160); y <= Math.floor(maxY / 160); y++)
+        for (const o of this.buckets.get(`${x}:${y}`) ?? []) found.add(o);
+    return found;
+  }
   valid(p: Point, radius = 25, castle = false) {
     if (
       !Number.isFinite(p.x) ||
       !Number.isFinite(p.y) ||
-      p.x < radius ||
-      p.y < radius ||
-      p.x > this.width - radius ||
-      p.y > this.height - radius
+      p.x < this.minX + radius ||
+      p.y < this.minY + radius ||
+      p.x > this.minX + this.width - radius ||
+      p.y > this.minY + this.height - radius
     )
       return false;
     if (
@@ -64,17 +94,31 @@ export class NavigationSystem {
         WORLD.homeRadius + radius
     )
       return false;
-    return this.obstacles.every(
-      (o) => Math.hypot(p.x - o.x, p.y - o.y) > o.radius + radius + 2,
-    );
+    for (const o of this.nearby(
+      p.x - radius - 2,
+      p.y - radius - 2,
+      p.x + radius + 2,
+      p.y + radius + 2,
+    ))
+      if (Math.hypot(p.x - o.x, p.y - o.y) <= o.radius + radius + 2)
+        return false;
+    return true;
   }
   clear(a: Point, b: Point, radius = 25, castle = false) {
     const dx = b.x - a.x,
       dy = b.y - a.y,
       length = dx * dx + dy * dy;
+    const nearby = [
+      ...this.nearby(
+        Math.min(a.x, b.x) - radius - 2,
+        Math.min(a.y, b.y) - radius - 2,
+        Math.max(a.x, b.x) + radius + 2,
+        Math.max(a.y, b.y) + radius + 2,
+      ),
+    ];
     const circles = castle
-      ? [...this.obstacles, { ...WORLD.center, radius: WORLD.homeRadius }]
-      : this.obstacles;
+      ? [...nearby, { ...WORLD.center, radius: WORLD.homeRadius }]
+      : nearby;
     return circles.every((o) => {
       const t = length
         ? Math.max(
@@ -97,8 +141,8 @@ export class NavigationSystem {
       key = `${radius}:${castle}`;
     let blocked = this.caches.get(key);
     const point = (id: number) => ({
-      x: ((id % cols) + 0.5) * this.cell,
-      y: (Math.floor(id / cols) + 0.5) * this.cell,
+      x: this.minX + ((id % cols) + 0.5) * this.cell,
+      y: this.minY + (Math.floor(id / cols) + 0.5) * this.cell,
     });
     if (!blocked) {
       blocked = new Uint8Array(n);
@@ -109,8 +153,8 @@ export class NavigationSystem {
     const connector = (p: Point) => {
       let best = -1,
         distance = Infinity;
-      const cx = Math.floor(p.x / this.cell),
-        cy = Math.floor(p.y / this.cell);
+      const cx = Math.floor((p.x - this.minX) / this.cell),
+        cy = Math.floor((p.y - this.minY) / this.cell);
       for (let y = Math.max(0, cy - 3); y <= Math.min(rows - 1, cy + 3); y++)
         for (
           let x = Math.max(0, cx - 3);

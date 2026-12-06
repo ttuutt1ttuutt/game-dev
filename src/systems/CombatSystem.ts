@@ -80,8 +80,10 @@ export class CombatSystem {
     amount: number,
     events: CombatEvent[],
     source?: Digit,
+    damageType: "physical" | "magic" = "physical",
   ) {
     if (!enemy.alive) return;
+    if (damageType !== "magic") amount *= 1 - enemy.damageReduction;
     enemy.health = Math.max(0, enemy.health - amount);
     if (source?.alive) enemy.attackers.add(source);
     events.push({ type: "hit", x: enemy.x, y: enemy.y, enemy, amount });
@@ -215,7 +217,7 @@ export class CombatSystem {
         field.clock -= 0.5;
         for (const e of this.enemies)
           if (e.alive && Math.hypot(e.x - field.x, e.y - field.y) <= ICE.radius)
-            this.damageEnemy(e, ICE.dps * 0.5, events, field.source);
+            this.damageEnemy(e, ICE.dps * 0.5, events, field.source, "magic");
       }
     }
     this.iceFields = this.iceFields.filter((f) => f.remaining > 0);
@@ -293,10 +295,34 @@ export class CombatSystem {
           ? 4
           : WORLD.homeRadius +
             (spec.attackRange >= 100 ? spec.attackRange : spec.radius);
+      const inFormation =
+        !target &&
+        !e.guardHome &&
+        e.formationLeader?.alive &&
+        e.formationLeader.distanceToHome >
+          WORLD.homeRadius + spec.attackRange + 65;
+      const goal =
+        inFormation && e.formationOffset
+          ? {
+              x: e.formationLeader!.x + e.formationOffset.x,
+              y: e.formationLeader!.y + e.formationOffset.y,
+            }
+          : (target ?? e.guardPost ?? WORLD.center);
+      const squad =
+        e.squad !== null && !target
+          ? this.enemies.filter(
+              (other) =>
+                other.alive && other.squad === e.squad && !other.guardHome,
+            )
+          : [];
+      const pace =
+        squad.length > 1
+          ? Math.min(1, ...squad.map((other) => other.spec.speed / spec.speed))
+          : 1;
       const wall = e.moveTowards(
-        target ?? e.guardPost ?? WORLD.center,
-        dt,
-        stop,
+        goal,
+        dt * pace,
+        inFormation ? 6 : stop,
         this.walls,
         spec.attackRange,
       );
@@ -465,7 +491,7 @@ export class CombatSystem {
               e.alive &&
               Math.hypot(e.x - target.x, e.y - target.y) <= ICE.radius
             ) {
-              this.damageEnemy(e, d.damage, events, d);
+              this.damageEnemy(e, d.damage, events, d, "magic");
               if (d.slowsOnHit) e.applyMinusSlow();
             }
           this.iceFields.push({

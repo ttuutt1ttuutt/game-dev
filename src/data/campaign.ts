@@ -98,7 +98,7 @@ export const CLASSES = {
     speed: 65,
     pickup: 36,
     description:
-      "Slow snow bursts: 50% slow and small damage over a 4-second frost field.",
+      "Magical frost bypasses stronghold resistance. 50% slow and small damage over a 4-second field.",
   },
 } as const;
 export type DigitClass = keyof typeof CLASSES;
@@ -124,7 +124,6 @@ const enemy = (
     Pick<EnemySpec, "name" | "health" | "speed" | "color">,
 ): EnemySpec => ({
   armor: 0,
-  reward: 12,
   damage: 8,
   attackInterval: 1.35,
   attackRange: 34,
@@ -134,7 +133,8 @@ const enemy = (
   auraDamage: 1,
   splash: 0,
   ...data,
-  health: Math.round(data.health * 0.7),
+  health: Math.round(Math.round(data.health * 0.7) * 1.1),
+  reward: Math.round((data.reward ?? 12) * 0.9),
   radius: (data.radius ?? 12) * 0.9,
 });
 export const ENEMIES = {
@@ -315,6 +315,14 @@ export function createWave(level: number): Wave {
       enemies[Math.floor(((i + 1) * count) / (n + 1))] =
         bosses[(Math.floor(level / 5) - 2 + i + bosses.length) % bosses.length];
   }
+  if (bossWave)
+    for (let i = 0; i < enemies.length; i++)
+      if (ENEMIES[enemies[i]].boss) {
+        const escort = enemies.findIndex(
+          (kind, j) => j !== i && !ENEMIES[kind].boss && kind !== "mage",
+        );
+        if (escort >= 0) enemies[escort] = "mage";
+      }
   return {
     tier: enemyTier(level),
     level,
@@ -334,16 +342,18 @@ export function createWave(level: number): Wave {
   };
 }
 export const LOOT = {
-  experienceChance: 0.8,
+  experienceChance: 0.5,
   numberChance: 0.04,
   symbolChance: 0.005,
+  advancedSymbolChance: 0.0001,
+  uncommonNumberChance: 0.02,
 };
 export const EXPERIENCE_SHOP = {
   symbolCost: (symbol: string) =>
     symbol === "+" ? 15 : symbol === "−" ? 20 : symbol === "^" ? 300 : 150,
 };
 export const KINGDOM = {
-  towerLimitStep: 2,
+  towerLimitStep: 1,
   towerLimitCost: (rank: number) => 150 + rank * 150,
   initialDamageCap: 20,
   damageCapStep: 10,

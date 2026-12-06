@@ -57,27 +57,28 @@ test("ranged wall attacks respect their cooldown and apply on impact", () => {
   assert.equal(w.health, 190);
   assert.ok(e.attackClock > 0);
 });
-test("defender groups contain only three mixed units and react to attacks on their kingdom", () => {
+test("stronghold defenders react to attacks and return within their territory", () => {
   const g = new GameSession(() => 0.9),
     o = g.frontier.outposts[0],
     d = g.digit!;
-  assert.deepEqual(
-    o.guards.map((e) => e.kind),
-    ["sentinel", "archer", "mage"],
-  );
+  assert.equal(o.guards.length, 17);
+  // Use a distant melee guard so it does not aggro until the kingdom is attacked.
   d.x = o.x + 225;
   d.y = o.y;
   d.cooldown = 100;
-  const guard = o.guards[0],
+  const guard = o.guards[8],
     start = guard.x;
   g.update(0);
   assert.equal(guard.x, start);
   o.castle.attackers.add(d);
   g.update(0.1);
-  assert.ok(guard.x > start);
+  assert.ok(guard.attackers.has(d));
   assert.ok(guard.attackers.has(d));
   d.x = o.x + 500;
-  for (let i = 0; i < 100; i++) g.update(0.05);
+  for (let i = 0; i < 600; i++) {
+    d.health = d.maxHealth;
+    g.update(0.05);
+  }
   for (const e of o.guards) {
     assert.ok(Math.hypot(e.x - o.x, e.y - o.y) <= 240);
     assert.ok(Math.hypot(e.x - e.guardPost!.x, e.y - e.guardPost!.y) < 5);

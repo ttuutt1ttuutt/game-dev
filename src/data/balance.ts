@@ -7,8 +7,10 @@ export interface Obstacle extends Point {
   kind: "tree" | "rock" | "water";
 }
 export const WORLD = {
-  width: 3200,
-  height: 2400,
+  width: 6400,
+  height: 4800,
+  minX: -1600,
+  minY: -1200,
   viewWidth: 1120,
   viewHeight: 680,
   center: { x: 1600, y: 1200 },
@@ -17,8 +19,8 @@ export const WORLD = {
   towerSpacing: 52,
 };
 export const OUTPOSTS = [
-  { x: 550, y: 450, name: "Northwest Stronghold" },
-  { x: 2650, y: 1950, name: "Southeast Stronghold" },
+  { x: -500, y: -300, name: "Northwest Stronghold" },
+  { x: 3700, y: 2700, name: "Southeast Stronghold" },
 ];
 export const BALANCE = { baseHealth: 100, projectileSpeed: 480 };
 export const DIGIT_POSITION = { x: 1500, y: 1230 };
@@ -36,6 +38,9 @@ export const WATERS: Obstacle[] = [
     radius: 26,
     kind: "water" as const,
   })),
+  { x: -800, y: 1900, radius: 86, kind: "water" },
+  { x: 3900, y: 650, radius: 110, kind: "water" },
+  { x: 1800, y: 3100, radius: 78, kind: "water" },
 ];
 export const WATER_SHAPES: Point[][] = [
   ...WATERS.slice(0, 2).map((w) =>
@@ -63,22 +68,40 @@ export const WATER_SHAPES: Point[][] = [
     }
     return [...left, ...right.reverse()];
   })(),
+  ...WATERS.slice(8).map((w) =>
+    Array.from({ length: 40 }, (_, i) => {
+      const a = (i * Math.PI) / 20,
+        r = w.radius * (0.9 + 0.06 * Math.sin(a * 3) + 0.025 * Math.cos(a * 7));
+      return { x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r };
+    }),
+  ),
 ];
 export const OBSTACLES: Obstacle[] = [...WATERS];
-for (let x = 180; x < WORLD.width - 100; x += 175)
-  for (let y = 160; y < WORLD.height - 100; y += 175) {
-    const p = { x: x + (random() - 0.5) * 75, y: y + (random() - 0.5) * 75 };
-    if (
-      Math.hypot(p.x - WORLD.center.x, p.y - WORLD.center.y) < 290 ||
-      OUTPOSTS.some((o) => Math.hypot(p.x - o.x, p.y - o.y) < 320) ||
-      WATERS.some((w) => Math.hypot(p.x - w.x, p.y - w.y) < w.radius + 40) ||
-      random() < 0.43
-    )
-      continue;
-    const rock = random() < 0.18;
-    OBSTACLES.push({
-      ...p,
-      radius: rock ? 20 + random() * 7 : 13 + random() * 4,
-      kind: rock ? "rock" : "tree",
-    });
-  }
+const legacyClearings = [
+  { x: 550, y: 450 },
+  { x: 2650, y: 1950 },
+];
+function plant(x: number, y: number) {
+  const p = { x: x + (random() - 0.5) * 75, y: y + (random() - 0.5) * 75 };
+  if (
+    Math.hypot(p.x - WORLD.center.x, p.y - WORLD.center.y) < 290 ||
+    [...OUTPOSTS, ...legacyClearings].some(
+      (o) => Math.hypot(p.x - o.x, p.y - o.y) < 320,
+    ) ||
+    WATERS.some((w) => Math.hypot(p.x - w.x, p.y - w.y) < w.radius + 40) ||
+    random() < 0.43
+  )
+    return;
+  const rock = random() < 0.18;
+  OBSTACLES.push({
+    ...p,
+    radius: rock ? 20 + random() * 7 : 13 + random() * 4,
+    kind: rock ? "rock" : "tree",
+  });
+}
+// Preserve the original central clearing and routes, then populate the expanded frontier.
+for (let x = 180; x < 3100; x += 175)
+  for (let y = 160; y < 2300; y += 175) plant(x, y);
+for (let x = WORLD.minX + 180; x < WORLD.minX + WORLD.width - 100; x += 175)
+  for (let y = WORLD.minY + 160; y < WORLD.minY + WORLD.height - 100; y += 175)
+    if (x < 0 || x >= 3200 || y < 0 || y >= 2400) plant(x, y);

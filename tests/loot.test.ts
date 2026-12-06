@@ -4,7 +4,7 @@ import { LootSystem, numberRange } from "../src/systems/LootSystem";
 import { GameSession } from "../src/systems/GameSession";
 import { Enemy } from "../src/entities/Enemy";
 import { WORLD } from "../src/data/balance";
-test("two 80-percent XP rolls, independent four-percent numbers and half-percent symbols", () => {
+test("two 50-percent XP rolls, independent four-percent numbers and half-percent symbols", () => {
   let xp = 0,
     numbers = 0,
     symbols = 0;
@@ -20,11 +20,11 @@ test("two 80-percent XP rolls, independent four-percent numbers and half-percent
       (x) => x.kind === "tile" && typeof x.tile === "string",
     ).length;
   }
-  assert.equal(xp, 1600);
+  assert.equal(xp, 1000);
   assert.equal(numbers, 40);
   assert.equal(symbols, 5);
 });
-test("XP drops are worth 1, 2 or 5 and number bands increase with level", () => {
+test("XP drops are worth 1, 2 or 5 and ground numbers never exceed ten", () => {
   for (const [roll, amount] of [
     [0.1, 1],
     [0.8, 2],
@@ -37,9 +37,8 @@ test("XP drops are worth 1, 2 or 5 and number bands increase with level", () => 
     l.drops({ x: 1000, y: 1000 }, 1);
     assert.equal((l.items[0] as { amount: number }).amount, amount);
   }
-  assert.ok(numberRange(10).min > numberRange(1).min);
-  assert.ok(numberRange(10).max > numberRange(1).max);
-  assert.equal(numberRange(100).max, 50);
+  assert.deepEqual(numberRange(1), { min: 1, max: 10 });
+  assert.equal(numberRange(100).max, 10);
 });
 test("loot is not automatically granted; normal and collector pickup radii differ", () => {
   const g = new GameSession();

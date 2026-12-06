@@ -151,7 +151,7 @@ test("tree obstacles disappear and return in pathfinding after regeneration", ()
 test("rival kingdoms and their sentinels stay in their territories; remote guards do not block waves", () => {
   const g = new GameSession(() => 0.9);
   assert.equal(g.frontier.outposts.length, 2);
-  assert.equal(g.combat.enemies.filter((e) => e.guardHome).length, 6);
+  assert.equal(g.combat.enemies.filter((e) => e.guardHome).length, 34);
   const o = g.frontier.outposts[0],
     guard = o.guards[0];
   g.combat.digits = [new Digit("heavy", { x: o.x + 235, y: o.y }, 1)];
@@ -160,6 +160,7 @@ test("rival kingdoms and their sentinels stay in their territories; remote guard
     assert.ok(Math.hypot(e.x - o.x, e.y - o.y) <= 240.1);
   g.combat.digits[0].x = o.x + 500;
   g.combat.digits[0].health = 300;
+  g.combat.enemyProjectiles = [];
   for (let i = 0; i < 60; i++) g.combat.update(1 / 60);
   assert.equal(g.combat.digits[0].health, 300);
   const fresh = new GameSession(() => 0.9);
@@ -244,7 +245,7 @@ test("research prices follow stages and repeated names use Roman numerals", () =
   assert.equal(researchNode("discount-2")?.name, "Tile economy II");
   assert.equal(researchNode("safe-4")?.name, "Safe and sound IV");
 });
-test("higher-level kills leave more XP and higher-valued numbers", () => {
+test("higher-level kills leave more XP while number quality stays low", () => {
   const first = new LootSystem(() => 0.01),
     late = new LootSystem(() => 0.01);
   first.items = [];
@@ -265,7 +266,8 @@ test("higher-level kills leave more XP and higher-valued numbers", () => {
       large &&
       small.kind === "tile" &&
       large.kind === "tile" &&
-      large.tile > small.tile,
+      large.tile === small.tile &&
+      Number(large.tile) <= 10,
   );
 });
 
@@ -299,5 +301,5 @@ test("Lumberjacks can approach and strike the larger rival kingdom body", () => 
   d.cooldown = 0;
   g.combat.enemies = [o.castle];
   g.combat.update(0);
-  assert.equal(o.castle.health, o.castle.maxHealth - 4);
+  assert.equal(o.castle.health, o.castle.maxHealth - 2);
 });

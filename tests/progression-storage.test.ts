@@ -93,7 +93,7 @@ test("starter contains ten numbers in 1–7, four plus and one minus, plus physi
   assert.equal(tileCount(g.tiles.bag), 15);
 });
 
-test("boss kills always leave large physical XP rewards, three numbers and two symbols", () => {
+test("boss kills leave large physical XP rewards and three low numbers, with symbols no longer guaranteed", () => {
   const g = new GameSession(() => 0.9999);
   const d = g.digit!,
     e = new Enemy("boss", { x: d.x - 200, y: d.y });
@@ -116,7 +116,7 @@ test("boss kills always leave large physical XP rewards, three numbers and two s
   assert.equal(
     g.loot.items.filter((i) => i.kind === "tile" && typeof i.tile === "string")
       .length,
-    2,
+    0,
   );
   assert.equal(g.experience, 0);
 });
@@ -137,20 +137,20 @@ test("kingdom capacity upgrades permit deployment beyond nine and charge increas
   const before = g.energy,
     cost = g.towerLimitCost;
   g.upgradeTowerLimit();
-  assert.equal(g.towerLimit, 11);
+  assert.equal(g.towerLimit, 10);
   assert.equal(g.energy, before - cost);
   assert.ok(g.towerLimitCost > cost);
-  for (let x = 1000; x <= 2100 && g.combat.digits.length < 11; x += 100)
-    for (let y = 900; y <= 1500 && g.combat.digits.length < 11; y += 100) {
+  for (let x = 1000; x <= 2100 && g.combat.digits.length < 10; x += 100)
+    for (let y = 900; y <= 1500 && g.combat.digits.length < 10; y += 100) {
       if (NAVIGATION.valid({ x, y }, 27) && g.canPlace({ x, y }))
         g.deploy("rapid", { x, y });
     }
-  assert.equal(g.combat.digits.length, 11);
+  assert.equal(g.combat.digits.length, 10);
   assert.throws(
     () => g.deploy("rapid", { x: 1300, y: 1500 }),
-    /Team limit: 11/,
+    /Team limit: 10/,
   );
   g.energy = 0;
   assert.throws(() => g.upgradeTowerLimit());
-  assert.equal(g.towerLimit, 11);
+  assert.equal(g.towerLimit, 10);
 });

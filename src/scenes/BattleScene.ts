@@ -91,7 +91,7 @@ export class BattleScene extends Phaser.Scene {
     this.ink = this.add.graphics();
     const cam = this.cameras.main;
     cam
-      .setBounds(0, 0, WORLD.width, WORLD.height)
+      .setBounds(WORLD.minX, WORLD.minY, WORLD.width, WORLD.height)
       .setZoom(1)
       .centerOn(WORLD.center.x, WORLD.center.y);
     if (data?.fade) cam.fadeIn(650, 0, 0, 0);
@@ -629,17 +629,17 @@ export class BattleScene extends Phaser.Scene {
       view = this.cameras.main.worldView;
     g.clear();
     g.fillStyle(0x192e32);
-    g.fillRect(0, 0, WORLD.width, WORLD.height);
+    g.fillRect(WORLD.minX, WORLD.minY, WORLD.width, WORLD.height);
     g.fillStyle(0x284038, 0.4);
     g.fillCircle(WORLD.center.x, WORLD.center.y, 265);
     for (
-      let x = Math.max(20, Math.floor(view.x / 60) * 60);
-      x < Math.min(WORLD.width, view.right + 60);
+      let x = Math.max(WORLD.minX + 20, Math.floor(view.x / 60) * 60);
+      x < Math.min(WORLD.minX + WORLD.width, view.right + 60);
       x += 60
     )
       for (
-        let y = Math.max(20, Math.floor(view.y / 60) * 60);
-        y < Math.min(WORLD.height, view.bottom + 60);
+        let y = Math.max(WORLD.minY + 20, Math.floor(view.y / 60) * 60);
+        y < Math.min(WORLD.minY + WORLD.height, view.bottom + 60);
         y += 60
       ) {
         g.fillStyle(0x789b78, 0.15);
@@ -952,15 +952,19 @@ export class BattleScene extends Phaser.Scene {
         }
       } else {
         const color = item.kind === "experience" ? 0xf0d186 : 0xc3eb97;
+        const xpRadius =
+          item.kind === "experience"
+            ? 8 + Math.min(9, Math.log2(Math.max(1, item.amount)) * 1.6)
+            : 10;
         g.fillStyle(color, 0.22);
-        g.fillCircle(item.x, item.y, 15);
+        g.fillCircle(item.x, item.y, xpRadius + 5);
         g.fillStyle(0x213b35);
         if (item.kind === "experience")
-          g.fillPoints(this.polygon(item.x, item.y, 10, 4), true);
+          g.fillPoints(this.polygon(item.x, item.y, xpRadius, 4), true);
         else g.fillRoundedRect(item.x - 10, item.y - 12, 20, 24, 3);
         g.lineStyle(1, color);
         if (item.kind === "experience")
-          g.strokePoints(this.polygon(item.x, item.y, 10, 4), true);
+          g.strokePoints(this.polygon(item.x, item.y, xpRadius, 4), true);
         else g.strokeRoundedRect(item.x - 10, item.y - 12, 20, 24, 3);
         if (!label) {
           label = this.add
@@ -1006,11 +1010,13 @@ export class BattleScene extends Phaser.Scene {
       let label = this.outpostLabels[o.id];
       if (!label) {
         label = this.add
-          .text(o.x, o.y - 175, "", {
+          .text(o.x, o.y - 275, "", {
             fontFamily: "Arial",
             fontSize: 12,
             align: "center",
             color: "#ebd1bb",
+            backgroundColor: "#142a30",
+            padding: { x: 8, y: 5 },
           })
           .setOrigin(0.5);
         this.outpostLabels[o.id] = label;
