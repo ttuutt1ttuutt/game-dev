@@ -1,4 +1,6 @@
+import { enemyCodex } from "./EnemyCodex";
 import {
+  enemyTier,
   CLASSES,
   NUMBER_BOXES,
   EXPERIENCE_SHOP,
@@ -31,6 +33,7 @@ export class Workshop {
   private closing = false;
   private motionVersion = 0;
   private disposed = false;
+  private origin?: DOMRect;
   private digit?: Digit;
   private active: 0 | 1 | 2 = 0;
   private shopResult = "";
@@ -67,11 +70,16 @@ export class Workshop {
       (document.activeElement instanceof HTMLElement
         ? document.activeElement.getBoundingClientRect()
         : undefined);
+    this.origin = trigger;
     this.motionVersion++;
     this.card.getAnimations().forEach((a) => a.cancel());
     this.closing = false;
     this.isKingdomPreview = false;
-    this.card.classList.remove("compact-workshop", "research-workshop");
+    this.card.classList.remove(
+      "compact-workshop",
+      "research-workshop",
+      "codex-workshop",
+    );
     this.title.textContent = title;
     this.content.replaceChildren();
     if (!this.dialog.open) {
@@ -107,17 +115,29 @@ export class Workshop {
       if (!this.disposed && version === this.motionVersion) this.dismiss();
     };
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) finish();
-    else
+    else {
+      const r = this.card.getBoundingClientRect(),
+        trigger = this.origin;
+      const x = trigger ? trigger.x + trigger.width / 2 - r.x - r.width / 2 : 0;
+      const y = trigger
+        ? trigger.y + trigger.height / 2 - r.y - r.height / 2
+        : 0;
       this.card
         .animate(
           [
             { opacity: 1, transform: "scale(1)" },
-            { opacity: 0, transform: "scale(.94)" },
+            { opacity: 0, transform: `translate(${x}px,${y}px) scale(.055)` },
           ],
-          { duration: 140 },
+          { duration: 230, easing: "cubic-bezier(.4,0,.6,1)" },
         )
         .finished.then(finish)
         .catch(() => {});
+    }
+  }
+  openCodex(origin?: DOMRect) {
+    this.show("Enemy codex", origin);
+    this.card.classList.add("codex-workshop");
+    enemyCodex(this.content, enemyTier(Math.max(1, this.game.waves.index + 1)));
   }
   private attempt(action: () => void, render?: () => void) {
     try {
@@ -535,7 +555,7 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "Unlock Numerical Surge for this expedition: all shooters fire 1.8× faster for 6 seconds. Reusable with a 25-second cooldown; resets on resurrection.",
+        "Unlock Numerical Surge for this expedition: all shooters fire 1.8× faster for 6 seconds. Reusable with a 25-second cooldown; retained in wave checkpoints.",
       ),
     );
     const unlock = button(
@@ -630,7 +650,7 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "Resurrection carries no battle resources, loose/slotted tiles or Research Points. Deposit bag tiles here to keep them safe across resurrection. New deposits unlock at the next completed fifth level; withdrawals are available only in the break after levels 5, 10, 15… Return slotted tiles to your bag before depositing.",
+        "Resurrection restores the wave-start setup plus 25% of unspent resource gains and 10% of gained tiles (rounded down, maximum 5 tiles). Purchased upgrades and their spending persist. Safe storage is included in the snapshot to prevent duplicating tiles. Deposit bag tiles here to keep them across a full expedition restart. New deposits unlock at the next completed fifth level; withdrawals are available only in the break after levels 5, 10, 15… Return slotted tiles to your bag before depositing.",
       ),
     );
     const g = this.game;
@@ -742,7 +762,7 @@ export class Workshop {
       el(
         "p",
         "",
-        "Explode every tower and the kingdom, then return to a fresh map without carrying Energy, experience, Research Points or loose/slotted tiles. Deposited safe inventory tiles remain stored. Upgrades reset.",
+        `Retry wave ${this.game.retryLevel} from its beginning? Restore its starting towers, positions, equipped tiles and kingdom. Keep purchased upgrades and their costs. Retain 25% of unspent resource gains and 10% of gained tiles (rounded down, 0–5 tiles). The restored wave stays paused until you press Resume.`,
       ),
       button(
         "Confirm resurrection",
@@ -755,7 +775,7 @@ export class Workshop {
     );
   }
   openDefeat() {
-    this.show("The kingdom has fallen");
+    this.show("The defence has fallen");
     const r = this.game.recovered;
     this.content.append(
       el(
@@ -769,7 +789,7 @@ export class Workshop {
         el(
           "p",
           "",
-          "No battle supplies carry over. Deposited safe tiles remain stored.",
+          "Retry restores the wave-start tower formation, modifications and health. Purchased upgrades stay paid and unlocked. Keep 25% of unspent resource gains and 10% of gained tiles (rounded down, maximum 5). Press Resume after restoring.",
         ),
       );
     this.content.append(

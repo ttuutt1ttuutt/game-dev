@@ -134,6 +134,7 @@ const enemy = (
   auraDamage: 1,
   splash: 0,
   ...data,
+  health: Math.round(data.health * 0.7),
   radius: (data.radius ?? 12) * 0.9,
 });
 export const ENEMIES = {
@@ -236,7 +237,7 @@ export const ENEMIES = {
   boss: enemy({
     name: "The Null King",
     health: 620,
-    speed: 18,
+    speed: 11,
     color: 0xf1cc75,
     armor: 7,
     damage: 36,
@@ -249,7 +250,7 @@ export const ENEMIES = {
   juggernaut: enemy({
     name: "Iron Colossus",
     health: 1150,
-    speed: 14,
+    speed: 9,
     color: 0xef9a76,
     armor: 12,
     damage: 42,
@@ -263,7 +264,7 @@ export const ENEMIES = {
   wraith: enemy({
     name: "Crown of Ruin",
     health: 800,
-    speed: 27,
+    speed: 13,
     color: 0xbba1ee,
     armor: 4,
     auraRadius: 210,
@@ -275,7 +276,11 @@ export const ENEMIES = {
   }),
 } satisfies Record<string, EnemySpec>;
 export type EnemyKind = keyof typeof ENEMIES;
+export const enemyTier = (level: number) =>
+  Math.min(10, Math.max(1, Math.ceil(level / 10)));
+export const tierScale = (tier: number) => 1 + (tier - 1) * 0.25;
 export interface Wave {
+  tier: number;
   level: number;
   name: string;
   briefing: string;
@@ -286,19 +291,19 @@ export interface Wave {
   healthScale: number;
 }
 export function createWave(level: number): Wave {
-  const count = Math.min(7 + level * 3, 160),
+  const count = Math.round(Math.min(7 + level * 3, 160) * 0.75),
     enemies: EnemyKind[] = [];
   for (let i = 0; i < count; i++)
     enemies.push(
-      level >= 4 && i % 9 === 0
+      level >= 9 && i % 9 === 0
         ? "brute"
-        : level >= 3 && i % 7 === 0
+        : level >= 8 && i % 7 === 0
           ? "buffer"
-          : level >= 2 && i % 6 === 0
+          : level >= 5 && i % 6 === 0
             ? "spitter"
-            : level >= 3 && i % 5 === 0
+            : level >= 7 && i % 5 === 0
               ? "armored"
-              : level >= 2 && i % 3 === 0
+              : level >= 1 && i % 3 === 0
                 ? "fast"
                 : "basic",
     );
@@ -311,6 +316,7 @@ export function createWave(level: number): Wave {
         bosses[(Math.floor(level / 5) - 2 + i + bosses.length) % bosses.length];
   }
   return {
+    tier: enemyTier(level),
     level,
     name: bossWave
       ? "Siege of giants"
@@ -324,7 +330,7 @@ export function createWave(level: number): Wave {
     interval: Math.max(0.23, 1.65 - level * 0.065),
     energy: 40 + level * 6,
     research: 1 + Math.floor(level / 5),
-    healthScale: 1 + (level - 1) * 0.22,
+    healthScale: tierScale(enemyTier(level)),
   };
 }
 export const LOOT = {

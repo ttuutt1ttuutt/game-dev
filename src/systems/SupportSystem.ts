@@ -43,7 +43,7 @@ export function applyFormations(digits: Digit[], rank: number) {
 }
 export class SupportSystem {
   healingMultiplier = 1;
-  private clocks = new WeakMap<Digit, number>();
+  private clocks = new Map<Digit, number>();
   private heal(d: Digit, percent: number, events: CombatEvent[]) {
     if (!d.alive) return;
     const amount = Math.min(
@@ -57,6 +57,9 @@ export class SupportSystem {
   }
   update(dt: number, combat: CombatSystem) {
     const events: CombatEvent[] = [];
+    for (const source of this.clocks.keys())
+      if (!source.alive || !combat.digits.includes(source))
+        this.clocks.delete(source);
     for (const source of combat.digits) {
       if (
         !source.alive ||

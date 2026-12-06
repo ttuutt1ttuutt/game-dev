@@ -8,7 +8,7 @@ import { NUMBER_BOXES } from "../src/data/campaign";
 import { OBSTACLES, WATERS } from "../src/data/balance";
 import { tileCount } from "../src/systems/TileSystem";
 
-test("Lumberjack cleaves nearby enemies in a 120-degree forward cone, sparing rear and distant units", () => {
+test("Lumberjack cleaves nearby enemies in a 90-degree forward cone, sparing rear and distant units", () => {
   const c = new CombatSystem(),
     d = new Digit("lumberjack", { x: 1400, y: 1200 });
   const front = new Enemy("basic", { x: 1450, y: 1200 }),
@@ -18,10 +18,10 @@ test("Lumberjack cleaves nearby enemies in a 120-degree forward cone, sparing re
   c.digits = [d];
   c.enemies = [front, side, rear, far];
   c.update(0);
-  assert.equal(front.health, 28);
-  assert.equal(side.health, 28);
-  assert.equal(rear.health, 32);
-  assert.equal(far.health, 32);
+  assert.equal(front.health, front.maxHealth - 4);
+  assert.equal(side.health, side.maxHealth - 4);
+  assert.equal(rear.health, rear.maxHealth);
+  assert.equal(far.health, far.maxHealth);
 });
 test("ranged enemies pursue support from a distance; melee enemies only aggro at contact or after being hit", () => {
   for (const kind of ["basic", "spitter"] as const) {

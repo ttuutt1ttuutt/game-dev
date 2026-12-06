@@ -1,3 +1,4 @@
+import { cloneWaveState } from "./WaveSnapshot";
 import { FrontierSystem } from "./FrontierSystem";
 import { Wall } from "../entities/Wall";
 import { SupportSystem } from "./SupportSystem";
@@ -57,6 +58,11 @@ export class GameSession {
   private enemyNavigation = NAVIGATION;
   private wallCount = 0;
   private boxWave = -1;
+  private checkpoint?: ReturnType<GameSession["waveState"]>;
+  waveSerial = 0;
+  retrySerial = 0;
+  lastRetrySummary = "";
+  private permanentSpent = { energy: 0, experience: 0, researchPoints: 0 };
   surgeUnlocked = false;
   energy = PROGRESSION.startingEnergy;
   experience = 0;
@@ -119,6 +125,7 @@ export class GameSession {
     this.editable();
     if (this.energy < this.towerLimitCost)
       throw new Error("Not enough Energy.");
+    this.permanentSpent.energy += this.towerLimitCost;
     this.energy -= this.towerLimitCost;
     this.towerLimitRank++;
   }
@@ -183,6 +190,7 @@ export class GameSession {
     const cost = this.ricochetCost;
     if (cost === null) throw new Error("Ricochet is fully upgraded.");
     if (this.energy < cost) throw new Error("Not enough Energy.");
+    this.permanentSpent.energy += cost;
     this.energy -= cost;
     this.combat.ricochetRank++;
   }
@@ -194,6 +202,7 @@ export class GameSession {
     const cost = this.launcherCost;
     if (cost === null) throw new Error("Both launchers are already installed.");
     if (this.energy < cost) throw new Error("Not enough Energy.");
+    this.permanentSpent.energy += cost;
     this.energy -= cost;
     this.combat.launcherRank++;
   }
@@ -201,6 +210,7 @@ export class GameSession {
     this.editable();
     if (this.surgeUnlocked) throw new Error("Surge is already unlocked.");
     if (this.experience < 200) throw new Error("Not enough experience.");
+    this.permanentSpent.experience += 200;
     this.experience -= 200;
     this.surgeUnlocked = true;
   }
@@ -441,6 +451,7 @@ export class GameSession {
   upgradeDamageInput() {
     this.editable();
     if (this.energy < this.upgradeCost) throw new Error("Not enough Energy.");
+    this.permanentSpent.energy += this.upgradeCost;
     this.energy -= this.upgradeCost;
     this.damageInputRank++;
     for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
@@ -505,7 +516,9 @@ export class GameSession {
   }
   discover(id: string) {
     this.editable();
+    const points = this.research.points;
     this.research.unlock(id);
+    this.permanentSpent.researchPoints += points - this.research.points;
     this.syncResearch();
     for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
   }
@@ -557,6 +570,7 @@ export class GameSession {
     this.editable();
     this.waves.start();
     this.waveLoot();
+    this.captureWave();
   }
   surge() {
     this.editable();
@@ -590,13 +604,134 @@ export class GameSession {
     this.bank.bestLevel = Math.max(this.bank.bestLevel, this.waves.index + 1);
     this.save();
   }
+  private waveState() {
+    return {
+      combat: this.combat,
+      waves: this.waves,
+      research: this.research,
+      ability: this.ability,
+      tiles: this.tiles,
+      calculatorGrid: this.calculator.grid,
+      support: this.support,
+      loot: this.loot,
+      frontier: this.frontier,
+      conqueredCapacity: this.conqueredCapacity,
+      boxWave: this.boxWave,
+      surgeUnlocked: this.surgeUnlocked,
+      energy: this.energy,
+      experience: this.experience,
+      selected: this.selected,
+      damageInputRank: this.damageInputRank,
+      towerLimitRank: this.towerLimitRank,
+      bank: this.bank,
+    };
+  }
+  private captureWave() {
+    this.checkpoint = cloneWaveState(this.waveState());
+    this.permanentSpent = { energy: 0, experience: 0, researchPoints: 0 };
+    this.waveSerial++;
+  }
+  get retryLevel() {
+    return this.checkpoint?.waves.current.level ?? 1;
+  }
   resurrect() {
-    this.combat.baseHealth = 0;
-    this.recover();
-    for (const d of this.combat.digits) d.health = 0;
-    this.combat.digits = [];
-    this.combat.projectiles = [];
-    return this.recovered!;
+    if (!this.checkpoint) {
+      // Before the first wave, preserve the player's preparations as wave one's setup.
+      this.combat.baseHealth = 100;
+      this.waves.start();
+      this.waveLoot();
+      this.captureWave();
+    }
+    const state = cloneWaveState(this.checkpoint!);
+    const retainedUpgrades = {
+      damageInputRank: this.damageInputRank,
+      towerLimitRank: this.towerLimitRank,
+      surgeUnlocked: this.surgeUnlocked,
+      research: cloneWaveState(this.research),
+      launcherRank: this.combat.launcherRank,
+      ricochetRank: this.combat.ricochetRank,
+    };
+    const retained = (start: number, current: number, spent: number) => {
+      const remainingStart = Math.max(0, start - spent);
+      return {
+        total:
+          remainingStart +
+          Math.floor(Math.max(0, current - remainingStart) * 0.25),
+        gain: Math.floor(Math.max(0, current - remainingStart) * 0.25),
+      };
+    };
+    const energy = retained(
+      state.energy,
+      this.energy,
+      this.permanentSpent.energy,
+    );
+    const experience = retained(
+      state.experience,
+      this.experience,
+      this.permanentSpent.experience,
+    );
+    const points = retained(
+      state.research.points,
+      this.research.points,
+      this.permanentSpent.researchPoints,
+    );
+    const owned = (s: ReturnType<GameSession["waveState"]>) => {
+      const bag = { ...s.tiles.bag };
+      for (const source of [s.bank.tiles, s.bank.pendingTiles ?? {}])
+        for (const [key, n] of Object.entries(source))
+          bag[key] = (bag[key] ?? 0) + n;
+      for (const grid of [
+        s.calculatorGrid,
+        ...s.combat.digits.map((d) => d.grid),
+      ])
+        for (const tile of grid) if (tile !== null) addTile(bag, tile);
+      return bag;
+    };
+    const initialTiles = owned(state),
+      currentTiles = owned(this.waveState()),
+      gainedTiles: Tile[] = [];
+    for (const [key, count] of Object.entries(currentTiles)) {
+      const tile = readTile(key);
+      if (tile !== null)
+        for (let i = 0; i < Math.max(0, count - (initialTiles[key] ?? 0)); i++)
+          gainedTiles.push(tile);
+    }
+    const keptTiles: Tile[] = [];
+    const allowance = Math.min(5, Math.floor(gainedTiles.length * 0.1));
+    for (let i = 0; i < allowance; i++) {
+      const index = Math.min(
+        gainedTiles.length - 1,
+        Math.floor(this.random() * gainedTiles.length),
+      );
+      keptTiles.push(gainedTiles.splice(index, 1)[0]);
+    }
+    const { calculatorGrid, bank, ...battle } = state;
+    const bestLevel = Math.max(this.bank.bestLevel, bank.bestLevel);
+    Object.assign(this.bank, bank, { bestLevel });
+    Object.assign(this, battle);
+    this.calculator.grid = calculatorGrid;
+    this.damageInputRank = retainedUpgrades.damageInputRank;
+    this.towerLimitRank = retainedUpgrades.towerLimitRank;
+    this.surgeUnlocked = retainedUpgrades.surgeUnlocked;
+    this.research = retainedUpgrades.research;
+    this.research.points = points.total;
+    this.energy = energy.total;
+    this.experience = experience.total;
+    this.combat.launcherRank = retainedUpgrades.launcherRank;
+    this.combat.ricochetRank = retainedUpgrades.ricochetRank;
+    this.syncResearch();
+    for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+    for (const tile of keptTiles) addTile(this.tiles.bag, tile);
+    this.lastRetrySummary = `Retained +${energy.gain} Energy · +${experience.gain} XP · +${points.gain} RP · ${keptTiles.length} tiles. Purchased upgrades kept.`;
+    this.group.clear();
+    this.recovered = null;
+    this.lastPickup = "";
+    this.supplyNotice = "";
+    this.paused = true;
+    this.refreshWalls();
+    this.save();
+    this.captureWave();
+    this.retrySerial++;
   }
   private collect(): CombatEvent[] {
     const events: CombatEvent[] = [];
@@ -651,10 +786,12 @@ export class GameSession {
       this.refreshWalls();
     this.loot.update(dt);
     this.ability.update(dt);
+    const previousWave = this.waves.index;
     const spawned = this.waves.update(dt);
     for (const e of spawned) e.setNavigation(this.enemyNavigation);
     this.combat.enemies.push(...spawned);
     this.waveLoot();
+    if (this.waves.index !== previousWave) this.captureWave();
     this.combat.formationRank = this.research.formationRank;
     for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
     this.frontier.alertGuards();
@@ -718,8 +855,13 @@ export class GameSession {
       }
     }
     events.push(...this.collect());
-    if (this.combat.baseHealth <= 0) this.recover();
-    else if (
+    if (
+      this.combat.baseHealth <= 0 ||
+      !this.combat.digits.some((d) => d.alive)
+    ) {
+      this.combat.baseHealth = 0;
+      this.recover();
+    } else if (
       this.waves.allSpawned &&
       !this.combat.enemies.some((e) => e.outpostId === null)
     ) {
@@ -729,6 +871,7 @@ export class GameSession {
       this.waves.complete();
       if ((this.waves.index + 1) % 5 === 0) this.unlockDeposits();
       this.combat.projectiles = [];
+      this.combat.enemyProjectiles = [];
     }
     return events;
   }

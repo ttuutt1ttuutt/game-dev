@@ -224,7 +224,7 @@ export class CombatSystem {
       e.damageBuff = 1;
     }
     for (const source of this.enemies) {
-      const spec = ENEMIES[source.kind];
+      const spec = source.spec;
       if (!source.alive || !spec.auraRadius) continue;
       for (const e of this.enemies)
         if (
@@ -246,7 +246,7 @@ export class CombatSystem {
     }
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      const spec = ENEMIES[e.kind];
+      const spec = e.spec;
       for (const d of e.attackers)
         if (!d.alive || !this.digits.includes(d)) e.attackers.delete(d);
       if (e.kind === "fortress") continue;
@@ -451,7 +451,7 @@ export class CombatSystem {
             ) {
               this.damageEnemy(
                 victim,
-                Math.max(1, d.damage - ENEMIES[victim.kind].armor),
+                Math.max(1, d.damage - victim.spec.armor),
                 events,
                 d,
               );
@@ -513,8 +513,7 @@ export class CombatSystem {
       if (distance <= step) {
         const amount = Math.max(
           p.divided ? 0 : 1,
-          p.damage -
-            ENEMIES[p.target.kind].armor * (1 - CLASSES[p.source.kind].pierce),
+          p.damage - p.target.spec.armor * (1 - CLASSES[p.source.kind].pierce),
         );
         this.damageEnemy(p.target, amount, events, p.source);
         if (p.slowOnHit && p.target.alive) p.target.applyMinusSlow();

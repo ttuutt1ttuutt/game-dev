@@ -1,3 +1,5 @@
+import { animateVisibility } from "./motion";
+import type { Enemy } from "../entities/Enemy";
 import {
   CLASSES,
   ENEMIES,
@@ -44,6 +46,12 @@ export class GameUI {
   private resizeFrame = 0;
   private placementBar = el("section", "wall-placement-controls");
   private supply = el("p", "supply-notice");
+  private enemyPopup = el("aside", "enemy-inspector");
+  private hoveredEnemy?: Enemy;
+  private enemySignature = "";
+  private waveTitle = el("section", "wave-announcement");
+  private seenWave = 0;
+  private seenRetry = 0;
   private seenSupply = 0;
   private supplyUntil = 0;
   private seenPickup = 0;
@@ -69,6 +77,10 @@ export class GameUI {
       this.hud.append(item);
     }
     const actions = el("div", "hud-actions");
+    const codex = button("Enemy codex", () =>
+      this.workshop.openCodex(codex.getBoundingClientRect()),
+    );
+    actionLabel(codex, "Enemy codex", "book");
     const research = button("Discoveries", () =>
       this.workshop.openResearch(research.getBoundingClientRect()),
     );
@@ -85,7 +97,8 @@ export class GameUI {
     actionLabel(xp, "Experience shop", "shop");
     actionLabel(research, "Discoveries", "points");
     actionLabel(inventory, "Inventory", "inventory");
-    actions.append(calculator, xp, research, inventory);
+    actions.append(calculator, xp, research, inventory, codex);
+    this.hud.append(actions);
 
     const waveInfo = el("div", "wave-info");
     waveInfo.append(this.wave, this.timer);
@@ -117,10 +130,10 @@ export class GameUI {
     actionLabel(rebirth, "Resurrect", "resurrect");
     const runActions = el("div", "run-actions");
     runActions.append(this.advance, this.pause, this.speed, rebirth);
-    this.hud.append(runActions);
+
     this.controls.append(
       waveInfo,
-      actions,
+      runActions,
       recenter,
       out,
       into,
@@ -130,6 +143,22 @@ export class GameUI {
     );
     const log = el("details", "message-log");
     log.append(el("summary", "", "Message log"), this.logList);
+    let logClosing = false;
+    log.querySelector("summary")!.onclick = (e) => {
+      e.preventDefault();
+      if (logClosing) return;
+      if (!log.open) {
+        log.open = true;
+        animateVisibility(this.logList, true);
+      } else {
+        logClosing = true;
+        animateVisibility(this.logList, false);
+        setTimeout(() => {
+          log.open = false;
+          logClosing = false;
+        }, 210);
+      }
+    };
     this.logList.setAttribute("role", "log");
     this.logList.setAttribute("aria-label", "Expedition messages");
     this.controls.append(log);
@@ -145,6 +174,7 @@ export class GameUI {
       "▾ Digit shop",
       () => {
         const collapsed = this.layout.classList.toggle("shop-collapsed");
+        if (!collapsed) animateVisibility(shopContent, true);
         toggle.textContent = collapsed ? "▸" : "▾ Digit shop";
         toggle.setAttribute(
           "aria-label",
@@ -180,7 +210,11 @@ export class GameUI {
     this.battlefield = document.querySelector("#game")!;
     this.battlefield.before(this.hud, this.controls, this.layout);
     this.layout.append(dock, this.battlefield);
-    this.battlefield.append(this.popup);
+    this.battlefield.append(this.popup, this.enemyPopup, this.waveTitle);
+    this.enemyPopup.hidden = true;
+    this.enemyPopup.setAttribute("aria-label", "Enemy preview");
+    this.waveTitle.setAttribute("role", "status");
+    this.waveTitle.setAttribute("aria-live", "polite");
     this.popup.setAttribute("aria-label", "Tower preview");
     this.resizeObserver = new ResizeObserver(() => {
       cancelAnimationFrame(this.resizeFrame);
@@ -194,7 +228,7 @@ export class GameUI {
   }
   showWallPlacement(change: (degrees: number) => void, cancel: () => void) {
     this.placementBar.replaceChildren();
-    this.placementBar.hidden = false;
+    animateVisibility(this.placementBar, true);
     const angle = el("input");
     angle.type = "range";
     angle.min = "0";
@@ -224,7 +258,7 @@ export class GameUI {
     );
   }
   hideWallPlacement() {
-    this.placementBar.hidden = true;
+    animateVisibility(this.placementBar, false);
   }
   private run(action: () => void) {
     try {
@@ -268,21 +302,56 @@ export class GameUI {
     this.popup.hidden = false;
     this.layout.classList.add("inspecting");
     this.sync();
-    this.popup.getAnimations().forEach((a) => a.cancel());
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-      this.popup.animate(
-        [
-          { opacity: 0, transform: "scale(.055)" },
-          { opacity: 1, transform: "scale(1)" },
-        ],
-        { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" },
-      );
+    animateVisibility(this.popup, true);
   }
+  hoverEnemy(enemy?: Enemy) {
+    if (this.workshop.dialog.open) enemy = undefined;
+    if (enemy === this.hoveredEnemy) return;
+    this.hoveredEnemy = enemy;
+    this.enemySignature = "";
+    this.battlefield.classList.toggle("enemy-inspecting", !!enemy);
+    if (enemy) {
+      this.renderEnemy();
+      animateVisibility(this.enemyPopup, true);
+    } else animateVisibility(this.enemyPopup, false);
+  }
+  private renderEnemy() {
+    const enemy = this.hoveredEnemy;
+    if (!enemy) return;
+    const spec = enemy.spec;
+    const signature = `${spec.name}:${enemy.tier}:${Math.ceil(enemy.health)}:${enemy.damageBuff}`;
+    if (signature === this.enemySignature) return;
+    this.enemySignature = signature;
+    this.enemyPopup.replaceChildren(
+      el(
+        "small",
+        "eyebrow",
+        `ENEMY · T${enemy.tier}${enemy.isBoss ? " · BOSS" : ""}`,
+      ),
+      el("strong", "", spec.name),
+    );
+    const stats = el("div", "mini-stats");
+    stats.append(
+      stat(
+        "base",
+        "HP",
+        `${Math.ceil(enemy.health)}/${Math.ceil(enemy.maxHealth)}`,
+      ),
+      stat(
+        "damage",
+        "Damage",
+        Number((spec.damage * enemy.damageBuff).toFixed(1)).toString(),
+      ),
+      stat("range", "Attack range", spec.attackRange.toFixed(0)),
+    );
+    this.enemyPopup.append(stats);
+  }
+
   hideDigit() {
     this.pinnedDigit = undefined;
     this.popupDigit = undefined;
     this.hoverUntil = 0;
-    this.popup.hidden = true;
+    animateVisibility(this.popup, false);
     this.layout.classList.remove("inspecting");
   }
   sync() {
@@ -296,6 +365,53 @@ export class GameUI {
       else this.hideDigit();
     }
     const g = this.game;
+    if (g.retrySerial !== this.seenRetry) {
+      this.seenRetry = g.retrySerial;
+      this.seenSupply = g.supplySerial;
+      this.seenPickup = g.pickupSerial;
+      this.supplyUntil = this.pickupUntil = 0;
+    }
+    if (g.waveSerial !== this.seenWave) {
+      this.seenWave = g.waveSerial;
+      const wave = g.waves.current;
+      this.waveTitle.replaceChildren(
+        el("small", "", `T${wave.tier} · DEFEND THE KINGDOM`),
+        el("h2", "", `Wave ${wave.level}: ${wave.name}`),
+      );
+      if (wave.enemies.some((k) => ENEMIES[k].boss))
+        this.waveTitle.append(el("strong", "boss-incoming", "⚠ BOSS INCOMING"));
+      this.waveTitle.getAnimations().forEach((a) => a.cancel());
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        this.waveTitle.animate(
+          [
+            { opacity: 0, transform: "translate(-50%,-50%) scale(.8)" },
+            {
+              opacity: 1,
+              transform: "translate(-50%,-50%) scale(1)",
+              offset: 0.15,
+            },
+            { opacity: 1, offset: 0.7 },
+            { opacity: 0, transform: "translate(-50%,-55%) scale(1.02)" },
+          ],
+          { duration: 3200, fill: "both" },
+        );
+      else
+        this.waveTitle.animate(
+          [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+          { duration: 3200, fill: "both" },
+        );
+      this.record(
+        `Wave ${wave.level}: ${wave.name} · T${wave.tier}${wave.enemies.some((k) => ENEMIES[k].boss) ? " · Boss incoming" : ""}`,
+      );
+    }
+    if (this.hoveredEnemy) {
+      if (
+        !this.hoveredEnemy.alive ||
+        !g.combat.enemies.includes(this.hoveredEnemy)
+      )
+        this.hoverEnemy();
+      else this.renderEnemy();
+    }
     this.values[0].textContent = `${Math.ceil(g.combat.baseHealth)}/100`;
     this.values[1].textContent = String(g.energy);
     this.values[2].textContent = String(g.experience);
@@ -308,7 +424,7 @@ export class GameUI {
           ? `LEVEL ${g.waves.index + 1}`
           : `PREPARING LEVEL ${g.waves.index + 2}`;
     this.timer.textContent = g.waves.active
-      ? `${g.combat.enemies.length} enemies · ${g.loot.items.length} loot items`
+      ? `${g.combat.enemies.filter((e) => e.outpostId === null).length} enemies · ${g.loot.items.length} loot items`
       : `Next wave in ${Math.ceil(g.waves.countdown)} seconds`;
     const advanceLabel = `Start level ${g.waves.index + 2} now`;
     actionLabel(this.advance, advanceLabel, "play");
@@ -440,6 +556,8 @@ export class GameUI {
     cancelAnimationFrame(this.resizeFrame);
     this.workshop.destroy();
     this.popup.remove();
+    this.enemyPopup.remove();
+    this.waveTitle.remove();
     this.hud.remove();
     this.controls.remove();
     this.layout.before(this.battlefield);

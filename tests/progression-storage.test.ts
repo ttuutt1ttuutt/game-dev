@@ -52,7 +52,7 @@ test("deposits persist, unlock at fifth-wave completion and can only be withdraw
   assert.equal(tileCount(g.bank.tiles), 0);
 });
 
-test("only deposited tiles survive resurrection, including locked deposits; fresh runs wait for wave five", () => {
+test("full restarts retain only deposited tiles, and withdrawals wait for wave five", () => {
   const g = new GameSession();
   g.tiles.bag = { "n:7": 5, "s:+": 1 };
   g.depositTile(7);
@@ -61,13 +61,6 @@ test("only deposited tiles survive resurrection, including locked deposits; fres
   g.research.points = 30;
   g.experience = 99;
   g.energy = 101;
-  const r = g.resurrect();
-  assert.deepEqual(r, {
-    tiles: {},
-    energy: 0,
-    experience: 0,
-    researchPoints: 0,
-  });
   const next = new GameSession(() => 0.5, undefined, g.bank);
   assert.equal(next.energy, 240);
   assert.equal(next.experience, 0);

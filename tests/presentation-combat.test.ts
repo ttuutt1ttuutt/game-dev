@@ -113,20 +113,13 @@ test("tower and enemy wobble affect rendering positions without changing logical
   assert.ok(Math.abs(e.renderY - e.y) <= 2);
   assert.notEqual(e.renderY, e.y);
 });
-test("resurrection has no battle-resource carryover while deposited tiles remain safe", () => {
+test("a full expedition restart still retains only safe storage", () => {
   const g = new GameSession();
   g.energy = 9999;
   g.experience = 8888;
   g.research.points = 99;
   g.tiles.bag = { "n:7": 3 };
   g.depositTile(7);
-  const r = g.resurrect();
-  assert.deepEqual(r, {
-    tiles: {},
-    energy: 0,
-    experience: 0,
-    researchPoints: 0,
-  });
   const next = new GameSession(() => 0.5, undefined, g.bank);
   assert.equal(next.energy, 240);
   assert.equal(next.experience, 0);
@@ -152,8 +145,8 @@ test("Lumberjack combat cone is shorter and excludes enemies at the former outer
   c.digits = [d];
   c.enemies = [near, far];
   c.update(0);
-  assert.equal(near.health, 28);
-  assert.equal(far.health, 32);
+  assert.equal(near.health, near.maxHealth - 4);
+  assert.equal(far.health, far.maxHealth);
 });
 test("river banks form a continuous irregular polygon", () => {
   const river = WATER_SHAPES[2];

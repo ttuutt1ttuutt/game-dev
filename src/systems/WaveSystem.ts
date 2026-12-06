@@ -49,6 +49,7 @@ export class WaveSystem {
           this.current.enemies[this.spawned++],
           p,
           this.current.healthScale,
+          this.current.tier,
         ),
       );
       this.clock += this.current.interval;

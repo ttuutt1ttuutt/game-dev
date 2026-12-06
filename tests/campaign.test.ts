@@ -89,7 +89,7 @@ test("early defence can collect the package, configure damage, and clear waves a
     }
     assert.equal(g.outcome, "active");
     assert.equal(g.waves.active, false);
-    assert.ok(g.combat.defeated >= 10);
+    assert.equal(g.combat.defeated, createWave(1).enemies.length);
     assert.equal(g.research.points, 1);
   }
 });

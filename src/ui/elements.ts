@@ -15,6 +15,7 @@ export function button(text: string, action: () => void, className = "") {
   return node;
 }
 export const ICONS = {
+  book: "M12 5Q7 1 2 4v16q5-3 10 1 5-4 10-1V4q-5-3-10 1v16M5 8h4m-4 4h4m6-4h4m-4 4h4",
   calculator: "M5 2h14v20H5V2Zm3 4h8M8 11h1m5 0h1m-7 4h1m5 0h1m-7 4h1m5 0h1",
   shop: "m3 9 2-6h14l2 6M4 9v12h16V9M8 21v-7h8v7M3 9q3 5 6 0 3 5 6 0 3 5 6 0",
   inventory: "M3 7h18v14H3V7Zm-1-4h20v4H2V3Zm7 9h6",

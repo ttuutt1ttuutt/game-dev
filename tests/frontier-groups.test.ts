@@ -59,17 +59,17 @@ test("ricochet chooses closest unhit target, retains 50% original damage on both
     },
   ];
   c.update(0);
-  assert.equal(a.health, 12);
+  assert.equal(a.health, a.maxHealth - 20);
   assert.equal(c.projectiles[0].target, b);
   c.projectiles[0].x = b.x;
   c.projectiles[0].y = b.y;
   c.update(0);
-  assert.equal(b.health, 22);
+  assert.equal(b.health, b.maxHealth - 10);
   assert.equal(c.projectiles[0].target, z);
   c.projectiles[0].x = z.x;
   c.projectiles[0].y = z.y;
   c.update(0);
-  assert.equal(z.health, 22);
+  assert.equal(z.health, z.maxHealth - 10);
   assert.equal(c.projectiles.length, 0);
   assert.equal(RICOCHET.radius, 224);
 });
@@ -92,7 +92,7 @@ test("out-of-range enemies do not receive ricochets", () => {
     },
   ];
   c.update(0);
-  assert.equal(b.health, 32);
+  assert.equal(b.health, b.maxHealth);
   assert.equal(c.projectiles.length, 0);
 });
 test("Lumberjack is melee and still fights when no Energy is left", () => {
@@ -103,7 +103,7 @@ test("Lumberjack is melee and still fights when no Energy is left", () => {
   g.combat.enemies = [e];
   g.combat.digits = [d];
   g.update(0);
-  assert.equal(e.health, 28);
+  assert.equal(e.health, e.maxHealth - 4);
   assert.equal(g.combat.projectiles.length, 0);
   assert.equal(CLASSES.lumberjack.cost, 60);
 });

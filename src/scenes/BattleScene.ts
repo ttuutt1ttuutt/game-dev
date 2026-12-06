@@ -238,6 +238,16 @@ export class BattleScene extends Phaser.Scene {
             Math.hypot(d.x - this.cursor.x, d.hoverY - this.cursor.y) <= 30,
         );
       this.ui.hoverDigit(hovered);
+      this.ui.hoverEnemy(
+        hovered
+          ? undefined
+          : this.session.combat.enemies.find(
+              (e) =>
+                e.alive &&
+                Math.hypot(e.x - this.cursor.x, e.renderY - this.cursor.y) <=
+                  ENEMIES[e.kind].radius + 8,
+            ),
+      );
     }
     if (!this.gesture || !p.isDown) return;
     const dx = p.x - this.gesture.x,
@@ -411,30 +421,29 @@ export class BattleScene extends Phaser.Scene {
     if (this.transitioning) return;
     this.transitioning = true;
     this.ui.workshop.dismiss();
-    const points = [
-      WORLD.center,
-      ...this.session.combat.digits.map((d) => ({ x: d.x, y: d.y })),
-    ];
-    this.session.resurrect();
     this.ui.hideDigit();
-    for (const p of points) {
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6,
-          particle = this.add.circle(p.x, p.y, 6, i % 2 ? 0xef9a76 : 0xc4e99c);
-        this.tweens.add({
-          targets: particle,
-          x: p.x + Math.cos(a) * 90,
-          y: p.y + Math.sin(a) * 90,
-          alpha: 0,
-          scale: 0.2,
-          duration: 650,
-          onComplete: () => particle.destroy(),
-        });
-      }
-    }
-    this.cameras.main.shake(220, 0.006);
-    this.cameras.main.fadeOut(750, 0, 0, 0);
-    this.time.delayedCall(800, () => this.scene.restart({ fade: true }));
+    this.ui.hoverEnemy();
+    this.placing = null;
+    this.repeatPlacement = false;
+    this.wallPlacement = null;
+    this.ui.hideWallPlacement();
+    this.cameras.main.fadeOut(320, 0, 0, 0);
+    this.time.delayedCall(340, () => {
+      this.session.resurrect();
+      this.tweens.killAll();
+      for (const child of [...this.children.list])
+        if (child !== this.ink) child.destroy();
+      this.labels.clear();
+      this.lootLabels.clear();
+      this.outpostLabels = [];
+      this.accumulator = 0;
+      this.lossShown = false;
+      this.transitioning = false;
+      this.cameras.main.fadeIn(420, 0, 0, 0);
+      this.ui.toast(
+        `Wave ${this.session.retryLevel} restored · ${this.session.lastRetrySummary} Press Resume when ready.`,
+      );
+    });
   }
   update(_time: number, delta: number) {
     if (!this.session) return;

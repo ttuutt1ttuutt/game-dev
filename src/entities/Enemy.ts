@@ -1,5 +1,5 @@
 import { Wall, segmentDistance } from "./Wall";
-import { ENEMIES, type EnemyKind } from "../data/campaign";
+import { ENEMIES, tierScale, type EnemyKind } from "../data/campaign";
 import { WORLD, type Point } from "../data/balance";
 import type { Digit } from "./Digit";
 import { NAVIGATION, followRoute } from "../systems/NavigationSystem";
@@ -38,6 +38,7 @@ export class Enemy {
     public kind: EnemyKind = "basic",
     point: Point = { x: 1100, y: 1200 },
     private scale = 1,
+    public tier = 1,
   ) {
     this.x = point.x;
     this.y = point.y;
@@ -47,6 +48,19 @@ export class Enemy {
     this.navigation = nav;
     this.route = [];
     this.routeGoal = null;
+  }
+  get spec() {
+    const base = ENEMIES[this.kind],
+      rank = this.tier - 1;
+    return {
+      ...base,
+      health: this.maxHealth,
+      damage: base.damage * tierScale(this.tier),
+      armor: base.armor * tierScale(this.tier),
+      speed: base.speed * (1 + rank * 0.05),
+      attackRange: base.attackRange * (1 + rank * 0.025),
+      attackInterval: base.attackInterval / (1 + rank * 0.03),
+    };
   }
   get lootLevel() {
     return Math.max(1, Math.round(1 + (this.scale - 1) / 0.22));
@@ -109,16 +123,10 @@ export class Enemy {
       this.repath = 0.8;
     }
     const speed =
-      ENEMIES[this.kind].speed *
+      this.spec.speed *
       this.speedBuff *
       this.slowMultiplier *
-      (this.charging
-        ? this.kind === "boss"
-          ? 2.4
-          : this.kind === "wraith"
-            ? 1.7
-            : 1
-        : 1);
+      (this.charging ? 1.15 : 1);
     let anchor: Point = this;
     for (const waypoint of this.route) {
       let closest: { wall: Wall; block: Point; distance: number } | undefined;

@@ -114,12 +114,15 @@ test("default split mode consumes one tile and creates two conserving its numeri
   assert.deepEqual(g.calculator.grid, [null, "−", null]);
   assert.equal(tileCount(g.tiles.bag), 2);
 });
-test("calculator reserved tiles are lost on resurrection", () => {
+test("calculator reserved tiles are restored from the wave snapshot", () => {
   const g = new GameSession();
   g.tiles.bag = { "n:2": 3, "n:3": 3, "s:+": 1 };
   g.calculator.set(0, 2);
   g.calculator.set(1, "+");
   g.calculator.set(2, 3);
-  const r = g.resurrect();
-  assert.equal(tileCount(r.tiles), 0);
+  g.startWave();
+  g.calculator.remove(0);
+  g.resurrect();
+  assert.deepEqual(g.calculator.grid, [2, "+", 3]);
+  assert.equal(tileCount(g.tiles.bag), 4);
 });

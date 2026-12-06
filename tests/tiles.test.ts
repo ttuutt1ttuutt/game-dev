@@ -86,7 +86,7 @@ test("experience shop charges shared XP and cannot mint unaffordable tiles", () 
   assert.equal(g.tiles.bag["s:+"], 1);
   assert.throws(() => g.buyTile(50));
 });
-test("resurrection discards loose and slotted tiles, retaining no battle resources", () => {
+test("retry restores loose/slotted tiles and resources, while a full restart resets them", () => {
   let saved: string | null = null;
   const storage = {
     getItem: () => saved,
@@ -100,10 +100,14 @@ test("resurrection discards loose and slotted tiles, retaining no battle resourc
   g.setGridSlot(1, "+");
   g.setGridSlot(2, 7);
   g.experience = 99;
-  const r = g.resurrect();
-  assert.equal(tileCount(r.tiles), 0);
-  assert.equal(r.experience, 0);
-  assert.equal(r.energy, 0);
+  g.startWave();
+  g.tiles.bag = {};
+  g.experience = 0;
+  g.resurrect();
+  assert.equal(tileCount(g.tiles.bag), 10);
+  assert.deepEqual(g.digit!.grid, [7, "+", 7]);
+  assert.equal(g.experience, 99);
+  assert.equal(g.energy, 240);
   const before = JSON.stringify(g.bank);
   g.resurrect();
   g.update(10);
