@@ -4,7 +4,7 @@ import { GameSession } from "../src/systems/GameSession";
 import { WaveSystem } from "../src/systems/WaveSystem";
 import { createWave, CLASSES } from "../src/data/campaign";
 import { WORLD } from "../src/data/balance";
-test("30-second countdown and opt-in fifth-wave checkpoints", () => {
+test("30-second countdown automatically continues after fifth waves", () => {
   const w = new WaveSystem();
   w.update(29);
   assert.equal(w.active, false);
@@ -13,11 +13,9 @@ test("30-second countdown and opt-in fifth-wave checkpoints", () => {
   w.index = 4;
   w.active = false;
   w.complete();
-  w.setCheckpointPause(true);
-  w.update(100);
+  w.update(29);
   assert.equal(w.active, false);
-  w.continue();
-  w.update(30);
+  w.update(1);
   assert.equal(w.index, 5);
   assert.equal(w.active, true);
 });

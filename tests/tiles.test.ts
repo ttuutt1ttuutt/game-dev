@@ -55,18 +55,18 @@ test("kingdom upgrade raises damage input by 10 for current and future towers", 
   const g = new GameSession();
   g.research.points = 2;
   g.discover("multiplication");
-  g.tiles.bag = { "n:10": 1, "n:5": 1, "s:×": 1 };
-  g.setGridSlot(0, 10);
+  g.tiles.bag = { "n:5": 2, "s:×": 1 };
+  g.setGridSlot(0, 5);
   g.setGridSlot(1, "×");
   g.setGridSlot(2, 5);
   assert.equal(g.digit!.result, null);
-  assert.match(g.gridError(), /40/);
+  assert.match(g.gridError(), /20/);
   g.upgradeDamageInput();
-  assert.equal(g.damageInputCap, 50);
-  assert.equal(g.digit!.result, 50);
-  assert.equal(g.digit!.damage, 55);
+  assert.equal(g.damageInputCap, 30);
+  assert.equal(g.digit!.result, 25);
+  assert.equal(g.digit!.damage, 30);
   const d = g.deploy("rapid", { x: WORLD.center.x + 130, y: WORLD.center.y });
-  assert.equal(d.inputCap, 50);
+  assert.equal(d.inputCap, 30);
   assert.equal(g.energy, 90);
 });
 test("experience shop charges shared XP and cannot mint unaffordable tiles", () => {
@@ -86,7 +86,7 @@ test("experience shop charges shared XP and cannot mint unaffordable tiles", () 
   assert.equal(g.tiles.bag["s:+"], 1);
   assert.throws(() => g.buyTile(50));
 });
-test("resurrection discards loose and slotted tiles, retaining only 20 percent Energy and XP once", () => {
+test("resurrection discards loose and slotted tiles, retaining no battle resources", () => {
   let saved: string | null = null;
   const storage = {
     getItem: () => saved,
@@ -102,19 +102,18 @@ test("resurrection discards loose and slotted tiles, retaining only 20 percent E
   g.experience = 99;
   const r = g.resurrect();
   assert.equal(tileCount(r.tiles), 0);
-  assert.equal(r.experience, 19);
-  assert.equal(r.energy, 48);
+  assert.equal(r.experience, 0);
+  assert.equal(r.energy, 0);
   const before = JSON.stringify(g.bank);
   g.resurrect();
   g.update(10);
   assert.equal(JSON.stringify(g.bank), before);
   const fresh = new GameSession(() => 0.5, storage);
-  fresh.claimRecovery(r);
-  assert.equal(fresh.energy, 288);
-  assert.equal(fresh.experience, 19);
+  assert.equal(fresh.energy, 240);
+  assert.equal(fresh.experience, 0);
   assert.equal(tileCount(fresh.tiles.bag), 0);
   assert.equal(fresh.bank.experience, 0);
-  assert.equal(fresh.damageInputCap, 40);
+  assert.equal(fresh.damageInputCap, 20);
   assert.equal(loadInventory(storage).energy, 0);
 });
 test("invalid math leaves result empty and removes any damage bonus", () => {

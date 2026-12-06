@@ -65,17 +65,17 @@ export function persistInventory(save: SaveData, storage?: StorageLike) {
     return false;
   }
 }
-/** Resurrection saves no loose tiles or research; only one fifth of Energy and XP. */
+/** Battle supplies never carry across resurrection. Deposited safe tiles are separate. */
 export function recoverSupplies(
   _tiles: TileBag,
-  energy: number,
+  _energy: number,
   _researchPoints: number,
-  experience = 0,
+  _experience = 0,
 ): Supplies {
   return {
     tiles: {},
-    energy: Math.floor(energy * 0.2),
+    energy: 0,
     researchPoints: 0,
-    experience: Math.floor(experience * 0.2),
+    experience: 0,
   };
 }

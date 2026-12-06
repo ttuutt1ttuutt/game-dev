@@ -31,7 +31,12 @@ test("ranged enemies pursue support from a distance; melee enemies only aggro at
     c.digits = [d];
     c.enemies = [e];
     c.update(0.1);
-    assert.equal(d.health < d.maxHealth, kind === "spitter");
+    assert.equal(d.health, d.maxHealth);
+    if (kind === "spitter") {
+      assert.equal(c.enemyProjectiles.length, 1);
+      c.update(0.5);
+      assert.ok(d.health < d.maxHealth);
+    }
   }
   const c = new CombatSystem(),
     d = new Digit("healer", { x: 1400, y: 1200 }),
@@ -177,7 +182,7 @@ test("muzzle follows hover height and rectangle reaches the body", () => {
   const resting = d.muzzles()[0];
   d.destination = { x: d.x + 100, y: d.y };
   const hovering = d.muzzles()[0];
-  assert.equal(resting.y - hovering.y, 7);
+  assert.equal(resting.y - hovering.y, 5);
   assert.equal(Math.hypot(hovering.x - d.x, hovering.y - d.hoverY), 38);
 });
 test("successful wave-box spawns produce a distinct notification serial exactly once", () => {

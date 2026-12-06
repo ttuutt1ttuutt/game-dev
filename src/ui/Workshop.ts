@@ -377,7 +377,7 @@ export class Workshop {
       ),
     );
     const buy = button(
-      `Upgrade · ${this.game.upgradeCost} Energy`,
+      `Upgrade damage input · ${this.game.damageInputCap} → ${this.game.damageInputCap + 10} · ${this.game.upgradeCost} Energy`,
       () =>
         this.confirm(
           `Spend ${this.game.upgradeCost} Energy to increase every tower’s damage input limit by 10?`,
@@ -386,6 +386,7 @@ export class Workshop {
         ),
       "primary",
     );
+    buy.classList.add("damage-input-upgrade");
     buy.disabled =
       this.game.energy < this.game.upgradeCost || this.game.outcome === "lost";
     card.append(buy);
@@ -629,7 +630,7 @@ export class Workshop {
       el(
         "p",
         "muted",
-        "Resurrection carries only 20% of Energy and experience (rounded down). Loose and slotted tiles and Research Points are lost. Deposit bag tiles here to keep them safe across resurrection. New deposits unlock at the next completed fifth level; withdrawals are available only in the break after levels 5, 10, 15… Return slotted tiles to your bag before depositing.",
+        "Resurrection carries no battle resources, loose/slotted tiles or Research Points. Deposit bag tiles here to keep them safe across resurrection. New deposits unlock at the next completed fifth level; withdrawals are available only in the break after levels 5, 10, 15… Return slotted tiles to your bag before depositing.",
       ),
     );
     const g = this.game;
@@ -718,7 +719,7 @@ export class Workshop {
       );
   }
   openRestart() {
-    this.show("New expedition");
+    this.show("Restart expedition");
     this.content.append(
       el(
         "p",
@@ -741,7 +742,7 @@ export class Workshop {
       el(
         "p",
         "",
-        "Explode every tower and the kingdom, then return to a fresh map carrying 20% of Energy and experience only. Loose/slotted tiles and Research Points are lost; safe inventory tiles remain stored. Upgrades reset.",
+        "Explode every tower and the kingdom, then return to a fresh map without carrying Energy, experience, Research Points or loose/slotted tiles. Deposited safe inventory tiles remain stored. Upgrades reset.",
       ),
       button(
         "Confirm resurrection",
@@ -768,12 +769,12 @@ export class Workshop {
         el(
           "p",
           "",
-          `Recovered: ${r.energy} Energy · ${r.experience} experience (20%). Deposited safe tiles remain stored.`,
+          "No battle supplies carry over. Deposited safe tiles remain stored.",
         ),
       );
     this.content.append(
       button(
-        "Resurrect with recovered supplies",
+        "Resurrect",
         () => {
           this.dismiss();
           this.resurrect();

@@ -31,6 +31,9 @@ export class GameUI {
   private message = el("p", "game-message");
   private bossList = el("div", "boss-list");
   private popupDigit?: Digit;
+  private pinnedDigit?: Digit;
+  private hoverUntil = 0;
+  private logList = el("ol", "message-log-list");
   private signature = "";
   private healthLabel?: HTMLElement;
   private deploys: HTMLButtonElement[] = [];
@@ -83,15 +86,12 @@ export class GameUI {
     actionLabel(research, "Discoveries", "points");
     actionLabel(inventory, "Inventory", "inventory");
     actions.append(calculator, xp, research, inventory);
-    this.hud.append(actions);
+
     const waveInfo = el("div", "wave-info");
     waveInfo.append(this.wave, this.timer);
     this.advance = button(
       "Start level 1 now",
-      () =>
-        this.run(() =>
-          game.waves.checkpoint ? game.continue() : game.startWave(),
-        ),
+      () => this.run(() => game.startWave()),
       "primary",
     );
     this.pause = button("Pause", () => {
@@ -102,7 +102,9 @@ export class GameUI {
       game.speed = speeds[(speeds.indexOf(game.speed) + 1) % speeds.length];
     });
     this.speed.setAttribute("aria-label", "Game speed");
-    const fresh = button("New expedition", () => this.workshop.openRestart());
+    const fresh = button("Restart expedition", () =>
+      this.workshop.openRestart(),
+    );
     const rebirth = button("Resurrect", () => this.workshop.openResurrect());
     const recenter = button("⌖", camera.recenter);
     recenter.setAttribute("aria-label", "Recenter kingdom");
@@ -110,27 +112,27 @@ export class GameUI {
       into = button("+", () => camera.zoom(1));
     out.setAttribute("aria-label", "Zoom out");
     into.setAttribute("aria-label", "Zoom in");
-    actionLabel(fresh, "New expedition", "restart");
+    actionLabel(fresh, "Restart expedition", "restart");
+    fresh.classList.add("restart-expedition");
     actionLabel(rebirth, "Resurrect", "resurrect");
-    const check = el("input");
-    check.type = "checkbox";
-    check.onchange = () => game.waves.setCheckpointPause(check.checked);
-    const label = el("label", "checkpoint-option");
-    label.append(check, document.createTextNode("Pause every 5 levels"));
+    const runActions = el("div", "run-actions");
+    runActions.append(this.advance, this.pause, this.speed, rebirth);
+    this.hud.append(runActions);
     this.controls.append(
       waveInfo,
-      this.advance,
-      this.pause,
-      this.speed,
-      fresh,
-      rebirth,
+      actions,
       recenter,
       out,
       into,
-      label,
+      fresh,
       this.message,
       this.bossList,
     );
+    const log = el("details", "message-log");
+    log.append(el("summary", "", "Message log"), this.logList);
+    this.logList.setAttribute("role", "log");
+    this.logList.setAttribute("aria-label", "Expedition messages");
+    this.controls.append(log);
     this.message.setAttribute("role", "status");
     this.supply.setAttribute("role", "status");
     this.supply.setAttribute("aria-live", "polite");
@@ -138,13 +140,29 @@ export class GameUI {
     this.controls.append(this.supply);
     const dock = el("aside", "deployment-dock shop-sidebar");
     dock.setAttribute("aria-label", "Digit shop");
-    dock.append(el("h3", "eyebrow", "DIGIT SHOP"));
+    const shopContent = el("div", "shop-content");
+    const toggle = button(
+      "▾ Digit shop",
+      () => {
+        const collapsed = this.layout.classList.toggle("shop-collapsed");
+        toggle.textContent = collapsed ? "▸" : "▾ Digit shop";
+        toggle.setAttribute(
+          "aria-label",
+          collapsed ? "Expand Digit shop" : "Collapse Digit shop",
+        );
+        toggle.setAttribute("aria-expanded", String(!collapsed));
+      },
+      "shop-toggle",
+    );
+    toggle.setAttribute("aria-label", "Collapse Digit shop");
+    toggle.setAttribute("aria-expanded", "true");
+    dock.append(toggle, shopContent);
     for (const kind of Object.keys(CLASSES) as DigitClass[]) {
       const c = CLASSES[kind],
         b = button(`${c.numeral} ${c.name} · ${c.cost}`, () => place(kind));
       b.title = c.description;
       b.prepend(icon("energy"));
-      dock.append(b);
+      shopContent.append(b);
       this.deploys.push(b);
     }
     const ability = el("section", "ability-card");
@@ -158,7 +176,7 @@ export class GameUI {
         "Unlock in the experience shop for 200 XP. Shooters fire 1.8× faster for 6s; 25s cooldown.",
       ),
     );
-    dock.append(ability, this.pickup);
+    shopContent.append(ability, this.pickup);
     this.battlefield = document.querySelector("#game")!;
     this.battlefield.before(this.hud, this.controls, this.layout);
     this.layout.append(dock, this.battlefield);
@@ -216,10 +234,35 @@ export class GameUI {
       this.toast((e as Error).message);
     }
   }
+  private record(text: string) {
+    if (!text) return;
+    this.logList.prepend(el("li", "", text));
+    while (this.logList.children.length > 40)
+      this.logList.lastElementChild?.remove();
+  }
   toast(text: string) {
     this.message.textContent = text;
+    this.record(text);
   }
+  get inspectedDigit() {
+    return this.popup.hidden ? undefined : this.popupDigit;
+  }
+  hoverDigit(d?: Digit) {
+    if (this.workshop.dialog.open) return;
+    if (d) {
+      this.hoverUntil = 0;
+      if (this.popupDigit?.id !== d.id || this.popup.hidden)
+        this.presentDigit(d);
+    } else if (this.popupDigit !== this.pinnedDigit && !this.hoverUntil)
+      this.hoverUntil = performance.now() + 350;
+  }
+
   showDigit(d: Digit) {
+    this.pinnedDigit = d;
+    this.hoverUntil = 0;
+    this.presentDigit(d);
+  }
+  private presentDigit(d: Digit) {
     this.popupDigit = d;
     this.signature = "";
     this.popup.hidden = false;
@@ -236,10 +279,22 @@ export class GameUI {
       );
   }
   hideDigit() {
+    this.pinnedDigit = undefined;
+    this.popupDigit = undefined;
+    this.hoverUntil = 0;
     this.popup.hidden = true;
     this.layout.classList.remove("inspecting");
   }
   sync() {
+    if (
+      this.hoverUntil &&
+      performance.now() > this.hoverUntil &&
+      !this.popup.matches(":hover")
+    ) {
+      this.hoverUntil = 0;
+      if (this.pinnedDigit?.alive) this.presentDigit(this.pinnedDigit);
+      else this.hideDigit();
+    }
     const g = this.game;
     this.values[0].textContent = `${Math.ceil(g.combat.baseHealth)}/100`;
     this.values[1].textContent = String(g.energy);
@@ -254,12 +309,8 @@ export class GameUI {
           : `PREPARING LEVEL ${g.waves.index + 2}`;
     this.timer.textContent = g.waves.active
       ? `${g.combat.enemies.length} enemies · ${g.loot.items.length} loot items`
-      : g.waves.checkpoint
-        ? "Checkpoint paused"
-        : `Next wave in ${Math.ceil(g.waves.countdown)} seconds`;
-    const advanceLabel = g.waves.checkpoint
-      ? "Continue expedition"
-      : `Start level ${g.waves.index + 2} now`;
+      : `Next wave in ${Math.ceil(g.waves.countdown)} seconds`;
+    const advanceLabel = `Start level ${g.waves.index + 2} now`;
     actionLabel(this.advance, advanceLabel, "play");
     this.advance.disabled = g.waves.active || g.outcome === "lost";
     actionLabel(
@@ -293,12 +344,14 @@ export class GameUI {
       this.seenSupply = g.supplySerial;
       this.supplyUntil = performance.now() + 10000;
       this.supply.textContent = `▣ ${g.supplyNotice}`;
+      this.record(g.supplyNotice);
     }
     this.supply.hidden = performance.now() > this.supplyUntil;
     if (g.pickupSerial !== this.seenPickup) {
       this.seenPickup = g.pickupSerial;
       this.pickupUntil = performance.now() + 4000;
       this.pickup.textContent = g.lastPickup;
+      this.record(g.lastPickup);
     }
     this.pickup.hidden = performance.now() > this.pickupUntil;
     const bosses = g.combat.enemies.filter((e) => e.isBoss);
@@ -320,7 +373,7 @@ export class GameUI {
     const d = this.popupDigit;
     if (d && !g.combat.digits.includes(d)) this.hideDigit();
     if (d && !this.popup.hidden) {
-      const signature = String(d.id);
+      const signature = `${d.id}:${d.grid.join(":")}`;
       if (signature !== this.signature) {
         this.signature = signature;
         this.popup.replaceChildren();
@@ -360,12 +413,21 @@ export class GameUI {
           );
           this.popup.append(modify);
         }
-        this.popup.append(
-          button("Move tower", () => {
-            this.move(d);
-            this.hideDigit();
-          }),
-        );
+        const equipped = el("section", "equipped-mini");
+        equipped.setAttribute("aria-label", "Equipped tiles");
+        equipped.append(el("small", "", "Equipped tiles"));
+        const slots = el("div", "equipped-mini-slots");
+        for (const tile of d.grid) {
+          slots.append(
+            el(
+              "span",
+              `mini-equipped-tile ${typeof tile === "string" ? "symbol-tile" : ""}`,
+              tile === null ? "—" : String(tile),
+            ),
+          );
+        }
+        equipped.append(slots);
+        this.popup.append(equipped);
       }
       if (this.healthLabel)
         this.healthLabel.textContent = `♥ ${Math.ceil(d.health)}/${d.maxHealth} HP`;

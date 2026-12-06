@@ -38,7 +38,18 @@ export type CombatEvent = {
   radius?: number;
   drop?: import("./TileSystem").Tile;
 };
+export type EnemyProjectile = {
+  x: number;
+  y: number;
+  source: Enemy;
+  target: Digit | Wall | null;
+  damage: number;
+  splash: number;
+  kind: "arrow" | "magic";
+  remaining: number;
+};
 export class CombatSystem {
+  enemyProjectiles: EnemyProjectile[] = [];
   ricochetRank = 0;
   walls: Wall[] = [];
   launcherRank = 0;
@@ -100,6 +111,86 @@ export class CombatSystem {
         Math.hypot(enemy.x - d.x, enemy.y - d.y) <= DEATH_BURST.radius
       )
         this.damageEnemy(enemy, amount, events);
+  }
+  private fireEnemy(
+    source: Enemy,
+    target: Digit | Wall | null,
+    damage: number,
+    events: CombatEvent[],
+  ) {
+    const goal = target ?? WORLD.center;
+    source.aim = Math.atan2(goal.y - source.y, goal.x - source.x);
+    this.enemyProjectiles.push({
+      x: source.x + Math.cos(source.aim) * 14,
+      y: source.renderY + Math.sin(source.aim) * 14,
+      source,
+      target,
+      damage,
+      splash: source.kind === "mage" ? 44 : 0,
+      kind: source.kind === "mage" ? "magic" : "arrow",
+      remaining: 5,
+    });
+  }
+  private updateEnemyProjectiles(dt: number, events: CombatEvent[]) {
+    this.enemyProjectiles = this.enemyProjectiles.filter((p) => {
+      p.remaining -= dt;
+      if (
+        p.remaining <= 0 ||
+        (p.target instanceof Digit && !p.target.alive) ||
+        (p.target instanceof Wall && !p.target.alive) ||
+        (!p.target && this.baseHealth <= 0)
+      )
+        return false;
+      const goal = p.target ?? WORLD.center,
+        dx = goal.x - p.x,
+        dy = goal.y - p.y,
+        distance = Math.hypot(dx, dy),
+        step = (p.kind === "magic" ? 160 : 220) * dt;
+      if (distance <= step) {
+        if (p.target instanceof Wall) {
+          p.target.health = Math.max(0, p.target.health - p.damage);
+          events.push({
+            type: p.target.alive ? "wall-hit" : "wall-defeat",
+            x: goal.x,
+            y: goal.y,
+            amount: p.damage,
+          });
+        } else if (p.target instanceof Digit) {
+          const victims = p.splash
+            ? this.digits.filter(
+                (d) =>
+                  d.alive && Math.hypot(d.x - goal.x, d.y - goal.y) <= p.splash,
+              )
+            : [p.target];
+          for (const d of victims) {
+            d.health = Math.max(0, d.health - p.damage);
+            events.push({
+              type: "tower-hit",
+              x: d.x,
+              y: d.y,
+              digit: d,
+              enemy: p.source,
+              amount: p.damage,
+            });
+            if (!d.alive) this.towerDeath(d, events);
+          }
+        } else {
+          this.baseHealth = Math.max(0, this.baseHealth - p.damage);
+          events.push({
+            type: "base-hit",
+            ...WORLD.center,
+            enemy: p.source,
+            amount: p.damage,
+          });
+        }
+        return false;
+      }
+      if (distance) {
+        p.x += (dx / distance) * step;
+        p.y += (dy / distance) * step;
+      }
+      return true;
+    });
   }
   update(dt: number, haste = 1): CombatEvent[] {
     if (this.baseHealth <= 0) return [];
@@ -164,7 +255,9 @@ export class CombatSystem {
             (d) =>
               d.alive &&
               Math.hypot(d.x - e.guardHome!.x, d.y - e.guardHome!.y) <=
-                e.guardRadius,
+                e.guardRadius &&
+              (e.attackers.has(d) ||
+                Math.hypot(d.x - e.x, d.y - e.y) <= spec.attackRange + 20),
           )
         : null;
       const supports = this.digits.filter(
@@ -198,7 +291,8 @@ export class CombatSystem {
         ? spec.attackRange
         : e.guardHome
           ? 4
-          : WORLD.homeRadius + spec.radius;
+          : WORLD.homeRadius +
+            (spec.attackRange >= 100 ? spec.attackRange : spec.radius);
       const wall = e.moveTowards(
         target ?? e.guardPost ?? WORLD.center,
         dt,
@@ -209,6 +303,11 @@ export class CombatSystem {
       if (wall) {
         if (e.attackClock === 0 && !(e.kind === "juggernaut" && e.warning)) {
           const amount = spec.damage * e.damageBuff;
+          e.attackClock = spec.attackInterval;
+          if (spec.attackRange >= 100) {
+            this.fireEnemy(e, wall, amount, events);
+            continue;
+          }
           wall.health = Math.max(0, wall.health - amount);
           e.attackClock = spec.attackInterval;
           events.push({
@@ -228,6 +327,11 @@ export class CombatSystem {
           !(e.kind === "juggernaut" && e.warning)
         ) {
           e.attackClock = spec.attackInterval;
+          e.aim = Math.atan2(target.y - e.y, target.x - e.x);
+          if (spec.attackRange >= 100) {
+            this.fireEnemy(e, target, spec.damage * e.damageBuff, events);
+            continue;
+          }
           const victims = spec.splash
             ? this.digits.filter(
                 (d) =>
@@ -252,7 +356,10 @@ export class CombatSystem {
       } else {
         if (
           !e.guardHome &&
-          e.distanceToHome <= WORLD.homeRadius + spec.radius + 0.01 &&
+          e.distanceToHome <=
+            WORLD.homeRadius +
+              (spec.attackRange >= 100 ? spec.attackRange : spec.radius) +
+              0.01 &&
           e.attackClock === 0
         ) {
           e.attackClock = Math.max(1.2, spec.attackInterval);
@@ -260,6 +367,10 @@ export class CombatSystem {
             1,
             Math.round(spec.damage * 0.15 * e.damageBuff),
           );
+          if (spec.attackRange >= 100) {
+            this.fireEnemy(e, null, amount, events);
+            continue;
+          }
           this.baseHealth = Math.max(0, this.baseHealth - amount);
           events.push({
             type: "base-hit",
@@ -271,6 +382,7 @@ export class CombatSystem {
         }
       }
     }
+    this.updateEnemyProjectiles(dt, events);
     for (const bomb of this.bombs) {
       bomb.remaining -= dt;
       if (bomb.remaining <= 0) {
@@ -319,9 +431,11 @@ export class CombatSystem {
               d.range + (d.kind === "lumberjack" ? ENEMIES[e.kind].radius : 0),
         )
         .sort((a, b) => a.distanceToHome - b.distanceToHome)[0];
+      if (target) d.aim = Math.atan2(target.y - d.y, target.x - d.x);
+      d.animate(dt);
       if (target && d.cooldown <= 0) {
-        d.aim = Math.atan2(target.y - d.y, target.x - d.x);
         if (d.kind === "lumberjack") {
+          d.swing();
           for (const victim of this.enemies) {
             if (!victim.alive) continue;
             const dx = victim.x - d.x,
@@ -333,7 +447,7 @@ export class CombatSystem {
                 : (dx * Math.cos(d.aim) + dy * Math.sin(d.aim)) / distance;
             if (
               distance <= d.range + ENEMIES[victim.kind].radius &&
-              front >= Math.cos(Math.PI / 3)
+              front >= Math.cos(Math.PI / 4)
             ) {
               this.damageEnemy(
                 victim,

@@ -64,14 +64,13 @@ test("only deposited tiles survive resurrection, including locked deposits; fres
   const r = g.resurrect();
   assert.deepEqual(r, {
     tiles: {},
-    energy: 20,
-    experience: 19,
+    energy: 0,
+    experience: 0,
     researchPoints: 0,
   });
   const next = new GameSession(() => 0.5, undefined, g.bank);
-  next.claimRecovery(r);
-  assert.equal(next.energy, 260);
-  assert.equal(next.experience, 19);
+  assert.equal(next.energy, 240);
+  assert.equal(next.experience, 0);
   assert.equal(next.research.points, 0);
   assert.equal(tileCount(next.tiles.bag), 0);
   assert.equal(next.bank.pendingTiles?.["n:7"], 1);

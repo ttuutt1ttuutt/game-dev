@@ -16,6 +16,33 @@ export class Digit {
   route: Point[] = [];
   cooldown = 0;
   aim = 0;
+  renderAim = 0;
+  visualTime = 0;
+  swingClock = 0;
+  animate(dt: number) {
+    this.visualTime += dt;
+    const delta = Math.atan2(
+      Math.sin(this.aim - this.renderAim),
+      Math.cos(this.aim - this.renderAim),
+    );
+    this.renderAim += delta * (1 - Math.exp(-14 * dt));
+    this.swingClock = Math.max(0, this.swingClock - dt);
+  }
+  swing() {
+    this.swingClock = 0.36;
+  }
+  get weaponAngle() {
+    if (!this.swingClock) return this.renderAim;
+    const p = 1 - this.swingClock / 0.36;
+    const sweep =
+      p < 2 / 3
+        ? -0.9 + 1.8 * (0.5 - 0.5 * Math.cos(p * 1.5 * Math.PI))
+        : 0.9 * (1 - (p - 2 / 3) * 3);
+    return this.renderAim + sweep;
+  }
+  get bulletRadius() {
+    return this.kind === "heavy" ? 4 : 2.5;
+  }
   barrelCount = 1;
   bonusHealth = 0;
   minusSlowEnabled = false;
@@ -23,7 +50,7 @@ export class Digit {
   formationRate = 0;
   formationActive = false;
   grid: Grid = [null, null, null];
-  inputCap = 40;
+  inputCap = 20;
   constructor(
     public kind: DigitClass = "balanced",
     position: Point = { ...DIGIT_POSITION },
@@ -90,9 +117,11 @@ export class Digit {
           (this.dividesBullets ? this.grid[0]! : (this.result ?? 0));
   }
   get hoverY() {
-    return this.y - (this.destination ? 7 : 0);
+    return (
+      this.y - (this.destination ? 5 + Math.sin(this.visualTime * 8) * 1.5 : 0)
+    );
   }
-  muzzles(angle = this.aim) {
+  muzzles(angle = this.renderAim) {
     const forward = { x: Math.cos(angle), y: Math.sin(angle) },
       side = { x: -forward.y, y: forward.x };
     return Array.from(

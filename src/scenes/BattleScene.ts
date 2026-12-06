@@ -1,6 +1,12 @@
 import { Wall } from "../entities/Wall";
 import Phaser from "phaser";
-import { WORLD, OBSTACLES, WATERS, type Point } from "../data/balance";
+import {
+  WORLD,
+  OBSTACLES,
+  WATERS,
+  WATER_SHAPES,
+  type Point,
+} from "../data/balance";
 import {
   CLASSES,
   ENEMIES,
@@ -12,11 +18,7 @@ import {
 import { GameSession } from "../systems/GameSession";
 import { GameUI } from "../ui/GameUI";
 import type { Digit } from "../entities/Digit";
-import type {
-  SaveData,
-  StorageLike,
-  Supplies,
-} from "../systems/InventoryStore";
+import type { SaveData, StorageLike } from "../systems/InventoryStore";
 export class BattleScene extends Phaser.Scene {
   private session!: GameSession;
   private ui!: GameUI;
@@ -27,6 +29,14 @@ export class BattleScene extends Phaser.Scene {
   private bank?: SaveData;
   private accumulator = 0;
   private placing: DigitClass | null = null;
+  private repeatPlacement = false;
+  private releaseControl = (e: KeyboardEvent) => {
+    if (e.key === "Control" && this.repeatPlacement) {
+      this.placing = null;
+      this.repeatPlacement = false;
+      this.ui.toast("Multiple placement finished.");
+    }
+  };
   private moving: Digit | null = null;
   private wallPlacement: { tier: number; angle: number } | null = null;
   private cursor: Point = { ...WORLD.center };
@@ -59,20 +69,20 @@ export class BattleScene extends Phaser.Scene {
   constructor() {
     super("battle");
   }
-  create(data?: { carry?: Supplies; fade?: boolean }) {
+  create(data?: { fade?: boolean }) {
     let storage: StorageLike | undefined;
     try {
       storage = localStorage;
     } catch {}
     this.session = new GameSession(Math.random, storage, this.bank);
     this.bank = this.session.bank;
-    if (data?.carry) this.session.claimRecovery(data.carry);
     this.labels = new Map();
     this.lootLabels = new Map();
     this.outpostLabels = [];
     this.accumulator = 0;
     this.gesture = null;
     this.placing = null;
+    this.repeatPlacement = false;
     this.moving = null;
     this.wallPlacement = null;
     this.lossShown = false;
@@ -155,6 +165,7 @@ export class BattleScene extends Phaser.Scene {
     this.game.canvas.addEventListener("wheel", this.preventWheel, {
       passive: false,
     });
+    this.input.keyboard?.on("keyup", this.releaseControl);
     this.input.keyboard?.on("keydown-ESC", () => {
       this.gesture = null;
       this.session.group.clear();
@@ -180,6 +191,7 @@ export class BattleScene extends Phaser.Scene {
       this.input.off("wheel", this.wheel, this);
       this.game.canvas.removeEventListener("contextmenu", this.preventContext);
       this.game.canvas.removeEventListener("wheel", this.preventWheel);
+      this.input.keyboard?.off("keyup", this.releaseControl);
       this.input.keyboard?.removeAllListeners("keydown-ESC");
     });
   }
@@ -211,6 +223,22 @@ export class BattleScene extends Phaser.Scene {
   }
   private pointerMove(p: Phaser.Input.Pointer) {
     this.cursor = this.world(p);
+    if (
+      !p.isDown &&
+      !this.placing &&
+      !this.wallPlacement &&
+      !this.session.group.size &&
+      !this.transitioning &&
+      !this.ui.workshop.dialog.open
+    ) {
+      const hovered = [...this.session.combat.digits]
+        .reverse()
+        .find(
+          (d) =>
+            Math.hypot(d.x - this.cursor.x, d.hoverY - this.cursor.y) <= 30,
+        );
+      this.ui.hoverDigit(hovered);
+    }
     if (!this.gesture || !p.isDown) return;
     const dx = p.x - this.gesture.x,
       dy = p.y - this.gesture.y;
@@ -279,10 +307,18 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       if (this.placing) {
-        const d = this.session.deploy(this.placing, point);
-        this.placing = null;
-        this.ui.showDigit(d);
-        this.ui.toast("Tower deployed.");
+        const kind = this.placing,
+          d = this.session.deploy(kind, point),
+          repeat = Boolean((p.event as MouseEvent).ctrlKey);
+        this.repeatPlacement = repeat;
+        this.placing = repeat ? kind : null;
+        if (repeat) this.ui.hideDigit();
+        else this.ui.showDigit(d);
+        this.ui.toast(
+          repeat
+            ? `${CLASSES[kind].name} deployed · Ctrl held: click to place another. Release Ctrl to finish.`
+            : "Tower deployed.",
+        );
         return;
       }
       if (
@@ -379,7 +415,7 @@ export class BattleScene extends Phaser.Scene {
       WORLD.center,
       ...this.session.combat.digits.map((d) => ({ x: d.x, y: d.y })),
     ];
-    const carry = this.session.resurrect();
+    this.session.resurrect();
     this.ui.hideDigit();
     for (const p of points) {
       for (let i = 0; i < 12; i++) {
@@ -398,7 +434,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.cameras.main.shake(220, 0.006);
     this.cameras.main.fadeOut(750, 0, 0, 0);
-    this.time.delayedCall(800, () => this.scene.restart({ carry, fade: true }));
+    this.time.delayedCall(800, () => this.scene.restart({ fade: true }));
   }
   update(_time: number, delta: number) {
     if (!this.session) return;
@@ -474,10 +510,10 @@ export class BattleScene extends Phaser.Scene {
                     (_, i) =>
                       new Phaser.Geom.Point(
                         d.x +
-                          Math.cos(d.aim - Math.PI / 3 + (i * Math.PI) / 12) *
+                          Math.cos(d.aim - Math.PI / 4 + (i * Math.PI) / 16) *
                             74,
                         d.y +
-                          Math.sin(d.aim - Math.PI / 3 + (i * Math.PI) / 12) *
+                          Math.sin(d.aim - Math.PI / 4 + (i * Math.PI) / 16) *
                             74,
                       ),
                   ),
@@ -600,20 +636,34 @@ export class BattleScene extends Phaser.Scene {
         g.fillStyle(0x789b78, 0.15);
         g.fillCircle(x, y, 1.4);
       }
-    for (const water of WATERS) {
-      g.fillStyle(0x1a444b);
-      g.fillCircle(water.x, water.y, water.radius + 8);
-      g.fillStyle(0x2e697a);
-      g.fillCircle(water.x, water.y, water.radius);
-      g.lineStyle(2, 0x82bfbd, 0.35);
-      g.strokeCircle(water.x, water.y, water.radius - 6);
-      g.lineStyle(1, 0xb7d8cd, 0.25);
-      g.lineBetween(
-        water.x - water.radius * 0.45,
-        water.y - 6,
-        water.x + water.radius * 0.35,
-        water.y - 6,
+    for (const shape of WATER_SHAPES) {
+      const center = shape.reduce(
+        (p, q) => ({
+          x: p.x + q.x / shape.length,
+          y: p.y + q.y / shape.length,
+        }),
+        { x: 0, y: 0 },
       );
+      const shore = shape.map((p) => ({
+        x: center.x + (p.x - center.x) * 1.12,
+        y: center.y + (p.y - center.y) * 1.04,
+      }));
+      g.fillStyle(0x24504f);
+      g.fillPoints(shore, true);
+      g.fillStyle(0x306e7b);
+      g.fillPoints(shape, true);
+      g.lineStyle(1, 0x82b5b9, 0.45);
+      g.strokePoints(shape, true);
+    }
+    for (const w of WATERS.slice(0, 2)) {
+      g.lineStyle(1, 0x9ccbd0, 0.35);
+      for (let i = -1; i <= 1; i++)
+        g.lineBetween(
+          w.x - 18 + i * 5,
+          w.y + i * 14,
+          w.x + 13 + i * 5,
+          w.y + i * 14,
+        );
     }
     for (const o of [
       ...OBSTACLES.filter((o) => o.kind === "rock"),
@@ -755,7 +805,7 @@ export class BattleScene extends Phaser.Scene {
       g.fillStyle(0x172b34);
       g.fillEllipse(x, home.y - 35, 9, 5);
     }
-    const selected = s.digit;
+    const selected = this.ui.inspectedDigit ?? s.digit;
     if (
       selected &&
       !this.ui.popup.hidden &&
@@ -794,12 +844,12 @@ export class BattleScene extends Phaser.Scene {
       }
       g.fillStyle(0x07181c, 0.5);
       g.fillEllipse(d.x, d.y + 24, 55, 18);
-      const y = d.y - (d.destination ? 7 : 0);
+      const y = d.hoverY;
       if (!["collector", "healer", "lumberjack"].includes(d.kind))
         for (const tip of d.muzzles()) {
-          const dx = Math.cos(d.aim),
-            dy = Math.sin(d.aim),
-            w = d.kind === "ice" ? 6 : 5;
+          const dx = Math.cos(d.renderAim),
+            dy = Math.sin(d.renderAim),
+            w = d.bulletRadius;
           const start = { x: tip.x - dx * 36, y: tip.y - dy * 36 };
           const corners = [
             { x: start.x - dy * w, y: start.y + dx * w },
@@ -809,20 +859,28 @@ export class BattleScene extends Phaser.Scene {
           ];
           g.fillStyle(0x818b8e);
           g.fillPoints(corners, true);
-          g.lineStyle(1, 0xc2c8c5, 0.8);
-          g.strokePoints(corners, true);
         }
-      g.fillStyle(c.color, 0.2);
+      g.fillStyle(0x233e40);
       g.fillPoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
       g.lineStyle(s.selected === d.id ? 3 : 2, c.color);
       g.strokePoints(this.polygon(d.x, y, 28, Number(c.numeral)), true);
       if (d.kind === "lumberjack") {
-        const x = d.x + Math.cos(d.aim) * 34,
-          y = d.y + Math.sin(d.aim) * 34;
-        g.lineStyle(5, 0xa78b62);
-        g.lineBetween(d.x, d.y, x, y);
-        g.fillStyle(0xc7ded8);
-        g.fillTriangle(x - 8, y - 10, x + 10, y, x - 8, y + 10);
+        const a = d.weaponAngle,
+          dx = Math.cos(a),
+          dy = Math.sin(a),
+          tip = { x: d.x + dx * 42, y: y + dy * 42 },
+          neck = { x: d.x + dx * 29, y: y + dy * 29 };
+        g.lineStyle(3, 0xb29b77);
+        g.lineBetween(d.x + dx * 16, y + dy * 16, neck.x, neck.y);
+        g.fillStyle(0xc7d5d3);
+        g.fillTriangle(
+          tip.x,
+          tip.y,
+          neck.x - dy * 9,
+          neck.y + dx * 9,
+          neck.x + dy * 9,
+          neck.y - dx * 9,
+        );
       }
       if (
         s.ability.remaining > 0 &&
@@ -972,38 +1030,39 @@ export class BattleScene extends Phaser.Scene {
     }
     for (const e of s.combat.enemies) {
       if (e.kind === "fortress") continue;
+      const ey = e.renderY;
       const c = ENEMIES[e.kind],
         r = c.radius;
       if (c.auraRadius) {
         g.lineStyle(1, c.color, 0.2);
-        g.strokeCircle(e.x, e.y, c.auraRadius);
+        g.strokeCircle(e.x, ey, c.auraRadius);
       }
       g.fillStyle(0x07181c, 0.45);
-      g.fillEllipse(e.x, e.y + r, r * 2, 12);
+      g.fillEllipse(e.x, ey + r, r * 2, 12);
       g.fillStyle(e.slowMultiplier < 1 ? 0xb9e9f5 : c.color);
       if (e.kind === "fast")
-        g.fillTriangle(e.x, e.y - r, e.x - r, e.y + r, e.x + r, e.y + r);
+        g.fillTriangle(e.x, ey - r, e.x - r, ey + r, e.x + r, ey + r);
       else
         g.fillRoundedRect(
           e.x - r,
-          e.y - r,
+          ey - r,
           r * 2,
           r * 2,
           e.kind === "armored" ? 2 : 6,
         );
       g.fillStyle(0x422f35);
-      g.fillCircle(e.x - 4, e.y - 2, 2);
-      g.fillCircle(e.x + 4, e.y - 2, 2);
+      g.fillCircle(e.x - 4, ey - 2, 2);
+      g.fillCircle(e.x + 4, ey - 2, 2);
       g.fillStyle(0x12292d);
-      g.fillRect(e.x - r, e.y - r - 8, r * 2, 3);
+      g.fillRect(e.x - r, ey - r - 8, r * 2, 3);
       g.fillStyle(c.color);
-      g.fillRect(e.x - r, e.y - r - 8, (r * 2 * e.health) / e.maxHealth, 3);
+      g.fillRect(e.x - r, ey - r - 8, (r * 2 * e.health) / e.maxHealth, 3);
       if (e.isBoss) {
         g.lineStyle(3, c.color);
         g.strokePoints(
           this.polygon(
             e.x,
-            e.y,
+            ey,
             r + 4,
             e.kind === "juggernaut" ? 6 : e.kind === "wraith" ? 8 : 5,
           ),
@@ -1011,15 +1070,55 @@ export class BattleScene extends Phaser.Scene {
         );
         if (e.warning || e.charging) {
           g.lineStyle(4, 0xffd778, 0.55 + Math.sin(this.time.now / 80) * 0.4);
-          g.strokeCircle(e.x, e.y, r + 14);
+          g.strokeCircle(e.x, ey, r + 14);
         }
+      }
+      if (c.attackRange >= 100) {
+        const a = e.aim,
+          x = e.x + Math.cos(a) * (r + 5),
+          y = ey + Math.sin(a) * (r + 5);
+        const points = Array.from({ length: 9 }, (_, i) => {
+          const t = -Math.PI / 2 + (i * Math.PI) / 8;
+          return {
+            x:
+              x + Math.cos(a) * Math.cos(t) * 5 - Math.sin(a) * Math.sin(t) * 8,
+            y:
+              y + Math.sin(a) * Math.cos(t) * 5 + Math.cos(a) * Math.sin(t) * 8,
+          };
+        });
+        g.lineStyle(2, e.kind === "mage" ? 0xc7a8ed : 0xc8ae7a);
+        g.strokePoints(points, false);
+        g.lineStyle(1, 0xe0d6b6);
+        g.lineBetween(points[0].x, points[0].y, points[8].x, points[8].y);
+      }
+    }
+    for (const p of s.combat.enemyProjectiles) {
+      if (p.kind === "magic") {
+        g.fillStyle(0xbb8ef0, 0.18);
+        g.fillCircle(p.x, p.y, 9);
+        g.fillStyle(0xd4adff);
+        g.fillCircle(p.x, p.y, 4);
+      } else {
+        const t = p.target ?? WORLD.center,
+          a = Math.atan2(t.y - p.y, t.x - p.x);
+        g.lineStyle(2, 0xf1c68c);
+        g.lineBetween(p.x - Math.cos(a) * 10, p.y - Math.sin(a) * 10, p.x, p.y);
+        g.fillStyle(0xf4e2bb);
+        g.fillTriangle(
+          p.x + Math.cos(a) * 3,
+          p.y + Math.sin(a) * 3,
+          p.x - Math.sin(a) * 3,
+          p.y + Math.cos(a) * 3,
+          p.x + Math.sin(a) * 3,
+          p.y - Math.cos(a) * 3,
+        );
       }
     }
     for (const p of s.combat.projectiles) {
       g.fillStyle(CLASSES[p.source.kind].color, 0.2);
       g.fillCircle(p.x, p.y, 7);
       g.fillStyle(CLASSES[p.source.kind].color);
-      g.fillCircle(p.x, p.y, p.source.kind === "heavy" ? 4 : 2.5);
+      g.fillCircle(p.x, p.y, p.source.bulletRadius);
     }
   }
 }

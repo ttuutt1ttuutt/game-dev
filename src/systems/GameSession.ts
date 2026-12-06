@@ -80,7 +80,9 @@ export class GameSession {
     this.waves = new WaveSystem(random);
     this.loot = new LootSystem(random);
     this.bank = retainedBank ?? loadInventory(storage);
-    this.bank.experience ??= 0;
+    this.bank.energy = 0;
+    this.bank.experience = 0;
+    this.bank.researchPoints = 0;
     this.bank.pendingTiles ??= {};
     this.storageAvailable = !!storage;
     this.research.unlock("addition");
@@ -366,7 +368,7 @@ export class GameSession {
       const radius = tree
         ? tree.radius + 39
         : d.kind === "lumberjack"
-          ? 95
+          ? 82
           : Math.max(95, Math.min(190, d.range * 0.85));
       const start = Math.atan2(d.y - target.y, d.x - target.x);
       let approach: Point | undefined;
@@ -556,10 +558,6 @@ export class GameSession {
     this.waves.start();
     this.waveLoot();
   }
-  continue() {
-    this.editable();
-    this.waves.continue();
-  }
   surge() {
     this.editable();
     if (!this.surgeUnlocked)
@@ -577,26 +575,6 @@ export class GameSession {
       this.tiles.bag[key] = (this.tiles.bag[key] ?? 0) + count;
     }
     this.bank.tiles = {};
-    this.save();
-  }
-  private claim(s: Supplies) {
-    for (const [key, n] of Object.entries(s.tiles))
-      this.tiles.bag[key] = (this.tiles.bag[key] ?? 0) + n;
-    this.energy += s.energy;
-    this.experience += s.experience ?? 0;
-    this.research.points += s.researchPoints;
-  }
-  claimRecovery(s: Supplies) {
-    const actual: Supplies = {
-      tiles: {},
-      energy: Math.min(s.energy, this.bank.energy),
-      experience: Math.min(s.experience ?? 0, this.bank.experience ?? 0),
-      researchPoints: 0,
-    };
-    this.bank.energy -= actual.energy;
-    this.bank.experience -= actual.experience;
-    this.bank.researchPoints -= actual.researchPoints;
-    this.claim(actual);
     this.save();
   }
   private save() {
@@ -679,6 +657,7 @@ export class GameSession {
     this.waveLoot();
     this.combat.formationRank = this.research.formationRank;
     for (const d of this.combat.digits) d.inputCap = this.damageInputCap;
+    this.frontier.alertGuards();
     const events = this.combat.update(dt, this.ability.haste);
     for (const id of this.group)
       if (!this.combat.digits.some((d) => d.id === id && d.alive))

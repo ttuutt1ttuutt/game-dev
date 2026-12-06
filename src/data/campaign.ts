@@ -7,7 +7,7 @@ export const CLASSES = {
     health: 190,
     damage: 4,
     interval: 1,
-    range: 64,
+    range: 46,
     pierce: 0,
     speed: 85,
     pickup: 36,
@@ -137,6 +137,29 @@ const enemy = (
   radius: (data.radius ?? 12) * 0.9,
 });
 export const ENEMIES = {
+  archer: enemy({
+    name: "Stronghold Archer",
+    health: 150,
+    speed: 38,
+    damage: 10,
+    attackRange: 180,
+    attackInterval: 1.6,
+    color: 0xd6bd80,
+    radius: 14,
+    reward: 22,
+  }),
+  mage: enemy({
+    name: "Stronghold Mage",
+    health: 130,
+    speed: 32,
+    damage: 12,
+    attackRange: 165,
+    attackInterval: 2.2,
+    splash: 44,
+    color: 0xb99ce8,
+    radius: 15,
+    reward: 25,
+  }),
   fortress: enemy({
     name: "Rival Kingdom",
     health: 850,
@@ -316,7 +339,7 @@ export const EXPERIENCE_SHOP = {
 export const KINGDOM = {
   towerLimitStep: 2,
   towerLimitCost: (rank: number) => 150 + rank * 150,
-  initialDamageCap: 40,
+  initialDamageCap: 20,
   damageCapStep: 10,
   upgradeCost: (rank: number) => 100 + rank * 100,
 };

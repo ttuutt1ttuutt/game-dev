@@ -1406,3 +1406,121 @@ canvas {
     grid-template-columns: 1fr;
   }
 }
+
+.run-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.world-controls .hud-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+}
+.restart-expedition {
+  color: #f59ba2;
+  border-color: #7e4d56;
+}
+.restart-expedition .icon {
+  color: inherit;
+}
+.restart-expedition:hover {
+  background: #50323b;
+  color: #ffc3c8;
+}
+.message-log {
+  width: 100%;
+  border-top: 1px solid #365563;
+  padding-top: 8px;
+  font-size: 11px;
+  color: #bdd0d7;
+}
+.message-log summary {
+  cursor: pointer;
+  list-style-position: inside;
+}
+.message-log-list {
+  max-height: 140px;
+  overflow: auto;
+  padding: 0 0 0 22px;
+  margin: 8px 0 0;
+  line-height: 1.65;
+}
+.message-log-list li {
+  padding: 3px 6px;
+  border-bottom: 1px solid #41606a44;
+}
+.shop-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shop-toggle {
+  font-size: 11px !important;
+  padding: 9px 3px !important;
+  border-color: #637c76 !important;
+}
+.battle-layout.shop-collapsed,
+.battle-layout.shop-collapsed.inspecting {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.shop-collapsed .shop-content {
+  display: none;
+}
+.shop-collapsed .shop-sidebar {
+  padding: 6px;
+}
+.equipped-mini {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #526b75;
+}
+.equipped-mini > small {
+  font-size: 9px;
+  color: #a4bec7;
+}
+.equipped-mini-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-top: 5px;
+}
+.mini-equipped-tile {
+  font-size: 13px;
+  text-align: center;
+  padding: 5px 2px;
+  background: #2b423f;
+  border: 1px solid #5d7a62;
+  border-radius: 5px;
+}
+.mini-equipped-tile.symbol-tile {
+  background: #3c3550;
+  border-color: #78618c;
+}
+.damage-input-upgrade {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  min-height: 48px;
+  margin-top: 14px !important;
+}
+@media (max-width: 800px) {
+  .run-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  .run-actions button {
+    font-size: 11px;
+    padding: 9px;
+  }
+  .world-controls .hud-actions {
+    width: 100%;
+  }
+}

@@ -8,8 +8,6 @@ export class WaveSystem {
   spawned = 0;
   clock = 0;
   countdown = INTERMISSION;
-  checkpoint = false;
-  pauseAtCheckpoint = false;
   current: Wave = createWave(1);
   constructor(private random: () => number = Math.random) {}
   get next() {
@@ -17,33 +15,20 @@ export class WaveSystem {
   }
   start() {
     if (this.active) throw new Error("A wave is already active.");
-    if (this.checkpoint) throw new Error("Continue from the checkpoint first.");
     this.index++;
     this.current = createWave(this.index + 1);
     this.active = true;
     this.spawned = 0;
     this.clock = 0.5;
   }
-  setCheckpointPause(enabled: boolean) {
-    this.pauseAtCheckpoint = enabled;
-    if (!enabled) this.checkpoint = false;
-    else if (!this.active && this.index >= 0 && (this.index + 1) % 5 === 0)
-      this.checkpoint = true;
-  }
-  continue() {
-    this.checkpoint = false;
-  }
   complete() {
     this.active = false;
     this.countdown = INTERMISSION;
-    this.checkpoint = (this.index + 1) % 5 === 0 && this.pauseAtCheckpoint;
   }
   update(dt: number): Enemy[] {
     if (!this.active) {
-      if (!this.checkpoint) {
-        this.countdown = Math.max(0, this.countdown - dt);
-        if (this.countdown === 0) this.start();
-      }
+      this.countdown = Math.max(0, this.countdown - dt);
+      if (this.countdown === 0) this.start();
       return [];
     }
     const result: Enemy[] = [];

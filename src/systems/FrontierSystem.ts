@@ -15,9 +15,9 @@ export class FrontierSystem {
   outposts = OUTPOSTS.map((o, id) => {
     const castle = new Enemy("fortress", o);
     castle.outpostId = id;
-    const guards = Array.from({ length: 5 }, (_, i) => {
-      const angle = (i * Math.PI * 2) / 5;
-      const e = new Enemy("sentinel", {
+    const guards = Array.from({ length: 3 }, (_, i) => {
+      const angle = (i * Math.PI * 2) / 3;
+      const e = new Enemy((["sentinel", "archer", "mage"] as const)[i], {
         x: o.x + Math.cos(angle) * 120,
         y: o.y + Math.sin(angle) * 120,
       });
@@ -39,6 +39,17 @@ export class FrontierSystem {
     g.combat.enemies.push(
       ...this.outposts.flatMap((o) => [o.castle, ...o.guards]),
     );
+  }
+  alertGuards() {
+    for (const outpost of this.outposts)
+      if (!outpost.conquered) {
+        const attackers = new Set([
+          ...outpost.castle.attackers,
+          ...outpost.guards.flatMap((g) => [...g.attackers]),
+        ]);
+        for (const guard of outpost.guards)
+          for (const d of attackers) if (d.alive) guard.attackers.add(d);
+      }
   }
   conquer(enemy: Enemy, g: GameSession) {
     if (enemy.kind !== "fortress") return false;
@@ -107,6 +118,7 @@ export class FrontierSystem {
       g.energy -= 4;
       tree.health = Math.max(0, tree.health - 4);
       d.cooldown = d.attackInterval;
+      d.swing();
       d.aim = Math.atan2(tree.y - d.y, tree.x - d.x);
       events.push({ type: "chop", x: tree.x, y: tree.y, digit: d, amount: 4 });
       if (tree.health === 0) {

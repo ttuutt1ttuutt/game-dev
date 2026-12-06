@@ -13,6 +13,13 @@ export class Enemy {
   y: number;
   health: number;
   age = 0;
+  aim = 0;
+  moving = false;
+  get renderY() {
+    return (
+      this.y + (this.moving ? Math.sin(this.age * 9 + this.x * 0.01) * 2 : 0)
+    );
+  }
   attackClock = 0;
   speedBuff = 1;
   slowMultiplier = 1;
@@ -74,6 +81,7 @@ export class Enemy {
     walls: Wall[] = [],
     wallStop = stop,
   ) {
+    this.moving = false;
     if (Math.hypot(goal.x - this.x, goal.y - this.y) <= stop) return;
     const radius = ENEMIES[this.kind].radius;
     if (
@@ -124,6 +132,7 @@ export class Enemy {
               closest = { wall, block, distance };
           }
       if (closest) {
+        const old = { x: this.x, y: this.y };
         followRoute(
           this,
           this.route,
@@ -131,6 +140,7 @@ export class Enemy {
           closest.block,
           wallStop + Wall.radius,
         );
+        this.moving = Math.hypot(this.x - old.x, this.y - old.y) > 0.0001;
         if (
           Math.hypot(this.x - closest.block.x, this.y - closest.block.y) <=
           wallStop + Wall.radius + 0.01
@@ -140,7 +150,9 @@ export class Enemy {
       }
       anchor = waypoint;
     }
+    const old = { x: this.x, y: this.y };
     followRoute(this, this.route, speed * dt, goal, stop);
+    this.moving = Math.hypot(this.x - old.x, this.y - old.y) > 0.0001;
   }
   update(dt: number) {
     if (!this.alive) return;

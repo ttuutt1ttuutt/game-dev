@@ -23,6 +23,9 @@ test("spitters retaliate at range when provoked", () => {
   e.attackers.add(d);
   c.enemies = [e];
   c.update(0);
+  assert.equal(d.health, d.maxHealth);
+  assert.equal(c.enemyProjectiles.length, 1);
+  c.update(0.6);
   assert.equal(d.health, d.maxHealth - ENEMIES.spitter.damage);
 });
 test("Colossus telegraphs before an empowered splash attack", () => {

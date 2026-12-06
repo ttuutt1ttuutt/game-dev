@@ -151,7 +151,7 @@ test("tree obstacles disappear and return in pathfinding after regeneration", ()
 test("rival kingdoms and their sentinels stay in their territories; remote guards do not block waves", () => {
   const g = new GameSession(() => 0.9);
   assert.equal(g.frontier.outposts.length, 2);
-  assert.equal(g.combat.enemies.filter((e) => e.guardHome).length, 10);
+  assert.equal(g.combat.enemies.filter((e) => e.guardHome).length, 6);
   const o = g.frontier.outposts[0],
     guard = o.guards[0];
   g.combat.digits = [new Digit("heavy", { x: o.x + 235, y: o.y }, 1)];

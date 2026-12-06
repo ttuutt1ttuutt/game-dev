@@ -37,6 +37,33 @@ export const WATERS: Obstacle[] = [
     kind: "water" as const,
   })),
 ];
+export const WATER_SHAPES: Point[][] = [
+  ...WATERS.slice(0, 2).map((w) =>
+    Array.from({ length: 40 }, (_, i) => {
+      const a = (i * Math.PI) / 20,
+        r = w.radius * (0.9 + 0.06 * Math.sin(a * 3) + 0.025 * Math.cos(a * 7));
+      return { x: w.x + Math.cos(a) * r, y: w.y + Math.sin(a) * r };
+    }),
+  ),
+  (() => {
+    const left: Point[] = [],
+      right: Point[] = [];
+    for (let i = 0; i <= 50; i++) {
+      const t = i / 10,
+        x = 2190 + Math.sin(t * 0.8) * 26,
+        y = 530 + t * 35,
+        dx = 20.8 * Math.cos(t * 0.8),
+        length = Math.hypot(dx, 35),
+        width = 22 + 3 * Math.sin(t * 1.4);
+      left.push({ x: x - (35 / length) * width, y: y + (dx / length) * width });
+      right.push({
+        x: x + (35 / length) * width,
+        y: y - (dx / length) * width,
+      });
+    }
+    return [...left, ...right.reverse()];
+  })(),
+];
 export const OBSTACLES: Obstacle[] = [...WATERS];
 for (let x = 180; x < WORLD.width - 100; x += 175)
   for (let y = 160; y < WORLD.height - 100; y += 175) {
