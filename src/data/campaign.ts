@@ -129,7 +129,9 @@ const enemy = (
     boss: false,
     ...data,
     health: Math.round(
-      Math.round(Math.round(Math.round(data.health * 0.7) * 1.1) * 1.5) * other,
+      Math.round(
+        Math.round(Math.round(Math.round(data.health * 0.7) * 1.1) * 1.5) * other,
+      ) * 0.95,
     ),
     damage: (data.damage ?? 8) * 1.5 * (ranged ? 0.7 : 0.9),
     speed: data.speed * 1.5 * other * 0.8,
@@ -317,7 +319,7 @@ export function createWave(level: number): Wave {
   const bossWave = level >= 10 && level % 5 === 0;
   if (bossWave) {
     const bosses: EnemyKind[] = ["boss", "juggernaut", "wraith"];
-    const n = Math.min(3, 1 + Math.floor(level / 9));
+    const n = level < 30 ? 1 : Math.min(3, 2 + Math.floor((level - 30) / 15));
     for (let i = 0; i < n; i++)
       enemies[Math.floor(((i + 1) * count) / (n + 1))] =
         bosses[(Math.floor(level / 5) - 2 + i + bosses.length) % bosses.length];
@@ -350,9 +352,9 @@ export function createWave(level: number): Wave {
 }
 export const LOOT = {
   experienceChance: 0.5,
-  numberChance: 0.0025,
-  symbolChance: 0.0003125,
-  advancedSymbolChance: 0.00000625,
+  numberChance: 0.004,
+  symbolChance: 0.0005,
+  advancedSymbolChance: 0.00001,
   uncommonNumberChance: 0.02,
 };
 export const EXPERIENCE_SHOP = {
@@ -451,7 +453,7 @@ export const KINGDOM_HEALING = {
   fractions: [0, 0.06, 0.12, 0.18, 0.24, 0.3],
 };
 export const ENERGY_BOTTLE = { cost: 500, duration: 300, multiplier: 1.1 };
-export const RESEARCH_GEMS = { chance: 0.0001, price: 4000 };
+export const RESEARCH_GEMS = { chance: 0.0002, price: 4000 };
 export const SYMBOL_PACKS = [
   {
     tier: 1,

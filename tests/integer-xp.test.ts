@@ -29,7 +29,7 @@ test("XP rewards and balances round to nearest whole units, while Energy keeps i
   }
   g.energy = 0;
   g.gainEnergy(11);
-  assert.equal(g.energy, 5.5);
+  assert.equal(g.energy, 11 * 0.55);
 });
 test("every fixed XP price is twice its previous value and discounted prices retain that ratio", () => {
   assert.deepEqual(

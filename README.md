@@ -69,7 +69,7 @@ Lumberjack attacks use a 90-degree forward cone within 46 units plus enemy radiu
 
 ## Economy and ground loot
 
-**XP gains and XP prices are doubled** into a whole-number currency scale, including calculator costs and number-box discounts. XP balances, pickups, receipts and retry gains round to the nearest whole number. Energy keeps its previous scale, including fractional Energy. Starting Energy remains 240; fresh bags start empty. Move a tower into pickup range to collect floor loot; Collector covers a larger area. Loot does not expire.
+**XP gains and XP prices are doubled** into a whole-number currency scale, including calculator costs and number-box discounts. XP balances, pickups, receipts and retry gains round to the nearest whole number. Energy gains are **10% higher** across kills, wave rewards and salvage; costs and starting funds stay unchanged. Fractional Energy remains supported. Starting Energy remains 240; fresh bags start empty. Move a tower into pickup range to collect floor loot; Collector covers a larger area. Loot does not expire.
 
 The starter package left of the kingdom contains **ten numbers in 1–7, four +, one − and 40 XP**. Each wave independently has a 25% chance of dropping an additional supply box at a reachable location. Supply contents grow with the wave, use unlocked symbols, and keep number tiles at 10 or below. A banner and message log announce the location.
 
@@ -77,13 +77,13 @@ Ordinary kills initially make two **50% XP-drop rolls**, rising to five rolls at
 
 Nearby XP bobs uncollected for five seconds merge within 110 units, preserving their exact total. Denominations include **3, 5, 7, 10, 15, 25, 30, 50, 100, 200 and 300**. Whole-number remainders remain intact; totals above 300 split into multiple bobs. A 300-XP bob has visibly larger artwork.
 
-Enemy tile rolls are one eighth of the previous code rates:
+Enemy tile rolls are slightly more generous:
 
-- **0.25%** number tile. Of these, 98% are 1–5 and 2% are 6–10.
-- **0.03125%** +/− symbol, split equally.
-- From **wave 20**, an independent **0.000625%** ×/÷ symbol roll. Enemy kills do not drop exponents.
+- **0.4%** number tile. Of these, 98% are 1–5 and 2% are 6–10.
+- **0.05%** +/− symbol, split equally.
+- From **wave 20**, an independent **0.001%** ×/÷ symbol roll. Enemy kills do not drop exponents.
 
-Bosses guarantee five large XP bobs, three low-number tiles and **1–2 physical Research Point gems**. Ordinary enemies have a **0.01% gem roll**: lower tiers award one on a hit, stronger enemies may award two, and a single enemy never drops more than two RP. Gems require collection. Wave completion no longer grants automatic RP. Stronghold and camp completion rewards remain separate.
+Bosses guarantee five large XP bobs, three low-number tiles and **1–2 physical Research Point gems**. Ordinary enemies have a **0.02% gem roll**: lower tiers award one on a hit, stronger enemies may award two, and a single enemy never drops more than two RP. Gems require collection. Wave completion no longer grants automatic RP. Stronghold and camp completion rewards remain separate.
 
 ### Experience shop
 
@@ -116,7 +116,7 @@ The calculator has **five slots: number · symbol · number · symbol · number*
 
 Merging consumes the numbers and the displayed Energy/XP costs. Symbols stay reserved and reusable. Results must be whole positive numbers from 1–50. Split mode is available by default: `7 − 3` produces 4 and 3, consuming the original number and costs while preserving the minus symbol.
 
-**Salvage tiles** consumes the number in its first slot for **2 Energy and 4 XP per value**: 1 yields 2 Energy and 4 XP, 7 yields 14 Energy and 28 XP. These are the final advertised salvage amounts; an active Energy Bottle also boosts its Energy yield. Invalid/incomplete/unaffordable actions leave ownership unchanged.
+**Salvage tiles** consumes the number in its first slot for **2.2 Energy and 4 XP per value**: 1 yields 2.2 Energy and 4 XP, 7 yields 15.4 Energy and 28 XP. These are the final advertised salvage amounts; an active Energy Bottle also boosts its Energy yield. Invalid/incomplete/unaffordable actions leave ownership unchanged.
 
 ## Discoveries
 
@@ -136,11 +136,11 @@ Healing Paradise adds 10 max/current HP to living towers and benefits future tow
 
 ## Enemy progression, strongholds and camps
 
-Base enemy HP, damage, armour, movement and attack range are increased by **50%** over the preceding balance. T1 covers waves 1–10, T2 11–20, up to T10 from wave 91. Each tier multiplies those combat stats by another **1.5**. Attack intervals remain unchanged across tiers. The latest difficulty adjustment reduces ranged archetypes’ damage and range by **30%** while retaining their other stats. Non-ranged enemies receive **10% lower health, damage, armour, movement, range, attack rate and applicable aura/splash effects**; collision size and rewards stay unchanged. After these class adjustments, **all enemy movement is reduced by a further 20%**, including ranged enemies, guards, bosses and camp troops.
+Base enemy HP, damage, armour, movement and attack range are increased by **50%** over the preceding balance. T1 covers waves 1–10, T2 11–20, up to T10 from wave 91. Each tier multiplies those combat stats by another **1.5**. Attack intervals remain unchanged across tiers. The latest difficulty adjustment reduces ranged archetypes’ damage and range by **30%** while retaining their other stats. Non-ranged enemies receive **10% lower health, damage, armour, movement, range, attack rate and applicable aura/splash effects**; collision size and rewards stay unchanged. After these class adjustments, **all enemy movement is reduced by a further 20%**, including ranged enemies, guards, bosses and camp troops. All enemy health is reduced by a further **5%** (rounded to whole HP).
 
 Waves 1–4 contain weak/balanced melee enemies. Ranged troops arrive at wave 5, armour at 7, heralds at 8 and brutes at 9. Wave populations remain 25% below the older population formula. Half the population arrives in squads: tanks ahead of ranged troops, melee packs, and bosses with AOE Mage escorts. Enemies spawn from varied distant positions across the expanded frontier instead of a fixed ring.
 
-Wave bosses begin at **10**, then 15, 20, 25…; territorial stronghold bosses do not announce an incoming wave. Each wave has a translucent center title and a red boss subtitle when appropriate. Waves auto-start after 30-second breaks; Pause is always available.
+Wave bosses begin at **10**, then 15, 20, 25…; each of those first four boss waves has exactly **one boss**. Wave 30 introduces two bosses, rising to three from wave 45; territorial stronghold bosses do not announce an incoming wave. Each wave has a translucent center title and a red boss subtitle when appropriate. Waves auto-start after 30-second breaks; Pause is always available.
 
 Two strongholds at **(−500, −300)** and **(3700, 2700)** each have 17 defenders: three ranged, seven tanks, five strong melee and two elite bosses. Guards wear knight armour, patrol their territory and scan for player towers. They rally to nearby intruders or attacks and return to their patrol area. Physical damage is reduced by 50%; magical frost bypasses that reduction. Normal enemies do not attack stronghold units. Conquest grants **3 RP, 150 XP and +2 tower spaces** once.
 

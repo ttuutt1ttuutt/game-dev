@@ -115,6 +115,7 @@ export class CalculatorSystem {
           ? 0
           : 2 * Math.max(1, Math.ceil((6 + scale / 3) * factor)),
       reward,
+      energyReward: this.owner.energyAward(reward * 2),
       experienceReward: Math.round(reward * 2),
     };
   }

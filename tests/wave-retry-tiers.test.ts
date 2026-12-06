@@ -24,9 +24,9 @@ test("wave populations are 25 percent lower, with rounding, and early waves are 
   assert.ok(createWave(5).enemies.includes("spitter"));
 });
 test("all enemy health values are reduced and boss movement stays slow", () => {
-  assert.equal(ENEMIES.basic.health, 32);
-  assert.equal(ENEMIES.fast.health, 26);
-  assert.equal(ENEMIES.fortress.health, 885);
+  assert.equal(ENEMIES.basic.health, 30);
+  assert.equal(ENEMIES.fast.health, 25);
+  assert.equal(ENEMIES.fortress.health, 841);
   for (const kind of ["boss", "juggernaut", "wraith"] as const)
     assert.ok(ENEMIES[kind].speed <= 19.5);
 });

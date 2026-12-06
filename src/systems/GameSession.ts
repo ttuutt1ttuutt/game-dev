@@ -125,11 +125,15 @@ export class GameSession {
       this.research.rank("math") * 2
     );
   }
-  gainEnergy(amount: number) {
-    this.energy +=
+  energyAward(amount: number) {
+    return (
       amount *
-      0.5 *
-      (this.energyBottleRemaining > 0 ? ENERGY_BOTTLE.multiplier : 1);
+      0.55 *
+      (this.energyBottleRemaining > 0 ? ENERGY_BOTTLE.multiplier : 1)
+    );
+  }
+  gainEnergy(amount: number) {
+    this.energy += this.energyAward(amount);
   }
   gainExperience(amount: number) {
     const received = Math.round(amount);

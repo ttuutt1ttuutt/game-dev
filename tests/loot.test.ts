@@ -21,7 +21,7 @@ test("two 50-percent XP rolls, reduced number and symbol rolls", () => {
     ).length;
   }
   assert.equal(xp, 1000);
-  assert.equal(numbers, 3);
+  assert.equal(numbers, 4);
   assert.equal(symbols, 1);
 });
 test("XP drops are worth 1, 2 or 5 and ground numbers never exceed ten", () => {

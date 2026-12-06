@@ -70,15 +70,15 @@ test("enemy number tiles use 98 percent 1–5 and two percent 6–10 at every wa
     assert.deepEqual(drops([0.99, 0.99, 0, 0.01999, 0.999, 0.99], wave), [10]);
   }
 });
-test("basic symbols have a 0.03125 percent roll; advanced symbols have a separate 0.000625 percent roll starting at wave twenty", () => {
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.00031249, 0], 1), ["+"]);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.0003125], 1), []);
+test("basic symbols have a 0.05 percent roll; advanced symbols have a separate 0.001 percent roll starting at wave twenty", () => {
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.00049999, 0], 1), ["+"]);
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.0005], 1), []);
   assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0, 0], 19), []);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000006249, 0], 20), ["×"]);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000006249, 0.99], 20), [
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000009999, 0], 20), ["×"]);
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.000009999, 0.99], 20), [
     "÷",
   ]);
-  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.00000625], 20), []);
+  assert.deepEqual(drops([0.99, 0.99, 0.99, 0.99, 0.00001], 20), []);
 });
 test("boss and supply numbers stay at ten or below even at high waves", () => {
   const l = new LootSystem(() => 0);
@@ -209,4 +209,16 @@ test("normal enemies never attack stronghold units; economy uses fifty-percent X
   assert.equal(LOOT.experienceChance, 0.5);
   assert.equal(KINGDOM.towerLimitStep, 1);
   assert.equal(ENEMIES.basic.reward, 11);
+});
+
+test("normal-enemy number and RP drops accept the new rates and reject boundary rolls", () => {
+  assert.deepEqual(drops([0.99, 0.99, 0.003999, 0.5, 0]), [1]);
+  assert.deepEqual(drops([0.99, 0.99, 0.004]), []);
+  for (const [roll, expected] of [[0.00019999, 1], [0.0002, 0]]) {
+    const rolls = [0.99, 0.99, 0.99, 0.99, roll];
+    const loot = new LootSystem(() => rolls.shift() ?? 0.99);
+    loot.items = [];
+    loot.drops({ x: 1000, y: 1000 }, 1);
+    assert.equal(loot.items.filter(i => i.kind === "research").length, expected);
+  }
 });

@@ -42,17 +42,17 @@ test("XP sources use the doubled whole-number scale, including boxes and conques
   g.frontier.conquer(g.frontier.outposts[0].castle, g);
   assert.equal(g.experience, 155);
 });
-test("Energy awards are halved; bottle increases every new award by ten percent without changing costs", () => {
+test("Energy awards receive a ten percent increase; bottle increases every new award by ten percent without changing costs", () => {
   const g = new GameSession(() => 0.9);
   g.energy = 0;
   g.gainEnergy(100);
-  assert.equal(g.energy, 50);
+  assert.equal(g.energy, 100 * 0.55);
   g.experience = 500;
   g.buyEnergyBottle();
   assert.equal(g.experience, 0);
   assert.equal(g.energyBottleRemaining, 300);
   g.gainEnergy(100);
-  assert.equal(g.energy, 105);
+  assert.equal(g.energy, 100 * 0.55 + 100 * 0.55 * 1.1);
   assert.throws(() => g.buyEnergyBottle());
   g.paused = true;
   g.update(60);
@@ -65,9 +65,9 @@ test("Energy awards are halved; bottle increases every new award by ten percent 
   assert.equal(g.energyBottleRemaining, 0);
   g.energy = 0;
   g.gainEnergy(100);
-  assert.equal(g.energy, 50);
+  assert.equal(g.energy, 100 * 0.55);
 });
-test("kill and wave Energy both use the shared half-award rule", () => {
+test("kill and wave Energy both use the shared boosted-award rule", () => {
   const g = new GameSession(() => 0.9),
     d = g.digit!,
     enemy = new Enemy("basic", { x: d.x - 100, y: d.y });
@@ -78,13 +78,13 @@ test("kill and wave Energy both use the shared half-award rule", () => {
     { x: enemy.x, y: enemy.y, target: enemy, source: d, damage: 10 },
   ];
   g.update(0);
-  assert.equal(g.energy, ENEMIES.basic.reward * 0.5);
+  assert.equal(g.energy, ENEMIES.basic.reward * 0.55);
   g.waves.start();
   g.waves.spawned = g.waves.current.enemies.length;
   g.combat.enemies = [];
   const before = g.energy;
   g.update(0);
-  assert.equal(g.energy, before + g.waves.current.energy * 0.5);
+  assert.equal(g.energy, before + g.waves.current.energy * 0.55);
   assert.equal(g.research.points, 0);
 });
 test("Energy Bottle purchases stay paid and their timer does not rewind on retry", () => {
@@ -142,10 +142,10 @@ test("research gems are physical, low tiers award one on a hit, high tiers at mo
   g.update(0);
   assert.equal(g.research.points, 2);
 });
-test("tile-drop rates are one eighth of the previous code rates and number prices are exact", () => {
-  assert.equal(LOOT.numberChance, 0.02 / 8);
-  assert.equal(LOOT.symbolChance, 0.0025 / 8);
-  assert.equal(LOOT.advancedSymbolChance, 0.00005 / 8);
+test("tile-drop rates ease progression and number prices are exact", () => {
+  assert.equal(LOOT.numberChance, 0.004);
+  assert.equal(LOOT.symbolChance, 0.0005);
+  assert.equal(LOOT.advancedSymbolChance, 0.00001);
   assert.deepEqual(
     NUMBER_BOXES.map((b) => b.cost),
     [70, 200, 560, 1240],
@@ -178,21 +178,21 @@ test("calculator rejects partial suffixes and mismatched moves without consuming
   assert.throws(() => g.calculator.move(0, 3));
   assert.throws(() => g.calculator.set(4, "+"));
 });
-test("salvage yields two Energy and four XP per value and is amplified by an active Energy Bottle", () => {
+test("salvage yields 2.2 Energy and four XP per value and is amplified by an active Energy Bottle", () => {
   const g = new GameSession();
   g.energy = 0;
   g.experience = 0;
   g.tiles.bag = { "n:7": 1 };
   g.calculator.set(0, 7);
   g.calculator.execute("salvage");
-  assert.equal(g.energy, 14);
+  assert.equal(g.energy, 28 * 0.55);
   assert.equal(g.experience, 28);
   assert.throws(() => g.calculator.execute("salvage"));
   g.tiles.bag = { "n:2": 1 };
   g.calculator.set(0, 2);
   g.energyBottleRemaining = 30;
   g.calculator.execute("salvage");
-  assert.equal(g.energy, 18.4);
+  assert.equal(g.energy, 28 * 0.55 + 8 * 0.55 * 1.1);
   assert.equal(g.experience, 36);
 });
 test("symbol pack prices, counts, group boundaries and exponent odds follow the new packs", () => {

@@ -88,7 +88,7 @@ export class CalculatorView {
           ? "Build a three- or five-tile expression. Multiplication/division come before addition/subtraction."
           : "split" === this.mode
             ? "Split N − K into two number tiles: N − K and K."
-            : "Consume a number tile for 2 Energy and 4 XP per digit value.",
+            : "Consume a number tile for 2.2 Energy and 4 XP per digit value.",
       ),
     );
     const grid = el("div", `expression-grid calculator-grid mode-${this.mode}`);
@@ -201,9 +201,7 @@ export class CalculatorView {
         "energy",
         this.mode === "salvage" ? "Energy received" : "Energy cost / owned",
         this.mode === "salvage"
-          ? String(
-              (preview?.reward ?? 0) * (g.energyBottleRemaining > 0 ? 1.1 : 1),
-            )
+          ? String(Number((preview?.energyReward ?? 0).toFixed(2)))
           : `${preview?.energy ?? "—"} / ${g.energy}`,
       ),
       stat(

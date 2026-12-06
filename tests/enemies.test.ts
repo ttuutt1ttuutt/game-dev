@@ -49,7 +49,7 @@ test("endless waves keep all three boss types and mixed enemy roles", () => {
   for (const n of [10, 15, 20, 25, 30])
     for (const k of createWave(n).enemies) if (ENEMIES[k].boss) types.add(k);
   assert.equal(types.size, 3);
-  assert.ok(createWave(20).enemies.filter((k) => ENEMIES[k].boss).length >= 2);
+  assert.ok(createWave(30).enemies.filter((k) => ENEMIES[k].boss).length === 2);
 });
 
 test("bosses begin at ten and occur only every five waves", () => {
@@ -59,5 +59,13 @@ test("bosses begin at ten and occur only every five waves", () => {
       n >= 10 && n % 5 === 0,
       `wave ${n}`,
     );
+  }
+});
+
+test("early boss waves contain one boss, with multiple bosses only from wave thirty", () => {
+  for (let wave = 1; wave <= 100; wave++) {
+    const bosses = createWave(wave).enemies.filter(k => ENEMIES[k].boss);
+    const expected = wave < 10 || wave % 5 !== 0 ? 0 : wave < 30 ? 1 : wave < 45 ? 2 : 3;
+    assert.equal(bosses.length, expected, `wave ${wave}`);
   }
 });
