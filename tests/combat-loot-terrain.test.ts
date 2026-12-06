@@ -132,7 +132,7 @@ test("division distributes over multiple targets and clamps the first digit at t
   assert.equal(d.volleySize, 50);
   assert.equal(d.damage, d.damageCap + 5);
 });
-test("minus hits stack to 5%, survive shooter death, expire after four seconds and do not increase damage", () => {
+test("minus hits stack to 5 × n%, survive shooter death, expire after four seconds and do not increase damage", () => {
   const g = new GameSession();
   g.research.points = 10;
   g.discover("multiplication");
@@ -156,9 +156,9 @@ test("minus hits stack to 5%, survive shooter death, expire after four seconds a
       slowOnHit: true,
     });
   g.combat.update(0);
-  assert.equal(e.minusSlow, 0.05);
+  assert.equal(e.minusSlow, 0.15);
   g.combat.update(0);
-  assert.equal(e.slowMultiplier, 0.95);
+  assert.equal(e.slowMultiplier, 0.85);
   g.combat.projectiles = [];
   g.combat.update(4);
   assert.equal(e.minusSlow, 0);

@@ -91,7 +91,7 @@ test("special and researched stats appear only while their effects are active", 
   let stats = towerFullStats(d, g);
   assert.equal(
     stats.find((s) => s.label === "Subtraction slow")?.value,
-    "1% · max 5%",
+    "3% · max 15% · 4s",
   );
   assert.ok(stats.some((s) => s.label === "Formation damage"));
   d.grid = [12, "÷", 3];

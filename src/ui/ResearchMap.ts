@@ -1,5 +1,5 @@
 import type { GameSession } from "../systems/GameSession";
-import { researchNode, type ResearchNode } from "../systems/ResearchSystem";
+import { researchNode, researchLayout } from "../systems/ResearchSystem";
 import { button, el, stat } from "./elements";
 export class ResearchMap {
   readonly root = el("section", "research-view");
@@ -10,16 +10,23 @@ export class ResearchMap {
     null;
   constructor(private game: GameSession) {
     this.render();
-    requestAnimationFrame(() => this.fit());
+    requestAnimationFrame(() => this.focusCenter());
+  }
+  private focusCenter() {
+    const { center } = researchLayout(this.game.research.visibleNodes());
+    this.zoom = Math.max(0.35, Math.min(1, this.viewport.clientHeight / 700));
+    this.render();
+    this.viewport.scrollLeft =
+      center.x * this.zoom - this.viewport.clientWidth / 2;
+    this.viewport.scrollTop =
+      center.y * this.zoom - this.viewport.clientHeight / 2;
   }
   private fit() {
-    const nodes = this.game.research.visibleNodes();
-    const width = Math.max(...nodes.map((n) => n.x)) + 310,
-      height = Math.max(...nodes.map((n) => n.y)) + 200;
+    const { width, height } = researchLayout(this.game.research.visibleNodes());
     this.zoom = Math.min(
       1,
       Math.max(
-        0.15,
+        0.08,
         Math.min(
           (this.viewport.clientWidth - 12) / width,
           (this.viewport.clientHeight - 12) / height,
@@ -35,17 +42,32 @@ export class ResearchMap {
     y = this.viewport.clientHeight / 2,
   ) {
     this.pan = null;
-    const zoom = Math.max(0.15, Math.min(2, next));
-    const worldX = (this.viewport.scrollLeft + x) / this.zoom,
-      worldY = (this.viewport.scrollTop + y) / this.zoom;
+    const zoom = Math.max(0.08, Math.min(2, next));
+    const { width, height } = researchLayout(this.game.research.visibleNodes());
+    const offset = (size: number, zoom: number, viewport: number) =>
+      Math.max(0, (viewport - size * zoom) / 2);
+    const worldX =
+        (this.viewport.scrollLeft +
+          x -
+          offset(width, this.zoom, this.viewport.clientWidth)) /
+        this.zoom,
+      worldY =
+        (this.viewport.scrollTop +
+          y -
+          offset(height, this.zoom, this.viewport.clientHeight)) /
+        this.zoom;
     this.zoom = zoom;
     this.render();
-    this.viewport.scrollLeft = worldX * zoom - x;
-    this.viewport.scrollTop = worldY * zoom - y;
+    this.viewport.scrollLeft =
+      worldX * zoom + offset(width, zoom, this.viewport.clientWidth) - x;
+    this.viewport.scrollTop =
+      worldY * zoom + offset(height, zoom, this.viewport.clientHeight) - y;
   }
   private render() {
     const left = this.viewport.scrollLeft,
-      top = this.viewport.scrollTop;
+      top = this.viewport.scrollTop,
+      viewportWidth = this.viewport.clientWidth,
+      viewportHeight = this.viewport.clientHeight;
     this.root.replaceChildren();
     const toolbar = el("div", "research-toolbar");
     toolbar.append(
@@ -56,21 +78,22 @@ export class ResearchMap {
       button("+", () => {
         this.setZoom(this.zoom * 1.2);
       }),
-      el(
-        "span",
-        "muted",
-        "Scroll to zoom · drag to pan · capped research branches",
-      ),
+      el("span", "muted", "Five paths · scroll to zoom · drag to explore"),
     );
-    toolbar.append(button("Fit tree", () => this.fit()));
+    toolbar.append(
+      button("Center", () => this.focusCenter()),
+      button("Fit tree", () => this.fit()),
+    );
     this.root.append(toolbar);
-    const nodes = this.game.research.visibleNodes(),
-      width = Math.max(...nodes.map((n) => n.x)) + 310,
-      height = Math.max(...nodes.map((n) => n.y)) + 200,
-      spacer = el("div", "research-spacer"),
+    const { nodes, width, height, center } = researchLayout(
+      this.game.research.visibleNodes(),
+    );
+    const spacer = el("div", "research-spacer"),
       map = el("div", "research-map");
-    spacer.style.width = `${width * this.zoom}px`;
-    spacer.style.height = `${height * this.zoom}px`;
+    spacer.style.width = `${Math.max(viewportWidth, width * this.zoom)}px`;
+    spacer.style.height = `${Math.max(viewportHeight, height * this.zoom)}px`;
+    map.style.left = `${Math.max(0, (viewportWidth - width * this.zoom) / 2)}px`;
+    map.style.top = `${Math.max(0, (viewportHeight - height * this.zoom) / 2)}px`;
     map.style.width = `${width}px`;
     map.style.height = `${height}px`;
     map.style.transform = `scale(${this.zoom})`;
@@ -79,21 +102,31 @@ export class ResearchMap {
     svg.setAttribute("width", String(width));
     svg.setAttribute("height", String(height));
     for (const n of nodes) {
-      if (!n.parent) continue;
-      const p = researchNode(n.parent);
-      if (!p) continue;
+      const p = nodes.find((p) => p.id === n.parent);
+      const start = p ? { x: p.x + 90, y: p.y + 43 } : center;
       const line = document.createElementNS(svg.namespaceURI, "path");
       line.setAttribute(
         "d",
-        `M ${p.x + 210} ${p.y + 48} C ${p.x + 245} ${p.y + 48}, ${n.x - 35} ${n.y + 48}, ${n.x} ${n.y + 48}`,
+        `M ${start.x} ${start.y} L ${n.x + 90} ${n.y + 43}`,
       );
       line.setAttribute("class", `link-${n.branch}`);
       svg.append(line);
     }
     map.append(svg);
+    const hub = el("div", "research-hub");
+    hub.style.left = `${center.x - 90}px`;
+    hub.style.top = `${center.y - 55}px`;
+    hub.append(
+      el("small", "", "DIGIT FRONTIER"),
+      el("strong", "", "Discoveries"),
+      el("span", "", "Choose your path"),
+    );
+    map.append(hub);
     for (const n of nodes) {
       const owned = this.game.research.unlocked.has(n.id),
-        locked = !!n.parent && !this.game.research.unlocked.has(n.parent);
+        locked =
+          (!!n.parent && !this.game.research.unlocked.has(n.parent)) ||
+          this.game.research.lumberjackPurchases < (n.purchases ?? 0);
       const b = button(
         "",
         () => {
@@ -167,7 +200,9 @@ export class ResearchMap {
     const details = el("aside", `research-details branch-${n.branch}`);
     details.append(el("h3", "", n.name), el("p", "muted", n.description));
     const owned = this.game.research.unlocked.has(n.id),
-      locked = !!n.parent && !this.game.research.unlocked.has(n.parent);
+      locked =
+        (!!n.parent && !this.game.research.unlocked.has(n.parent)) ||
+        this.game.research.lumberjackPurchases < (n.purchases ?? 0);
     const buy = button(
       owned ? "Discovered" : `Research · ${n.cost} RP`,
       () => {
@@ -186,7 +221,15 @@ export class ResearchMap {
       this.game.research.points < n.cost ||
       this.game.outcome === "lost";
     details.append(buy);
-    if (locked)
+    if (n.purchases)
+      details.append(
+        el(
+          "p",
+          "muted",
+          `Lumberjack purchases: ${this.game.research.lumberjackPurchases} / ${n.purchases}`,
+        ),
+      );
+    if (n.parent && !this.game.research.unlocked.has(n.parent))
       details.append(
         el("p", "muted", `Requires ${researchNode(n.parent!)?.name}.`),
       );

@@ -29,8 +29,9 @@ export interface ResearchNode {
   parent: string | null;
   x: number;
   y: number;
-  branch: "math" | "fortune" | "formation";
+  branch: "math" | "fortune" | "formation" | "forestry" | "healing";
   rank?: number;
+  purchases?: number;
 }
 const fixed: ResearchNode[] = [
   {
@@ -38,7 +39,7 @@ const fixed: ResearchNode[] = [
     name: "Multiplication and division",
     description:
       "Unlock × and ÷. Projectile division fires the right digit’s number of bullets, sharing base damage plus the left digit. Calculator division still yields a number tile.",
-    cost: 2,
+    cost: 1,
     parent: null,
     x: 70,
     y: 70,
@@ -48,7 +49,7 @@ const fixed: ResearchNode[] = [
     id: "minusSlow",
     name: "Subzero subtraction",
     description:
-      "Minus equations retain their damage subtraction and hits add a 1% slow for 4s. Stacks cap at 5% movement reduction.",
+      "Minus equations retain their damage subtraction and x − n hits add n% slow for 4s, stacking up to 5 × n% (maximum 95%).",
     cost: 3,
     parent: "multiplication",
     x: 330,
@@ -70,7 +71,7 @@ const fixed: ResearchNode[] = [
     name: "Experience echoes",
     description:
       "Each defeated enemy has a separate 10% chance to drop one extra 1-XP bob.",
-    cost: 2,
+    cost: 1,
     parent: null,
     x: 70,
     y: 390,
@@ -81,7 +82,7 @@ const fixed: ResearchNode[] = [
     name: "Stronger allies",
     description:
       "Each group of 3 nearby allies gives its connected formation +1 base damage and +0.1 shots/s. Grey-yellow aura; 135-pixel link range.",
-    cost: 2,
+    cost: 1,
     parent: null,
     x: 70,
     y: 750,
@@ -97,29 +98,47 @@ for (let tier = 1; tier <= 3; tier++)
     parent: tier === 1 ? "healingParadise" : `walls-${tier - 1}`,
     x: 330 + (tier - 1) * 260,
     y: 1340,
-    branch: "formation",
+    branch: "healing",
   });
 fixed.push({
   id: "healingParadise",
   name: "Healing Paradise",
   description:
     "Increase maximum and current health of all living towers by 10. New towers also receive +10 maximum HP.",
-  cost: 2,
+  cost: 1,
   parent: null,
   x: 70,
   y: 1160,
-  branch: "formation",
+  branch: "healing",
 });
 for (let rank = 1; rank <= 4; rank++)
   fixed.push({
     id: `safe-${rank}`,
     name: `Safe and sound ${roman(rank)}`,
-    description: `All healing amounts are boosted by ${rank * 2}% in total (×${(1 + 0.02 * rank).toFixed(2)}). Includes Collector, Healer and end-of-wave kingdom healing.`,
+    description: `All healing amounts are boosted by ${rank * 2}% in total (×${(1 + 0.02 * rank).toFixed(2)}). Includes passive regeneration, Collector, Healer and end-of-wave kingdom healing.`,
     cost: rank + 1,
     parent: rank === 1 ? "healingParadise" : `safe-${rank - 1}`,
     x: 330 + (rank - 1) * 260,
     y: 1110,
-    branch: "formation",
+    branch: "healing",
+  });
+for (let rank = 1; rank <= 3; rank++)
+  fixed.push({
+    id: `lumberjack-${rank}`,
+    name: ["Lumberjack blessing", "Seasoned axes", "Lumberjack mastery"][
+      rank - 1
+    ],
+    description: [
+      "After 3 Lumberjack purchases: all Lumberjacks gain 25% maximum and current health.",
+      "After 5 Lumberjack purchases: all Lumberjacks gain +2 base damage.",
+      "After 10 Lumberjack purchases: trees drop 2–10 XP, chopping is twice as fast, and Lumberjacks deal ×1.5 damage to every target while below 30% health.",
+    ][rank - 1],
+    cost: rank === 2 ? 2 : 1,
+    purchases: [3, 5, 10][rank - 1],
+    parent: rank === 1 ? null : `lumberjack-${rank - 1}`,
+    branch: "forestry",
+    x: 0,
+    y: 0,
   });
 export type Discovery = string;
 export function researchNode(id: string): ResearchNode | undefined {
@@ -218,6 +237,7 @@ export function researchNode(id: string): ResearchNode | undefined {
 }
 export class ResearchSystem {
   points = 0;
+  lumberjackPurchases = 0;
   unlocked = new Set<Discovery>(["split"]);
   rank(prefix: string) {
     let rank = 0;
@@ -257,6 +277,10 @@ export class ResearchSystem {
     if (this.unlocked.has(id)) throw new Error("Already discovered.");
     if (n.parent && !this.unlocked.has(n.parent))
       throw new Error("Research the connected parent first.");
+    if (this.lumberjackPurchases < (n.purchases ?? 0))
+      throw new Error(
+        `Requires ${n.purchases} Lumberjack purchases (${this.lumberjackPurchases} so far).`,
+      );
     if (this.points < n.cost) throw new Error("Not enough Research Points.");
     this.points -= n.cost;
     this.unlocked.add(id);
@@ -270,4 +294,43 @@ export class ResearchSystem {
     if (symbol.includes("^") && !this.unlocked.has("exponents"))
       throw new Error("Research Exponents first.");
   }
+}
+
+/** Five disciplines radiate from a shared center; sibling branches fan apart. */
+export function researchLayout(nodes: ResearchNode[]) {
+  const placed: ResearchNode[] = [];
+  const roots = nodes.filter((n) => !n.parent);
+  const place = (
+    node: ResearchNode,
+    angle: number,
+    depth: number,
+    spread: number,
+  ) => {
+    const radius = 270 + (depth - 1) * 245;
+    placed.push({
+      ...node,
+      x: Math.cos(angle) * radius - 90,
+      y: Math.sin(angle) * radius - 43,
+    });
+    const children = nodes.filter((n) => n.parent === node.id);
+    children.forEach((child, i) =>
+      place(
+        child,
+        angle + (i - (children.length - 1) / 2) * spread,
+        depth + 1,
+        spread * 0.6,
+      ),
+    );
+  };
+  roots.forEach((root, i) =>
+    place(root, -Math.PI / 2 + (i * Math.PI * 2) / roots.length, 1, 0.54),
+  );
+  const left = Math.min(-100, ...placed.map((n) => n.x)) - 40;
+  const top = Math.min(-60, ...placed.map((n) => n.y)) - 40;
+  return {
+    nodes: placed.map((n) => ({ ...n, x: n.x - left, y: n.y - top })),
+    center: { x: -left, y: -top },
+    width: Math.max(...placed.map((n) => n.x + 180)) - left + 40,
+    height: Math.max(...placed.map((n) => n.y + 86)) - top + 40,
+  };
 }

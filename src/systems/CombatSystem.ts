@@ -100,7 +100,7 @@ export class CombatSystem {
     this.exploded.add(d);
     d.destination = null;
     d.route = [];
-    const amount = towerDeathDamage(CLASSES[d.kind].cost);
+    const amount = towerDeathDamage(CLASSES[d.kind].cost) * d.damageMultiplier;
     events.push({ type: "tower-defeat", x: d.x, y: d.y, digit: d });
     events.push({
       type: "tower-explosion",
@@ -215,7 +215,10 @@ export class CombatSystem {
     applyFormations(this.digits, this.formationRank);
     for (const e of this.enemies) {
       e.minusClock = Math.max(0, e.minusClock - dt);
-      if (e.minusClock === 0) e.minusSlow = 0;
+      if (e.minusClock === 0) {
+        e.minusSlow = 0;
+        e.minusCap = 0;
+      }
       e.slowMultiplier = 1 - e.minusSlow;
     }
     for (const field of this.iceFields) {
@@ -494,7 +497,7 @@ export class CombatSystem {
                 events,
                 d,
               );
-              if (d.slowsOnHit) victim.applyMinusSlow();
+              if (d.slowsOnHit) victim.applyMinusSlow(d.minusSlowAmount);
             }
           }
           events.push({ type: "melee", x: target.x, y: target.y, digit: d });
@@ -505,7 +508,7 @@ export class CombatSystem {
               Math.hypot(e.x - target.x, e.y - target.y) <= ICE.radius
             ) {
               this.damageEnemy(e, d.damage, events, d, "magic");
-              if (d.slowsOnHit) e.applyMinusSlow();
+              if (d.slowsOnHit) e.applyMinusSlow(d.minusSlowAmount);
             }
           this.iceFields.push({
             x: target.x,
@@ -533,6 +536,7 @@ export class CombatSystem {
               source: d,
               divided: d.dividesBullets,
               slowOnHit: d.slowsOnHit,
+              slowAmount: d.minusSlowAmount,
               bounceTargets: RICOCHET.targets[this.ricochetRank],
               bounceFraction: RICOCHET.fractions[this.ricochetRank],
               visited: new Set([victim]),
@@ -555,7 +559,8 @@ export class CombatSystem {
           p.damage - p.target.spec.armor * (1 - CLASSES[p.source.kind].pierce),
         );
         this.damageEnemy(p.target, amount, events, p.source);
-        if (p.slowOnHit && p.target.alive) p.target.applyMinusSlow();
+        if (p.slowOnHit && p.target.alive)
+          p.target.applyMinusSlow(p.slowAmount ?? p.source.minusSlowAmount);
         if ((p.bounceTargets ?? 0) > 0) {
           const visited = p.visited ?? new Set([p.target]);
           const next = this.enemies

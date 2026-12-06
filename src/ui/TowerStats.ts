@@ -99,7 +99,13 @@ export function towerFullStats(d: Digit, g: GameSession): TowerStat[] {
         ),
       );
     if (d.slowsOnHit)
-      stats.push(entry("speed", "Subtraction slow", "1% · max 5%"));
+      stats.push(
+        entry(
+          "speed",
+          "Subtraction slow",
+          `${d.grid[2]}% · max ${Math.min(95, d.grid[2]! * 5)}% · 4s`,
+        ),
+      );
   }
   if (d.kind === "collector" || d.kind === "healer")
     stats.push(...healing(d, g));
@@ -121,9 +127,26 @@ export function towerFullStats(d: Digit, g: GameSession): TowerStat[] {
   if (d.kind === "lumberjack")
     stats.push(
       entry("range", "Cleave angle", "90°"),
-      entry("damage", "Tree damage", 4),
+      entry("damage", "Tree damage", d.treeDamage),
+      entry(
+        "speed",
+        "Tree slices",
+        `${number((d.lumberjackMastery ? 2 : 1) / d.attackInterval)} / s`,
+      ),
+      entry(
+        "experience",
+        "Tree experience",
+        d.lumberjackMastery ? "2–10 XP" : "2–4 XP",
+      ),
       entry("energy", "Energy per slice", 4),
     );
+  stats.push(
+    entry(
+      "base",
+      "Regeneration",
+      `${number(0.5 * g.support.healingMultiplier)} HP / s`,
+    ),
+  );
   const burst = towerDeathDamage(c.cost);
   if (burst > 0)
     stats.push(

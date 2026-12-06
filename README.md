@@ -55,13 +55,13 @@ The nine-unit starting limit includes support units. Each kingdom capacity upgra
 
 Tower modification remains a three-slot **number · symbol · number** grid. Tiles are reserved while slotted and can be returned by dragging them into the bag. Valid non-negative results add to the tower's base damage, **clamped to that tower's cap**. Exceeding the cap uses the maximum bonus instead of disabling the expression. For example, a Balanced tower with cap 40 and `50 × 50` deals **5 + 40** damage.
 
-Division splits the volley into the right digit's number of projectiles. Their combined damage is **base damage + min(first digit, tower cap)**; projectiles share targets or focus one enemy. Multiplication and division require the same discovery. Subtraction-slow research adds **1% slow per hit for four seconds**, stacking to **5%**. Ice slow is separate.
+Division splits the volley into the right digit's number of projectiles. Their combined damage is **base damage + min(first digit, tower cap)**; projectiles share targets or focus one enemy. Multiplication and division require the same discovery. Subtraction-slow research makes **x − n add n% slow per hit for four seconds**, stacking to **5 × n%** (95% absolute cap, refreshed on hit). Damage still uses the subtracted result. Ice slow is separate.
 
 Kingdom damage-cap upgrades add 10 to every class's individual cap. Applied mathematics adds two per rank, up to five ranks. Collector and Healer do not gain attacks from tiles.
 
 ### Healing and lumberjacks
 
-Collector heals surrounding allies **1% max HP every two seconds**. Healer restores **5%** to nearby towers and **2%** to the kingdom every three seconds. They do not heal themselves or revive units.
+Collector heals surrounding allies **1% max HP every two seconds**. Healer restores **5%** to nearby towers and **2%** to the kingdom every three seconds. Their support pulses do not heal themselves or revive units. All living allied towers also regenerate **0.5 HP/sec** by default, boosted by healing research. Enemies and the kingdom do not regenerate.
 
 Kingdom end-wave healing starts **locked**. Five upgrades cost **500 / 2,000 / 5,000 / 12,000 / 25,000 Energy** and heal **6 / 12 / 18 / 24 / 30% max HP**. Inner radius is 200; outer radius is 400 with 75% effect strength. Healing research can improve lower ranks, while the final amount stays capped at 30% inside / 22.5% outside.
 
@@ -71,7 +71,7 @@ Lumberjack attacks use a 90-degree forward cone within 46 units plus enemy radiu
 
 **XP gains and XP prices are doubled** into a whole-number currency scale, including calculator costs and number-box discounts. XP balances, pickups, receipts and retry gains round to the nearest whole number. Energy gains are **10% higher** across kills, wave rewards and salvage; costs and starting funds stay unchanged. Fractional Energy remains supported. Starting Energy remains 240; fresh bags start empty. Move a tower into pickup range to collect floor loot; Collector covers a larger area. Loot does not expire.
 
-The starter package left of the kingdom contains **ten numbers in 1–7, four +, one − and 40 XP**. Each wave independently has a 25% chance of dropping an additional supply box at a reachable location. Supply contents grow with the wave, use unlocked symbols, and keep number tiles at 10 or below. A banner and message log announce the location.
+The starter package left of the kingdom contains **ten numbers in 1–7, four +, one − and 40 XP**. Each wave independently has a 25% chance of dropping an additional supply box at a reachable location. Supply contents grow with the wave, use unlocked symbols, and keep number tiles at 10 or below. A banner and message log announce the location. Small 48%-opacity arrows indicate starter/supply boxes, including boxes beyond the camera view. Disable **Supply box pointers** in the sidebar; the preference survives reloads.
 
 Ordinary kills initially make two **50% XP-drop rolls**, rising to five rolls at higher loot levels. Initial bob values are **1 / 2 / 5 XP**, with higher values for stronger enemies. Experience echoes adds a separate 10% roll for an extra 1-XP bob. Collector windfall can add 3 XP to a pickup.
 
@@ -83,7 +83,7 @@ Enemy tile rolls are slightly more generous:
 - **0.05%** +/− symbol, split equally.
 - From **wave 20**, an independent **0.001%** ×/÷ symbol roll. Enemy kills do not drop exponents.
 
-Bosses guarantee five large XP bobs, three low-number tiles and **1–2 physical Research Point gems**. Ordinary enemies have a **0.02% gem roll**: lower tiers award one on a hit, stronger enemies may award two, and a single enemy never drops more than two RP. Gems require collection. Wave completion no longer grants automatic RP. Stronghold and camp completion rewards remain separate.
+Bosses guarantee five large XP bobs, three low-number tiles and **1–2 physical Research Point gems**. Ordinary enemies have a **0.02% gem roll**: lower tiers award one on a hit, stronger enemies may award two, and a single enemy never drops more than two RP. Gems require collection. Completing waves **5, 10, 15… guarantees 1 automatic RP**, once per milestone per expedition, retained across retries without re-awarding. Stronghold and camp completion rewards remain separate.
 
 ### Experience shop
 
@@ -98,7 +98,7 @@ Purchases are immediate and show a spinner with a **0.2-second shared cooldown**
 
 | Symbol pack | Count | XP cost |   +/− |    ×/÷ | Exponent |
 | ----------- | ----: | ------: | ----: | -----: | -------: |
-| Beginner    |     1 |     200 | 99.8% |   0.2% |       0% |
+| Beginner    |     3 |     200 | 99.8% |   0.2% |       0% |
 | Advanced    |     3 |     800 |   75% | 24.92% |    0.08% |
 | Elite       |     3 |   2,000 |   25% |    50% |      25% |
 
@@ -120,7 +120,7 @@ Merging consumes the numbers and the displayed Energy/XP costs. Symbols stay res
 
 ## Discoveries
 
-Discoveries fills the page with a finite connected map. **Fit tree** shows all nodes; wheel zooms and drag pans inside the map. Selecting a node displays its description and purchase action without an outer page scroll. Repeated ranks use Roman numerals.
+Discoveries fills the page with a radial tree: mathematics, fortune, formations, healing and forestry radiate from a shared center. All five stage-one root discoveries cost **1 RP**. The page opens at the shared center; **Center** returns there and **Fit tree** shows all nodes. Wheel zooms and drag pans inside the map. Selecting a node displays its description and purchase action without an outer page scroll. Repeated ranks use Roman numerals.
 
 | Branch              | Maximum rank | Effect                                             | Rank costs in RP  |
 | ------------------- | -----------: | -------------------------------------------------- | ----------------- |
@@ -133,6 +133,8 @@ Discoveries fills the page with a finite connected map. **Fit tree** shows all n
 The original Stronger allies discovery grants each connected trio +1 base damage and +0.1 shots/s, with a grey-yellow aura. United front increases that per-trio effect by the same amounts per rank. Links reach 135 units.
 
 Healing Paradise adds 10 max/current HP to living towers and benefits future towers. Safe and sound I–IV boosts healing by 2 / 4 / 6 / 8%. Its wall branch upgrades walls to **400 / 600 / 800 HP**, unlocking higher-cost purchases. Research immediately upgrades every living existing wall's current and maximum HP by the same difference, preserving damage already taken; destroyed walls are not revived.
+
+Lumberjack research tracks successful purchases during the expedition (including lost towers, retained on retries): **3 purchases + 1 RP** unlocks Lumberjack blessing (+25% base max/current HP); **5 purchases + 2 RP** unlocks Seasoned axes (+2 base and tree damage); **10 purchases + 1 RP** unlocks Lumberjack mastery (tree XP 2–10, double chopping speed, ×1.5 damage against enemies and trees while the Lumberjack is below 30% health). Bonuses apply to existing and future Lumberjacks. Mastery does not double combat attack speed or Energy cost per slice.
 
 ## Enemy progression, strongholds and camps
 
@@ -154,7 +156,7 @@ Automated launchers cost 1,000 then 5,000 Energy. A bomb targets the furthest en
 
 **Resurrect** retries the current wave, restoring its starting towers, positions, equipped/calculator tiles, health, walls, terrain and loot. It stays paused until Resume. Purchased research and global upgrades remain unlocked and paid; their spending is not refunded. Retain 25% of unspent resource gains and 10% of net gained tiles (maximum five). XP recovery rounds to the nearest whole number; Energy, RP and tile recovery retain their previous rounding-down rules. Moving owned tiles between slots/bag/storage does not count as a new gain. Retained gains become the next attempt's baseline.
 
-Bought RP remains purchased, and an Energy Bottle's current timer does not rewind during a retry. Retained wall research applies to restored walls. Kingdom destruction or losing all towers opens a **compact defeat banner** with retry and safe-inventory actions, keeping the battlefield visible behind it.
+Bought and guaranteed milestone RP remains secured, and an Energy Bottle's current timer does not rewind during a retry. Retained wall research applies to restored walls. Kingdom destruction or losing all towers opens a **compact defeat banner** with retry and safe-inventory actions, keeping the battlefield visible behind it.
 
 **Restart expedition** resets battle resources, upgrades and the map, retaining safe inventory. Bag tiles can be deposited into safe storage, unlocking at the next completed fifth wave. Withdraw only during breaks after waves 5, 10, 15…; a retry restores the checkpoint's tile/storage state to prevent duplicate deposits. Safe tiles and best level use browser local storage. In-progress wave checkpoints live only in the current tab and are not saved across reloads.
 

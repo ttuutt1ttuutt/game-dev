@@ -188,15 +188,24 @@ export class FrontierSystem {
         )[0];
       if (!tree) continue;
       g.energy -= 4;
-      tree.health = Math.max(0, tree.health - 4);
-      d.cooldown = d.attackInterval;
+      tree.health = Math.max(0, tree.health - d.treeDamage);
+      d.cooldown = d.attackInterval / (d.lumberjackMastery ? 2 : 1);
       d.swing();
       d.aim = Math.atan2(tree.y - d.y, tree.x - d.x);
-      events.push({ type: "chop", x: tree.x, y: tree.y, digit: d, amount: 4 });
+      events.push({
+        type: "chop",
+        x: tree.x,
+        y: tree.y,
+        digit: d,
+        amount: d.treeDamage,
+      });
       if (tree.health === 0) {
         tree.regrow = 120;
         changed = true;
-        g.loot.experience(tree, 2 + Math.floor(g.roll() * 3));
+        g.loot.experience(
+          tree,
+          2 + Math.floor(g.roll() * (d.lumberjackMastery ? 9 : 3)),
+        );
       }
     }
     return { events, changed };

@@ -63,6 +63,12 @@ export class SupportSystem {
   }
   update(dt: number, combat: CombatSystem) {
     const events: CombatEvent[] = [];
+    for (const d of combat.digits)
+      if (d.alive)
+        d.health = Math.min(
+          d.maxHealth,
+          d.health + 0.5 * dt * this.healingMultiplier,
+        );
     for (const source of this.clocks.keys())
       if (!source.alive || !combat.digits.includes(source))
         this.clocks.delete(source);

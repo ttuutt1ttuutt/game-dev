@@ -121,7 +121,28 @@ export class GameUI {
     preferences.append(this.hoverToggle, el("span", "", "Hover to see stats"));
     preferences.title =
       "Turn hover previews on or off. Clicking a tower always opens its overview.";
-    this.hud.append(this.bottleStatus, actions, preferences);
+    const supplyPreference = el("label", "hover-preference");
+    const supplyToggle = el("input");
+    supplyToggle.type = "checkbox";
+    try {
+      game.supplyPointers =
+        localStorage.getItem("digit-frontier-supply-pointers") !== "off";
+    } catch {}
+    supplyToggle.checked = game.supplyPointers;
+    supplyToggle.onchange = () => {
+      game.supplyPointers = supplyToggle.checked;
+      try {
+        localStorage.setItem(
+          "digit-frontier-supply-pointers",
+          supplyToggle.checked ? "on" : "off",
+        );
+      } catch {}
+    };
+    supplyPreference.append(
+      supplyToggle,
+      el("span", "", "Supply box pointers"),
+    );
+    this.hud.append(this.bottleStatus, actions, preferences, supplyPreference);
 
     const waveInfo = el("div", "wave-info");
     waveInfo.append(this.wave, this.timer);

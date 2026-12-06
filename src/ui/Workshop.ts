@@ -671,7 +671,7 @@ export class Workshop {
       for (const pack of SYMBOL_PACKS)
         product(
           pack.name,
-          `${pack.tier === 1 ? 1 : 3} symbol${pack.tier === 1 ? "" : "s"}. ${pack.basic * 100}% +/− · ${(pack.advanced * 100).toFixed(2)}% ×/÷${pack.exponent ? " · " + (pack.exponent * 100).toFixed(2) + "% ^" : ""}. Research still required to equip locked symbols.`,
+          `3 symbols. ${pack.basic * 100}% +/− · ${(pack.advanced * 100).toFixed(2)}% ×/÷${pack.exponent ? " · " + (pack.exponent * 100).toFixed(2) + "% ^" : ""}. Research still required to equip locked symbols.`,
           pack.cost,
           () => {
             this.shopResult = `${pack.name}: ${g.buySymbolPack(pack.tier).join(" · ")}`;

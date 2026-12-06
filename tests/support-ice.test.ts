@@ -6,7 +6,7 @@ import { Digit } from "../src/entities/Digit";
 import { Enemy } from "../src/entities/Enemy";
 import { WORLD } from "../src/data/balance";
 import { CLASSES, ICE } from "../src/data/campaign";
-test("collector heals one percent every two seconds, clamped to max and never self/revives", () => {
+test("collector heals one percent every two seconds, plus passive regeneration, clamped to max without reviving", () => {
   const c = new CombatSystem(),
     support = new SupportSystem(),
     d = c.digit,
@@ -17,10 +17,10 @@ test("collector heals one percent every two seconds, clamped to max and never se
   dead.health = 0;
   c.digits = [d, collector, dead];
   support.update(1.99, c);
-  assert.equal(d.health, 100);
+  assert.equal(d.health, 100.995);
   support.update(0.01, c);
-  assert.equal(d.health, 101.9);
-  assert.equal(collector.health, 100);
+  assert.ok(Math.abs(d.health - 102.9) < 1e-9);
+  assert.ok(Math.abs(collector.health - 101) < 1e-9);
   assert.equal(dead.health, 0);
   support.update(200, c);
   assert.equal(d.health, d.maxHealth);
@@ -40,7 +40,7 @@ test("healer restores five percent of ally HP and two percent kingdom HP every t
   support.update(2.99, c);
   assert.equal(c.baseHealth, 80);
   support.update(0.01, c);
-  assert.equal(d.health, 109.5);
+  assert.equal(d.health, 111);
   assert.equal(c.baseHealth, 82);
 });
 test("end-wave healing uses full inner strength, 75 percent outer, and no support beyond 400", () => {

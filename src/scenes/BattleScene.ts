@@ -1,3 +1,4 @@
+import { supplyPointer } from "../ui/SupplyPointer";
 import { Wall } from "../entities/Wall";
 import Phaser from "phaser";
 import {
@@ -926,6 +927,22 @@ export class BattleScene extends Phaser.Scene {
     for (const item of s.loot.items) {
       let label = this.lootLabels.get(item.id);
       if (item.kind === "package" || item.kind === "lootbox") {
+        if (s.supplyPointers) {
+          const zoom = this.cameras.main.zoom;
+          const marker = supplyPointer(item, view, zoom);
+          const dx = Math.cos(marker.angle),
+            dy = Math.sin(marker.angle),
+            size = 8 / zoom;
+          g.fillStyle(0xf4d58a, 0.48);
+          g.fillTriangle(
+            marker.x + dx * size,
+            marker.y + dy * size,
+            marker.x - dx * size - dy * size * 0.65,
+            marker.y - dy * size + dx * size * 0.65,
+            marker.x - dx * size + dy * size * 0.65,
+            marker.y - dy * size - dx * size * 0.65,
+          );
+        }
         g.fillStyle(item.kind === "lootbox" ? 0x536b97 : 0x977343);
         g.fillRoundedRect(item.x - 23, item.y - 17, 46, 34, 5);
         g.lineStyle(2, 0xf4d58a);

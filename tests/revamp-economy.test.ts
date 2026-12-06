@@ -109,7 +109,7 @@ test("research can be bought for 4000 XP and purchased RP survives retry without
   g.discover("multiplication");
   g.resurrect();
   assert.equal(g.experience, 2000);
-  assert.equal(g.research.points, 0);
+  assert.equal(g.research.points, 1);
   assert.ok(g.research.unlocked.has("multiplication"));
   g.resurrect();
   assert.equal(g.experience, 2000);
@@ -213,7 +213,7 @@ test("symbol pack prices, counts, group boundaries and exponent odds follow the 
     const g = new GameSession(() => (i++ % 2 === 0 ? roll : 0));
     g.experience = 10000;
     const result = g.buySymbolPack(tier);
-    assert.equal(result.length, tier === 1 ? 1 : 3);
+    assert.equal(result.length, 3);
     assert.ok(result.every((t) => t === symbol));
   }
 });

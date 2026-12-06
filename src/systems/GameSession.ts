@@ -74,7 +74,8 @@ export class GameSession {
   surgeUnlocked = false;
   energyBottleRemaining = 0;
   kingdomHealingRank = 0;
-  private purchasedResearch = 0;
+  private securedResearch = 0;
+  private rewardedMilestones = new Set<number>();
   energy = PROGRESSION.startingEnergy;
   private experienceValue = 0;
   get experience() {
@@ -85,6 +86,7 @@ export class GameSession {
   }
   selected = 1;
   paused = false;
+  supplyPointers = true;
   speed: 1 | 2 | 4 | 8 = 1;
   damageInputRank = 0;
   towerLimitRank = 0;
@@ -157,7 +159,7 @@ export class GameSession {
     this.experience -= RESEARCH_GEMS.price;
     this.permanentSpent.experience += RESEARCH_GEMS.price;
     this.research.points++;
-    this.purchasedResearch++;
+    this.securedResearch++;
   }
   buySymbolPack(tier: number) {
     this.editable();
@@ -165,7 +167,7 @@ export class GameSession {
     if (!pack) throw new Error("Unknown symbol pack.");
     if (this.experience < pack.cost) throw new Error("Not enough experience.");
     const symbols: Tile[] = [];
-    for (let i = 0; i < (tier === 1 ? 1 : 3); i++) {
+    for (let i = 0; i < 3; i++) {
       const roll = this.random();
       const group =
         roll < pack.basic
@@ -536,6 +538,7 @@ export class GameSession {
     d.navigation = this.navigation;
     this.energy -= CLASSES[kind].cost;
     this.combat.digits.push(d);
+    if (kind === "lumberjack") this.research.lumberjackPurchases++;
     this.syncResearch();
     this.selected = d.id;
     return d;
@@ -624,8 +627,19 @@ export class GameSession {
   private syncResearch() {
     const hp = this.research.unlocked.has("healingParadise") ? 10 : 0;
     for (const d of this.combat.digits) {
-      const change = hp - d.bonusHealth;
-      d.bonusHealth = hp;
+      const bonus =
+        hp +
+        (d.kind === "lumberjack" && this.research.unlocked.has("lumberjack-1")
+          ? CLASSES.lumberjack.health * 0.25
+          : 0);
+      const change = bonus - d.bonusHealth;
+      d.bonusHealth = bonus;
+      d.lumberjackDamage =
+        d.kind === "lumberjack" && this.research.unlocked.has("lumberjack-2")
+          ? 2
+          : 0;
+      d.lumberjackMastery =
+        d.kind === "lumberjack" && this.research.unlocked.has("lumberjack-3");
       if (d.alive) d.health = Math.min(d.maxHealth, d.health + change);
     }
     for (const d of this.combat.digits)
@@ -724,7 +738,7 @@ export class GameSession {
   private captureWave() {
     this.checkpoint = cloneWaveState(this.waveState());
     this.permanentSpent = { energy: 0, experience: 0, researchPoints: 0 };
-    this.purchasedResearch = 0;
+    this.securedResearch = 0;
     this.waveSerial++;
   }
   get retryLevel() {
@@ -774,7 +788,7 @@ export class GameSession {
       Math.round,
     );
     const points = retained(
-      state.research.points + this.purchasedResearch,
+      state.research.points + this.securedResearch,
       this.research.points,
       this.permanentSpent.researchPoints,
     );
@@ -1002,7 +1016,17 @@ export class GameSession {
       this.gainEnergy(this.waves.current.energy);
       events.push(...this.support.endWave(this.combat));
       this.waves.complete();
-      if ((this.waves.index + 1) % 5 === 0) this.unlockDeposits();
+      if ((this.waves.index + 1) % 5 === 0) {
+        const level = this.waves.index + 1;
+        if (!this.rewardedMilestones.has(level)) {
+          this.rewardedMilestones.add(level);
+          this.research.points++;
+          this.securedResearch++;
+          this.lastPickup = "Five-wave milestone · +1 Research Point";
+          this.pickupSerial++;
+        }
+        this.unlockDeposits();
+      }
       this.combat.projectiles = [];
       this.combat.enemyProjectiles = [];
     }

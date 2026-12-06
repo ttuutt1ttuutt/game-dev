@@ -31,8 +31,10 @@ export class Enemy {
   slowMultiplier = 1;
   minusSlow = 0;
   minusClock = 0;
-  applyMinusSlow() {
-    this.minusSlow = Math.min(0.05, this.minusSlow + 0.01);
+  minusCap = 0;
+  applyMinusSlow(amount = 0.01) {
+    this.minusCap = Math.max(this.minusCap, Math.min(0.95, amount * 5));
+    this.minusSlow = Math.min(this.minusCap, this.minusSlow + amount);
     this.minusClock = 4;
   }
   damageBuff = 1;

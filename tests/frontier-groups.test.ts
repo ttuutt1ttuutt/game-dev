@@ -215,7 +215,7 @@ test("Safe and sound I–IV multiply all healing, while wall upgrades branch fro
   g.combat.digits.push(healer);
   for (let i = 1; i <= 4; i++) g.discover(`safe-${i}`);
   g.support.update(3, g.combat);
-  assert.ok(Math.abs(d.health - 110.8) < 1e-8);
+  assert.ok(Math.abs(d.health - (110.8 + 1.62)) < 1e-8);
   g.discover("walls-1");
   g.discover("walls-2");
   g.discover("walls-3");

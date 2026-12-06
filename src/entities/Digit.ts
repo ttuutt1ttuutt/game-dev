@@ -45,6 +45,19 @@ export class Digit {
   }
   barrelCount = 1;
   bonusHealth = 0;
+  lumberjackDamage = 0;
+  lumberjackMastery = false;
+  get damageMultiplier() {
+    return this.lumberjackMastery && this.health < this.maxHealth * 0.3
+      ? 1.5
+      : 1;
+  }
+  get treeDamage() {
+    return (4 + this.lumberjackDamage) * this.damageMultiplier;
+  }
+  get minusSlowAmount() {
+    return this.slowsOnHit ? this.grid[2]! / 100 : 0;
+  }
   minusSlowEnabled = false;
   formationDamage = 0;
   formationRate = 0;
@@ -128,11 +141,13 @@ export class Digit {
   get damage() {
     return this.kind === "collector" || this.kind === "healer"
       ? 0
-      : CLASSES[this.kind].damage +
+      : (CLASSES[this.kind].damage +
+          this.lumberjackDamage +
           this.formationDamage +
           (this.dividesBullets
             ? Math.min(this.damageCap, this.grid[0]!)
-            : (this.result ?? 0));
+            : (this.result ?? 0))) *
+          this.damageMultiplier;
   }
   get hoverY() {
     return (
