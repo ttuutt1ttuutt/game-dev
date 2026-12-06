@@ -46,7 +46,10 @@ export class LootSystem {
   constructor(private random: () => number = Math.random) {}
   update(dt: number) {
     for (const item of this.items) {
-      if (item.kind === "experience") item.age = (item.age ?? 0) + dt;
+      if (item.kind === "experience") {
+        item.age = (item.age ?? 0) + dt;
+        item.amount = Math.round(item.amount);
+      }
       if (item.kind === "tile" && item.availableIn)
         item.availableIn = Math.max(0, item.availableIn - dt);
     }
@@ -85,7 +88,6 @@ export class LootSystem {
         this.experience(
           { x: x + (i % 3) * 14, y: y + Math.floor(i / 3) * 14 },
           amount,
-          true,
         ),
       );
     }
@@ -103,13 +105,15 @@ export class LootSystem {
   researchGem(point: Point, amount: number) {
     this.items.push({ id: this.next++, ...point, kind: "research", amount });
   }
-  experience(point: Point, amount: number, scaled = false) {
+  experience(point: Point, amount: number) {
+    const received = Math.round(amount);
+    if (received <= 0) return;
     this.items.push({
       id: this.next++,
       x: point.x,
       y: point.y,
       kind: "experience",
-      amount: scaled ? amount : amount * 0.5,
+      amount: received,
       age: 0,
     });
   }
@@ -213,7 +217,7 @@ export class LootSystem {
     const contents: BoxContents = {
       numbers: [],
       symbols: [],
-      experience: (10 + level * 3) * 0.5,
+      experience: 10 + level * 3,
     };
     for (let i = 0; i < Math.min(20, 3 + Math.floor(level / 3)); i++)
       contents.numbers.push(this.enemyNumber());
@@ -229,6 +233,6 @@ export class LootSystem {
     const numbers = [1, 2, 3, 4, 5, 6, 7];
     for (let i = 0; i < 3; i++) numbers.push(1 + Math.floor(this.random() * 7));
     const symbols: SymbolTile[] = ["+", "+", "+", "+", "−"];
-    return { numbers, symbols, experience: 20 };
+    return { numbers, symbols, experience: 40 };
   }
 }

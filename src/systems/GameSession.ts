@@ -19,6 +19,7 @@ import {
   PROGRESSION,
   KINGDOM,
   EXPERIENCE_SHOP,
+  SURGE,
   type DigitClass,
 } from "../data/campaign";
 import { WORLD, type Point } from "../data/balance";
@@ -75,7 +76,13 @@ export class GameSession {
   kingdomHealingRank = 0;
   private purchasedResearch = 0;
   energy = PROGRESSION.startingEnergy;
-  experience = 0;
+  private experienceValue = 0;
+  get experience() {
+    return this.experienceValue;
+  }
+  set experience(value: number) {
+    this.experienceValue = Math.round(value);
+  }
   selected = 1;
   paused = false;
   speed: 1 | 2 | 4 | 8 = 1;
@@ -124,8 +131,10 @@ export class GameSession {
       0.5 *
       (this.energyBottleRemaining > 0 ? ENERGY_BOTTLE.multiplier : 1);
   }
-  gainExperience(amount: number, scaled = false) {
-    this.experience += scaled ? amount : amount * 0.5;
+  gainExperience(amount: number) {
+    const received = Math.round(amount);
+    this.experience += received;
+    return received;
   }
   buyEnergyBottle() {
     this.editable();
@@ -284,9 +293,10 @@ export class GameSession {
   buySurge() {
     this.editable();
     if (this.surgeUnlocked) throw new Error("Surge is already unlocked.");
-    if (this.experience < 200) throw new Error("Not enough experience.");
-    this.permanentSpent.experience += 200;
-    this.experience -= 200;
+    if (this.experience < SURGE.unlockCost)
+      throw new Error("Not enough experience.");
+    this.permanentSpent.experience += SURGE.unlockCost;
+    this.experience -= SURGE.unlockCost;
     this.surgeUnlocked = true;
   }
   get wallTier() {
@@ -622,7 +632,7 @@ export class GameSession {
   numberBoxCost(tier: number) {
     const box = NUMBER_BOXES.find((b) => b.tier === tier);
     if (!box) throw new Error("Unknown number lootbox tier.");
-    return Math.max(1, box.cost - 2 * this.research.rank("discount"));
+    return Math.max(2, box.cost - 4 * this.research.rank("discount"));
   }
   buyNumberBox(tier: number) {
     this.editable();
@@ -654,7 +664,7 @@ export class GameSession {
     this.editable();
     if (!this.surgeUnlocked)
       throw new Error(
-        "Unlock Numerical Surge in the experience shop for 200 XP.",
+        `Unlock Numerical Surge in the experience shop for ${SURGE.unlockCost} XP.`,
       );
     if (!this.waves.active) throw new Error("Start a wave first.");
     this.ability.activate();
@@ -735,13 +745,17 @@ export class GameSession {
       launcherRank: this.combat.launcherRank,
       ricochetRank: this.combat.ricochetRank,
     };
-    const retained = (start: number, current: number, spent: number) => {
+    const retained = (
+      start: number,
+      current: number,
+      spent: number,
+      round = Math.floor,
+    ) => {
       const remainingStart = Math.max(0, start - spent);
       return {
         total:
-          remainingStart +
-          Math.floor(Math.max(0, current - remainingStart) * 0.25),
-        gain: Math.floor(Math.max(0, current - remainingStart) * 0.25),
+          remainingStart + round(Math.max(0, current - remainingStart) * 0.25),
+        gain: round(Math.max(0, current - remainingStart) * 0.25),
       };
     };
     const energy = retained(
@@ -753,6 +767,7 @@ export class GameSession {
       state.experience,
       this.experience,
       this.permanentSpent.experience,
+      Math.round,
     );
     const points = retained(
       state.research.points + this.purchasedResearch,
@@ -850,10 +865,10 @@ export class GameSession {
           d.kind === "collector" &&
           this.research.collectorChance > 0 &&
           this.random() < this.research.collectorChance
-            ? 1.5
+            ? 3
             : 0;
-        collectedAmount = item.amount + extra;
-        this.gainExperience(collectedAmount, true);
+        collectedAmount = Math.round(item.amount + extra);
+        this.gainExperience(collectedAmount);
         this.lastPickup = `+${collectedAmount} experience${extra ? " (windfall +3)" : ""}`;
       } else if (item.kind === "research") {
         this.research.points += item.amount;
@@ -867,8 +882,8 @@ export class GameSession {
           item.kind === "lootbox" ? item.contents : this.loot.starter();
         for (const tile of [...contents.numbers, ...contents.symbols])
           addTile(this.tiles.bag, tile);
-        this.gainExperience(contents.experience, true);
-        this.lastPickup = `${item.kind === "lootbox" ? "Lootbox" : "Starter package"} opened · ${contents.numbers.length} numbers + ${contents.symbols.length} symbols + ${contents.experience} XP`;
+        const received = this.gainExperience(contents.experience);
+        this.lastPickup = `${item.kind === "lootbox" ? "Lootbox" : "Starter package"} opened · ${contents.numbers.length} numbers + ${contents.symbols.length} symbols + ${received} XP`;
       }
       events.push({
         type: "pickup",

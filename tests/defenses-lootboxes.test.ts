@@ -183,14 +183,14 @@ test("manual and automatic waves roll only once and unopened boxes give no inven
   auto.update(30);
   assert.equal(auto.loot.items.filter((i) => i.kind === "lootbox").length, 1);
 });
-test("Surge purchase is a one-time 200 XP unlock per expedition; cooldown and pause remain effective", () => {
+test("Surge purchase is a one-time 400 XP unlock per expedition; cooldown and pause remain effective", () => {
   const g = new GameSession(() => 0.9);
   g.startWave();
   assert.throws(() => g.surge());
-  g.experience = 199;
+  g.experience = 399;
   assert.throws(() => g.buySurge());
-  assert.equal(g.experience, 199);
-  g.experience = 200;
+  assert.equal(g.experience, 399);
+  g.experience = 400;
   g.buySurge();
   assert.equal(g.experience, 0);
   assert.throws(() => g.buySurge());

@@ -232,7 +232,7 @@ export class GameUI {
       el(
         "p",
         "muted",
-        "Unlock in the experience shop for 200 XP. Shooters fire 1.8× faster for 6s; 25s cooldown.",
+        "Unlock in the experience shop for 400 XP. Shooters fire 1.8× faster for 6s; 25s cooldown.",
       ),
     );
     const leftRail = el("aside", "left-rail");
@@ -479,7 +479,7 @@ export class GameUI {
         ? `Energy ×1.1 · ${Math.ceil(g.energyBottleRemaining)}s`
         : "";
     this.values[1].textContent = String(Number(g.energy.toFixed(2)));
-    this.values[2].textContent = String(Number(g.experience.toFixed(2)));
+    this.values[2].textContent = String(Math.round(g.experience));
     this.values[3].textContent = String(g.research.points);
     this.values[4].textContent = String(tileCount(g.tiles.bag));
     this.wave.textContent =
@@ -502,7 +502,7 @@ export class GameUI {
     this.pause.disabled = g.outcome === "lost";
     actionLabel(this.speed, `${g.speed}×`, "speed");
     const surgeLabel = !g.surgeUnlocked
-      ? "Surge · unlock for 200 XP"
+      ? "Surge · unlock for 400 XP"
       : g.ability.remaining > 0
         ? `Surge · ${Math.ceil(g.ability.remaining)}s`
         : g.ability.cooldown > 0

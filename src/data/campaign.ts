@@ -12,7 +12,7 @@ export const CLASSES = {
     speed: 115,
     pickup: 36,
     description:
-      "Melee: 4 damage. Click trees to approach and cut (30 HP): 4 Energy per slice, 1–2 XP per tree. Regrows in 120s.",
+      "Melee: 4 damage. Click trees to approach and cut (30 HP): 4 Energy per slice, 2–4 XP per tree. Regrows in 120s.",
   },
   balanced: {
     name: "Balanced",
@@ -132,7 +132,7 @@ const enemy = (
       Math.round(Math.round(Math.round(data.health * 0.7) * 1.1) * 1.5) * other,
     ),
     damage: (data.damage ?? 8) * 1.5 * (ranged ? 0.7 : 0.9),
-    speed: data.speed * 1.5 * other,
+    speed: data.speed * 1.5 * other * 0.8,
     armor: (data.armor ?? 0) * 1.5 * other,
     attackRange: (data.attackRange ?? 34) * 1.5 * (ranged ? 0.7 : 0.9),
     attackInterval: (data.attackInterval ?? 1.35) / other,
@@ -357,7 +357,7 @@ export const LOOT = {
 };
 export const EXPERIENCE_SHOP = {
   symbolCost: (symbol: string) =>
-    symbol === "+" ? 15 : symbol === "−" ? 20 : symbol === "^" ? 300 : 150,
+    symbol === "+" ? 30 : symbol === "−" ? 40 : symbol === "^" ? 600 : 300,
 };
 export const KINGDOM = {
   towerLimitStep: 1,
@@ -367,7 +367,12 @@ export const KINGDOM = {
   upgradeCost: (rank: number) => 100 + rank * 100,
 };
 export const PROGRESSION = { startingEnergy: 240, maxDigits: 9 };
-export const SURGE = { duration: 6, cooldown: 25, multiplier: 1.8 };
+export const SURGE = {
+  duration: 6,
+  cooldown: 25,
+  multiplier: 1.8,
+  unlockCost: 400,
+};
 export const INTERMISSION = 30;
 
 /** A small secondary effect, independent of a tower's slotted damage bonus. */
@@ -426,10 +431,10 @@ export const RICOCHET = {
 };
 
 export const NUMBER_BOXES = [
-  { tier: 1, min: 1, max: 5, cost: 35, symbolChance: 0.004 },
-  { tier: 2, min: 6, max: 10, cost: 100, symbolChance: 0.006 },
-  { tier: 3, min: 11, max: 15, cost: 280, symbolChance: 0.008 },
-  { tier: 4, min: 16, max: 20, cost: 620, symbolChance: 0.01 },
+  { tier: 1, min: 1, max: 5, cost: 70, symbolChance: 0.004 },
+  { tier: 2, min: 6, max: 10, cost: 200, symbolChance: 0.006 },
+  { tier: 3, min: 11, max: 15, cost: 560, symbolChance: 0.008 },
+  { tier: 4, min: 16, max: 20, cost: 1240, symbolChance: 0.01 },
 ] as const;
 
 export const DAMAGE_CAPS: Record<DigitClass, number> = {
@@ -445,13 +450,13 @@ export const KINGDOM_HEALING = {
   costs: [500, 2000, 5000, 12000, 25000],
   fractions: [0, 0.06, 0.12, 0.18, 0.24, 0.3],
 };
-export const ENERGY_BOTTLE = { cost: 250, duration: 300, multiplier: 1.1 };
-export const RESEARCH_GEMS = { chance: 0.0001, price: 2000 };
+export const ENERGY_BOTTLE = { cost: 500, duration: 300, multiplier: 1.1 };
+export const RESEARCH_GEMS = { chance: 0.0001, price: 4000 };
 export const SYMBOL_PACKS = [
   {
     tier: 1,
     name: "Beginner symbol pack",
-    cost: 100,
+    cost: 200,
     basic: 0.998,
     advanced: 0.002,
     exponent: 0,
@@ -459,7 +464,7 @@ export const SYMBOL_PACKS = [
   {
     tier: 2,
     name: "Advanced symbol pack",
-    cost: 400,
+    cost: 800,
     basic: 0.75,
     advanced: 0.2492,
     exponent: 0.0008,
@@ -467,7 +472,7 @@ export const SYMBOL_PACKS = [
   {
     tier: 3,
     name: "Elite symbol pack",
-    cost: 1000,
+    cost: 2000,
     basic: 0.25,
     advanced: 0.5,
     exponent: 0.25,

@@ -29,7 +29,7 @@ test("spawns are off-centre, navigable and waves scale indefinitely", () => {
 });
 test("pause freezes movement, ability and spawning", () => {
   const g = new GameSession();
-  g.experience = 200;
+  g.experience = 400;
   g.buySurge();
   g.startWave();
   g.surge();

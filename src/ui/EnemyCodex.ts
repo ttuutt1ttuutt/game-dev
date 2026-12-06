@@ -24,7 +24,7 @@ const descriptions: Record<EnemyKind, string> = {
   sentinel:
     "Durable melee guard. Protects its kingdom and returns when attackers leave its territory.",
   fortress:
-    "A rival kingdom with 17 defenders, including two elite bosses. Stronghold units resist 50% of physical damage; magical frost bypasses it. Conquest: 3 RP, 75 XP and two tower spaces.",
+    "A rival kingdom with 17 defenders, including two elite bosses. Stronghold units resist 50% of physical damage; magical frost bypasses it. Conquest: 3 RP, 150 XP and two tower spaces.",
   boss: "A slow giant that signals a short charge. First bosses arrive at wave 10, then every fifth wave.",
   juggernaut:
     "A very slow armoured boss. Signals a powerful splash strike before attacking.",

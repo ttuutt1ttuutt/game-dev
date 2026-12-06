@@ -52,11 +52,11 @@ test("each number box rolls its promised range, charges once, rejects invalid/po
       const draws = [high ? 0.999 : 0, 0, 0.999];
       let i = 0;
       const g = new GameSession(() => draws[i++] ?? 0.9);
-      g.experience = 1000;
+      g.experience = 3000;
       const prize = g.buyNumberBox(box.tier);
       assert.equal(prize.number, high ? box.max : box.min);
       assert.equal(prize.symbol, "^");
-      assert.equal(g.experience, 1000 - box.cost);
+      assert.equal(g.experience, 3000 - box.cost);
       assert.equal(tileCount(g.tiles.bag), 2);
     }
   const g = new GameSession();
@@ -74,7 +74,7 @@ test("tiered bonus-symbol odds are exactly 0.4, 0.6, 0.8 and 1 percent", () => {
       const rolls = [0.5, k / 1000, 0.5];
       let i = 0;
       const g = new GameSession(() => rolls[i++] ?? 0.5);
-      g.experience = 1000;
+      g.experience = 3000;
       if (g.buyNumberBox(box.tier).symbol) count++;
     }
     assert.equal(count, Math.round(box.symbolChance * 1000));

@@ -24,7 +24,7 @@ test("two 50-percent XP rolls, reduced number and symbol rolls", () => {
   assert.equal(numbers, 3);
   assert.equal(symbols, 1);
 });
-test("XP drops are worth 0.5, 1 or 2.5 and ground numbers never exceed ten", () => {
+test("XP drops are worth 1, 2 or 5 and ground numbers never exceed ten", () => {
   for (const [roll, amount] of [
     [0.1, 1],
     [0.8, 2],
@@ -35,7 +35,7 @@ test("XP drops are worth 0.5, 1 or 2.5 and ground numbers never exceed ten", () 
       l = new LootSystem(() => values[i++]);
     l.items = [];
     l.drops({ x: 1000, y: 1000 }, 1);
-    assert.equal((l.items[0] as { amount: number }).amount, amount * 0.5);
+    assert.equal((l.items[0] as { amount: number }).amount, amount);
   }
   assert.deepEqual(numberRange(1), { min: 1, max: 10 });
   assert.equal(numberRange(100).max, 10);

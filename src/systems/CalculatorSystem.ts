@@ -113,8 +113,9 @@ export class CalculatorSystem {
       experience:
         mode === "salvage"
           ? 0
-          : Math.max(1, Math.ceil((6 + scale / 3) * factor)),
+          : 2 * Math.max(1, Math.ceil((6 + scale / 3) * factor)),
       reward,
+      experienceReward: Math.round(reward * 2),
     };
   }
   execute(mode: CalculationMode, part = 1) {
@@ -126,7 +127,7 @@ export class CalculatorSystem {
     this.grid[0] = null;
     if (mode === "salvage") {
       this.owner.gainEnergy(p.reward * 2);
-      this.owner.gainExperience(p.reward * 2);
+      this.owner.gainExperience(p.experienceReward);
     } else if (mode === "merge") {
       this.grid[2] = null;
       this.grid[4] = null;

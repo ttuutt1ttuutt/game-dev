@@ -82,14 +82,14 @@ test("starter contains ten numbers in 1–7, four plus and one minus, plus physi
     assert.ok(p.numbers.every((n) => n >= 1 && n <= 7));
     assert.equal(p.symbols.filter((s) => s === "+").length, 4);
     assert.equal(p.symbols.filter((s) => s === "−").length, 1);
-    assert.equal(p.experience, 20);
+    assert.equal(p.experience, 40);
   }
   const g = new GameSession();
   assert.equal(g.experience, 0);
   g.loot.items[0].x = g.digit!.x;
   g.loot.items[0].y = g.digit!.y;
   g.update(0);
-  assert.equal(g.experience, 20);
+  assert.equal(g.experience, 40);
   assert.equal(tileCount(g.tiles.bag), 15);
 });
 
@@ -106,7 +106,7 @@ test("boss kills leave large physical XP rewards and three low numbers, with sym
   assert.equal(xp.length, 5);
   assert.equal(
     xp.reduce((s, i) => s + (i.kind === "experience" ? i.amount : 0), 0),
-    100,
+    200,
   );
   assert.equal(
     g.loot.items.filter((i) => i.kind === "tile" && typeof i.tile === "number")
@@ -124,7 +124,7 @@ test("boss kills leave large physical XP rewards and three low numbers, with sym
 test("number lootboxes use the revised escalating prices", () => {
   assert.deepEqual(
     NUMBER_BOXES.map((b) => b.cost),
-    [35, 100, 280, 620],
+    [70, 200, 560, 1240],
   );
 });
 

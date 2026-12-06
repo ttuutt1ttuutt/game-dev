@@ -19,17 +19,17 @@ test("research branches validate parent, currency and repeats with capped ranks"
   assert.throws(() => r.unlock("unknown"));
   assert.equal(r.points, points);
 });
-test("number discount is exactly two XP for the first rank and applies to purchases", () => {
+test("number discount is exactly four XP for the first rank and applies to purchases", () => {
   const g = new GameSession();
   g.research.points = 10;
   g.discover("extraExperience");
   g.discover("discount-1");
-  assert.equal(g.numberBoxCost(1), 33);
+  assert.equal(g.numberBoxCost(1), 66);
   g.experience = 100;
   g.buyNumberBox(1);
-  assert.equal(g.experience, 67);
+  assert.equal(g.experience, 34);
 });
-test("experience echo research creates a separate physical bob; collector windfall adds 1.5", () => {
+test("experience echo research creates a separate physical bob; collector windfall adds 3", () => {
   const g = new GameSession(() => 0.01);
   g.research.points = 20;
   g.discover("extraExperience");
@@ -40,7 +40,7 @@ test("experience echo research creates a separate physical bob; collector windfa
     { id: 98, x: collector.x, y: collector.y, kind: "experience", amount: 1 },
   ];
   g.update(0);
-  assert.equal(g.experience, 2.5);
+  assert.equal(g.experience, 4);
   const enemy = new Enemy("basic", { x: 1000, y: 1200 });
   enemy.health = 1;
   g.combat.enemies = [enemy];

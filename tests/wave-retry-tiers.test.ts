@@ -215,14 +215,14 @@ test("retry keeps one quarter of net resource gains and can progress across repe
   g.research.points += 4;
   g.resurrect();
   assert.equal(g.energy, 220);
-  assert.equal(g.experience, 110);
+  assert.equal(g.experience, 111);
   assert.equal(g.research.points, 5);
   g.energy += 80;
   g.experience += 40;
   g.research.points += 4;
   g.resurrect();
   assert.equal(g.energy, 240);
-  assert.equal(g.experience, 120);
+  assert.equal(g.experience, 121);
   assert.equal(g.research.points, 6);
 });
 test("new research and kingdom upgrades remain purchased without refunding their costs", () => {

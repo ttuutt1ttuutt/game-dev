@@ -115,7 +115,7 @@ export class FrontierSystem {
     g.gainExperience(150);
     g.conqueredCapacity += 2;
     g.combat.enemies = g.combat.enemies.filter((e) => e.outpostId !== o.id);
-    g.lastPickup = `${o.name} conquered · +3 RP · +75 XP · +2 tower spaces`;
+    g.lastPickup = `${o.name} conquered · +3 RP · +150 XP · +2 tower spaces`;
     g.pickupSerial++;
     return true;
   }

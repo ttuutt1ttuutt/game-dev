@@ -69,7 +69,7 @@ const fixed: ResearchNode[] = [
     id: "extraExperience",
     name: "Experience echoes",
     description:
-      "Each defeated enemy has a separate 10% chance to drop one extra 0.5-XP bob.",
+      "Each defeated enemy has a separate 10% chance to drop one extra 1-XP bob.",
     cost: 2,
     parent: null,
     x: 70,
@@ -171,14 +171,14 @@ export function researchNode(id: string): ResearchNode | undefined {
   const properties = {
     discount: {
       name: `Tile economy ${roman(rank)}`,
-      description: "Reduce every number-lootbox price by 2 XP (minimum 1).",
+      description: "Reduce every number-lootbox price by 4 XP (minimum 2).",
       x: 330 + (rank - 1) * 260,
       y: 350,
       branch: "fortune",
     },
     collectorLuck: {
       name: `Collector windfall ${roman(rank)}`,
-      description: `Collector XP bobs have ${rank * 2}% chance to grant +1.5 XP. Maximum 6%.`,
+      description: `Collector XP bobs have ${rank * 2}% chance to grant +3 XP. Maximum 6%.`,
       x: 330 + (rank - 1) * 260,
       y: 500,
       branch: "fortune",

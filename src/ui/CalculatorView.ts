@@ -88,7 +88,7 @@ export class CalculatorView {
           ? "Build a three- or five-tile expression. Multiplication/division come before addition/subtraction."
           : "split" === this.mode
             ? "Split N − K into two number tiles: N − K and K."
-            : "Consume a number tile for 2 Energy and 2 XP per digit value.",
+            : "Consume a number tile for 2 Energy and 4 XP per digit value.",
       ),
     );
     const grid = el("div", `expression-grid calculator-grid mode-${this.mode}`);
@@ -172,7 +172,7 @@ export class CalculatorView {
         "",
         preview
           ? this.mode === "salvage"
-            ? `+${preview.reward} XP`
+            ? `+${preview.experienceReward} XP`
             : preview.outputs.join(" & ")
           : "",
       ),
@@ -210,7 +210,7 @@ export class CalculatorView {
         "experience",
         this.mode === "salvage" ? "XP received" : "XP cost / owned",
         this.mode === "salvage"
-          ? String(preview?.reward ?? 0)
+          ? String(preview?.experienceReward ?? 0)
           : `${preview?.experience ?? "—"} / ${g.experience}`,
       ),
     );

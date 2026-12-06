@@ -21,33 +21,33 @@ import {
   attackSpeedLabel,
 } from "../src/data/campaign";
 
-test("all existing XP sources are halved once, including fractions, boxes, trees and conquest", () => {
+test("XP sources use the doubled whole-number scale, including boxes and conquest", () => {
   const l = new LootSystem(() => 0);
   l.items = [];
   l.experience({ x: 0, y: 0 }, 1);
-  assert.equal((l.items[0] as { amount: number }).amount, 0.5);
-  assert.equal(l.starter().experience, 20);
+  assert.equal((l.items[0] as { amount: number }).amount, 1);
+  assert.equal(l.starter().experience, 40);
   l.waveBox(1, ["+"], () => true);
   assert.equal(
     l.items.find((i) => i.kind === "lootbox")?.contents.experience,
-    6.5,
+    13,
   );
   const g = new GameSession(() => 0.9);
   g.loot.items = [];
   g.loot.experience(g.digit!, 5);
   g.update(0);
-  assert.equal(g.experience, 2.5);
+  assert.equal(g.experience, 5);
   g.update(0);
-  assert.equal(g.experience, 2.5);
+  assert.equal(g.experience, 5);
   g.frontier.conquer(g.frontier.outposts[0].castle, g);
-  assert.equal(g.experience, 77.5);
+  assert.equal(g.experience, 155);
 });
 test("Energy awards are halved; bottle increases every new award by ten percent without changing costs", () => {
   const g = new GameSession(() => 0.9);
   g.energy = 0;
   g.gainEnergy(100);
   assert.equal(g.energy, 50);
-  g.experience = 250;
+  g.experience = 500;
   g.buyEnergyBottle();
   assert.equal(g.experience, 0);
   assert.equal(g.energyBottleRemaining, 300);
@@ -95,24 +95,24 @@ test("Energy Bottle purchases stay paid and their timer does not rewind on retry
   g.update(10);
   const timer = g.energyBottleRemaining;
   g.resurrect();
-  assert.equal(g.experience, 750);
+  assert.equal(g.experience, 500);
   assert.equal(g.energyBottleRemaining, timer);
   assert.equal(g.energyBottleRemaining, 290);
 });
-test("research can be bought for 2000 XP and purchased RP survives retry without free refunds", () => {
+test("research can be bought for 4000 XP and purchased RP survives retry without free refunds", () => {
   const g = new GameSession(() => 0.9);
   assert.throws(() => g.buyResearchPoint());
-  g.experience = 5000;
+  g.experience = 10000;
   g.startWave();
   g.buyResearchPoint();
   g.buyResearchPoint();
   g.discover("multiplication");
   g.resurrect();
-  assert.equal(g.experience, 1000);
+  assert.equal(g.experience, 2000);
   assert.equal(g.research.points, 0);
   assert.ok(g.research.unlocked.has("multiplication"));
   g.resurrect();
-  assert.equal(g.experience, 1000);
+  assert.equal(g.experience, 2000);
 });
 test("research gems are physical, low tiers award one on a hit, high tiers at most two, bosses always one or two", () => {
   const low = new LootSystem(() => 0);
@@ -148,7 +148,7 @@ test("tile-drop rates are one eighth of the previous code rates and number price
   assert.equal(LOOT.advancedSymbolChance, 0.00005 / 8);
   assert.deepEqual(
     NUMBER_BOXES.map((b) => b.cost),
-    [35, 100, 280, 620],
+    [70, 200, 560, 1240],
   );
 });
 test("five calculator slots respect precedence and consume three numbers while retaining both operators", () => {
@@ -178,7 +178,7 @@ test("calculator rejects partial suffixes and mismatched moves without consuming
   assert.throws(() => g.calculator.move(0, 3));
   assert.throws(() => g.calculator.set(4, "+"));
 });
-test("salvage yields exactly two Energy and XP per value and is amplified by an active Energy Bottle", () => {
+test("salvage yields two Energy and four XP per value and is amplified by an active Energy Bottle", () => {
   const g = new GameSession();
   g.energy = 0;
   g.experience = 0;
@@ -186,19 +186,19 @@ test("salvage yields exactly two Energy and XP per value and is amplified by an 
   g.calculator.set(0, 7);
   g.calculator.execute("salvage");
   assert.equal(g.energy, 14);
-  assert.equal(g.experience, 14);
+  assert.equal(g.experience, 28);
   assert.throws(() => g.calculator.execute("salvage"));
   g.tiles.bag = { "n:2": 1 };
   g.calculator.set(0, 2);
   g.energyBottleRemaining = 30;
   g.calculator.execute("salvage");
   assert.equal(g.energy, 18.4);
-  assert.equal(g.experience, 18);
+  assert.equal(g.experience, 36);
 });
 test("symbol pack prices, counts, group boundaries and exponent odds follow the new packs", () => {
   assert.deepEqual(
     SYMBOL_PACKS.map((p) => p.cost),
-    [100, 400, 1000],
+    [200, 800, 2000],
   );
   for (const [tier, roll, symbol] of [
     [1, 0.99799, "+"],
@@ -236,7 +236,7 @@ test("capped research has finite visible nodes, linear perks and expensive final
   assert.ok(r.visibleNodes().every(Boolean));
   const g = new GameSession();
   g.research.unlocked.add("discount-5");
-  assert.equal(g.numberBoxCost(1), 25);
+  assert.equal(g.numberBoxCost(1), 50);
 });
 test("wall research raises current and maximum HP equally, preserves damage and persists through retry", () => {
   const g = new GameSession(() => 0.9);
@@ -336,9 +336,9 @@ test("enemy tiers scale HP, damage, armour, movement and range by 50 percent per
   }
   assert.equal(a.spec.attackInterval, b.spec.attackInterval);
   assert.equal(ENEMIES.basic.damage, 10.8);
-  assert.equal(ENEMIES.basic.speed, 35.1);
+  assert.equal(ENEMIES.basic.speed, 35.1 * 0.8);
 });
-test("large XP bobs reach 300 without losing fractional XP during merges", () => {
+test("large XP bobs reach 300 without losing whole XP during merges", () => {
   const l = new LootSystem();
   l.items = [];
   for (let i = 0; i < 1401; i++) l.experience({ x: 1000, y: 1000 }, 1);
@@ -346,7 +346,7 @@ test("large XP bobs reach 300 without losing fractional XP during merges", () =>
   const xp = l.items.filter((i) => i.kind === "experience");
   assert.equal(
     xp.reduce((s, i) => s + i.amount, 0),
-    700.5,
+    1401,
   );
   assert.ok(xp.some((i) => i.amount === 300));
   assert.ok(xp.every((i) => i.amount <= 300));

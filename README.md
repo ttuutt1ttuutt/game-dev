@@ -65,17 +65,17 @@ Collector heals surrounding allies **1% max HP every two seconds**. Healer resto
 
 Kingdom end-wave healing starts **locked**. Five upgrades cost **500 / 2,000 / 5,000 / 12,000 / 25,000 Energy** and heal **6 / 12 / 18 / 24 / 30% max HP**. Inner radius is 200; outer radius is 400 with 75% effect strength. Healing research can improve lower ranks, while the final amount stays capped at 30% inside / 22.5% outside.
 
-Lumberjack attacks use a 90-degree forward cone within 46 units plus enemy radius. Trees have 30 HP; every 4-damage slice costs 4 Energy. A felled tree drops **1–2 XP** after the economy reduction and regrows after 120 simulation seconds, waiting for units/walls to clear its trunk.
+Lumberjack attacks use a 90-degree forward cone within 46 units plus enemy radius. Trees have 30 HP; every 4-damage slice costs 4 Energy. A felled tree drops **2–4 XP** and regrows after 120 simulation seconds, waiting for units/walls to clear its trunk.
 
 ## Economy and ground loot
 
-Existing XP and Energy awards are **halved**. Fractional amounts are retained rather than rounded away. Starting Energy remains 240; fresh bags start empty. Move a tower into pickup range to collect floor loot; Collector covers a larger area. Loot does not expire.
+**XP gains and XP prices are doubled** into a whole-number currency scale, including calculator costs and number-box discounts. XP balances, pickups, receipts and retry gains round to the nearest whole number. Energy keeps its previous scale, including fractional Energy. Starting Energy remains 240; fresh bags start empty. Move a tower into pickup range to collect floor loot; Collector covers a larger area. Loot does not expire.
 
-The starter package left of the kingdom contains **ten numbers in 1–7, four +, one − and 20 XP**. Each wave independently has a 25% chance of dropping an additional supply box at a reachable location. Supply contents grow with the wave, use unlocked symbols, and keep number tiles at 10 or below. A banner and message log announce the location.
+The starter package left of the kingdom contains **ten numbers in 1–7, four +, one − and 40 XP**. Each wave independently has a 25% chance of dropping an additional supply box at a reachable location. Supply contents grow with the wave, use unlocked symbols, and keep number tiles at 10 or below. A banner and message log announce the location.
 
-Ordinary kills initially make two **50% XP-drop rolls**, rising to five rolls at higher loot levels. Initial bob values are **0.5 / 1 / 2.5 XP**, with higher values for stronger enemies. Experience echoes adds a separate 10% roll for an extra 0.5-XP bob. Collector windfall can add 1.5 XP to a pickup.
+Ordinary kills initially make two **50% XP-drop rolls**, rising to five rolls at higher loot levels. Initial bob values are **1 / 2 / 5 XP**, with higher values for stronger enemies. Experience echoes adds a separate 10% roll for an extra 1-XP bob. Collector windfall can add 3 XP to a pickup.
 
-Nearby XP bobs uncollected for five seconds merge within 110 units, preserving their exact total. Denominations include **3, 5, 7, 10, 15, 25, 30, 50, 100, 200 and 300**. Fractions/remainders remain intact; totals above 300 split into multiple bobs. A 300-XP bob has visibly larger artwork.
+Nearby XP bobs uncollected for five seconds merge within 110 units, preserving their exact total. Denominations include **3, 5, 7, 10, 15, 25, 30, 50, 100, 200 and 300**. Whole-number remainders remain intact; totals above 300 split into multiple bobs. A 300-XP bob has visibly larger artwork.
 
 Enemy tile rolls are one eighth of the previous code rates:
 
@@ -91,24 +91,24 @@ Purchases are immediate and show a spinner with a **0.2-second shared cooldown**
 
 | Number box | Number range | XP cost | Bonus symbol chance |
 | ---------- | ------------ | ------: | ------------------: |
-| T1         | 1–5          |      35 |                0.4% |
-| T2         | 6–10         |     100 |                0.6% |
-| T3         | 11–15        |     280 |                0.8% |
-| T4         | 16–20        |     620 |                  1% |
+| T1         | 1–5          |      70 |                0.4% |
+| T2         | 6–10         |     200 |                0.6% |
+| T3         | 11–15        |     560 |                0.8% |
+| T4         | 16–20        |   1,240 |                  1% |
 
 | Symbol pack | Count | XP cost |   +/− |    ×/÷ | Exponent |
 | ----------- | ----: | ------: | ----: | -----: | -------: |
-| Beginner    |     1 |     100 | 99.8% |   0.2% |       0% |
-| Advanced    |     3 |     400 |   75% | 24.92% |    0.08% |
-| Elite       |     3 |   1,000 |   25% |    50% |      25% |
+| Beginner    |     1 |     200 | 99.8% |   0.2% |       0% |
+| Advanced    |     3 |     800 |   75% | 24.92% |    0.08% |
+| Elite       |     3 |   2,000 |   25% |    50% |      25% |
 
 Each symbol rolls independently; choices within +/− or ×/÷ are equally likely. Owning a locked symbol does not unlock its research. Separate direct symbol sales are removed.
 
 **Supplies & RP** sells:
 
-- **Energy Bottle: 250 XP.** All new Energy awards are multiplied by 1.1 for five active-game minutes. Pausing freezes the timer. Another bottle cannot be bought while one is active.
-- **Research Point: 2,000 XP** for one RP.
-- **Numerical Surge: 200 XP** to unlock a reusable 1.8× firing-rate ability lasting six seconds, with a 25-second cooldown.
+- **Energy Bottle: 500 XP.** All new Energy awards are multiplied by 1.1 for five active-game minutes. Pausing freezes the timer. Another bottle cannot be bought while one is active.
+- **Research Point: 4,000 XP** for one RP.
+- **Numerical Surge: 400 XP** to unlock a reusable 1.8× firing-rate ability lasting six seconds, with a 25-second cooldown.
 
 ### Calculator
 
@@ -116,7 +116,7 @@ The calculator has **five slots: number · symbol · number · symbol · number*
 
 Merging consumes the numbers and the displayed Energy/XP costs. Symbols stay reserved and reusable. Results must be whole positive numbers from 1–50. Split mode is available by default: `7 − 3` produces 4 and 3, consuming the original number and costs while preserving the minus symbol.
 
-**Salvage tiles** consumes the number in its first slot for **2 Energy and 2 XP per value**: 1 yields 2 each, 7 yields 14 each. These are the final advertised salvage amounts; an active Energy Bottle also boosts its Energy yield. Invalid/incomplete/unaffordable actions leave ownership unchanged.
+**Salvage tiles** consumes the number in its first slot for **2 Energy and 4 XP per value**: 1 yields 2 Energy and 4 XP, 7 yields 14 Energy and 28 XP. These are the final advertised salvage amounts; an active Energy Bottle also boosts its Energy yield. Invalid/incomplete/unaffordable actions leave ownership unchanged.
 
 ## Discoveries
 
@@ -124,8 +124,8 @@ Discoveries fills the page with a finite connected map. **Fit tree** shows all n
 
 | Branch              | Maximum rank | Effect                                             | Rank costs in RP  |
 | ------------------- | -----------: | -------------------------------------------------- | ----------------- |
-| Tile economy        |            V | −2 XP per number-box rank, maximum −10             | 2 / 3 / 5 / 7 / 9 |
-| Collector windfall  |          III | 2 / 4 / 6% chance for +1.5 collected XP            | 3 / 6 / 10        |
+| Tile economy        |            V | −4 XP per number-box rank, maximum −20             | 2 / 3 / 5 / 7 / 9 |
+| Collector windfall  |          III | 2 / 4 / 6% chance for +3 collected XP              | 3 / 6 / 10        |
 | United front        |          III | Improves the base formation damage/fire-rate bonus | 3 / 6 / 10        |
 | Applied mathematics |            V | +2 to every class damage cap per rank              | 2 / 3 / 5 / 7 / 9 |
 | Precise calculation |            V | −2% calculator costs per rank, up to 10%           | 2 / 3 / 5 / 7 / 9 |
@@ -136,15 +136,15 @@ Healing Paradise adds 10 max/current HP to living towers and benefits future tow
 
 ## Enemy progression, strongholds and camps
 
-Base enemy HP, damage, armour, movement and attack range are increased by **50%** over the preceding balance. T1 covers waves 1–10, T2 11–20, up to T10 from wave 91. Each tier multiplies those combat stats by another **1.5**. Attack intervals remain unchanged across tiers. The latest difficulty adjustment reduces ranged archetypes’ damage and range by **30%** while retaining their other stats. Non-ranged enemies receive **10% lower health, damage, armour, movement, range, attack rate and applicable aura/splash effects**; collision size and rewards stay unchanged.
+Base enemy HP, damage, armour, movement and attack range are increased by **50%** over the preceding balance. T1 covers waves 1–10, T2 11–20, up to T10 from wave 91. Each tier multiplies those combat stats by another **1.5**. Attack intervals remain unchanged across tiers. The latest difficulty adjustment reduces ranged archetypes’ damage and range by **30%** while retaining their other stats. Non-ranged enemies receive **10% lower health, damage, armour, movement, range, attack rate and applicable aura/splash effects**; collision size and rewards stay unchanged. After these class adjustments, **all enemy movement is reduced by a further 20%**, including ranged enemies, guards, bosses and camp troops.
 
 Waves 1–4 contain weak/balanced melee enemies. Ranged troops arrive at wave 5, armour at 7, heralds at 8 and brutes at 9. Wave populations remain 25% below the older population formula. Half the population arrives in squads: tanks ahead of ranged troops, melee packs, and bosses with AOE Mage escorts. Enemies spawn from varied distant positions across the expanded frontier instead of a fixed ring.
 
 Wave bosses begin at **10**, then 15, 20, 25…; territorial stronghold bosses do not announce an incoming wave. Each wave has a translucent center title and a red boss subtitle when appropriate. Waves auto-start after 30-second breaks; Pause is always available.
 
-Two strongholds at **(−500, −300)** and **(3700, 2700)** each have 17 defenders: three ranged, seven tanks, five strong melee and two elite bosses. Guards wear knight armour, patrol their territory and scan for player towers. They rally to nearby intruders or attacks and return to their patrol area. Physical damage is reduced by 50%; magical frost bypasses that reduction. Normal enemies do not attack stronghold units. Conquest grants **3 RP, 75 XP and +2 tower spaces** once.
+Two strongholds at **(−500, −300)** and **(3700, 2700)** each have 17 defenders: three ranged, seven tanks, five strong melee and two elite bosses. Guards wear knight armour, patrol their territory and scan for player towers. They rally to nearby intruders or attacks and return to their patrol area. Physical damage is reduced by 50%; magical frost bypasses that reduction. Normal enemies do not attack stronghold units. Conquest grants **3 RP, 150 XP and +2 tower spaces** once.
 
-Each new wave has a **0.05% chance** to spawn a camp of five strong random troops. A camp either sends raiders toward the kingdom or defends its location. Defeating all five grants **1 RP and 100–150 XP**, once. Camps do not block normal wave completion. The roll and camp state are included in the wave checkpoint, preventing extra rolls on retries.
+Each new wave has a **0.05% chance** to spawn a camp of five strong random troops. A camp either sends raiders toward the kingdom or defends its location. Defeating all five grants **1 RP and 200–300 XP**, once. Camps do not block normal wave completion. The roll and camp state are included in the wave checkpoint, preventing extra rolls on retries.
 
 ## Kingdom engineering and retries
 
@@ -152,7 +152,7 @@ Kingdom ricochet upgrades cost **500 / 2,500 / 7,500 Energy**. Ranks I–III bou
 
 Automated launchers cost 1,000 then 5,000 Energy. A bomb targets the furthest enemy every eight seconds; rank II also targets the closest enemy. Bombs use physical AOE damage. Walls cost 100 Energy at 200 HP, then 175 / 250 / 350 Energy for researched 400 / 600 / 800 HP versions. Rotate the three-block placement before clicking the map.
 
-**Resurrect** retries the current wave, restoring its starting towers, positions, equipped/calculator tiles, health, walls, terrain and loot. It stays paused until Resume. Purchased research and global upgrades remain unlocked and paid; their spending is not refunded. Retain 25% of unspent resource gains and 10% of net gained tiles, rounded down and capped at five tiles. Moving owned tiles between slots/bag/storage does not count as a new gain. Retained gains become the next attempt's baseline.
+**Resurrect** retries the current wave, restoring its starting towers, positions, equipped/calculator tiles, health, walls, terrain and loot. It stays paused until Resume. Purchased research and global upgrades remain unlocked and paid; their spending is not refunded. Retain 25% of unspent resource gains and 10% of net gained tiles (maximum five). XP recovery rounds to the nearest whole number; Energy, RP and tile recovery retain their previous rounding-down rules. Moving owned tiles between slots/bag/storage does not count as a new gain. Retained gains become the next attempt's baseline.
 
 Bought RP remains purchased, and an Energy Bottle's current timer does not rewind during a retry. Retained wall research applies to restored walls. Kingdom destruction or losing all towers opens a **compact defeat banner** with retry and safe-inventory actions, keeping the battlefield visible behind it.
 

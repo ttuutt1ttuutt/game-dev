@@ -8,6 +8,7 @@ import {
   SYMBOL_PACKS,
   ENERGY_BOTTLE,
   RESEARCH_GEMS,
+  SURGE,
   KINGDOM_HEALING,
   CLASSES,
   NUMBER_BOXES,
@@ -582,7 +583,7 @@ export class Workshop {
     const top = el("div", "shop-toolbar"),
       tabs = el("nav", "calculator-tabs");
     top.append(
-      stat("experience", "Experience", String(Number(g.experience.toFixed(2)))),
+      stat("experience", "Experience", String(Math.round(g.experience))),
     );
     for (const [id, label] of [
       ["numbers", "Number boxes"],
@@ -699,7 +700,7 @@ export class Workshop {
       product(
         "Numerical Surge",
         "Unlock reusable 1.8× fire rate for 6s; 25s cooldown.",
-        200,
+        SURGE.unlockCost,
         () => {
           g.buySurge();
           this.shopResult = "Numerical Surge unlocked";

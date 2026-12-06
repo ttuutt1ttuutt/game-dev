@@ -75,8 +75,8 @@ export class CampSystem {
         camp.cleared = true;
         const xp = 100 + Math.floor(g.roll() * 51);
         g.research.points++;
-        g.gainExperience(xp * 2);
-        g.lastPickup = `Camp defeated · +1 RP · +${xp} XP`;
+        const received = g.gainExperience(xp * 2);
+        g.lastPickup = `Camp defeated · +1 RP · +${received} XP`;
         g.pickupSerial++;
       }
   }

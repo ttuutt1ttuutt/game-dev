@@ -117,7 +117,7 @@ test("special and researched stats appear only while their effects are active", 
     ),
   );
 });
-test("ranged enemy damage and range are thirty percent lower without reducing their health or movement", () => {
+test("ranged enemy damage and range are thirty percent lower while their health stays unchanged and movement receives its global reduction", () => {
   const previous = {
     archer: { damage: 15, range: 270, health: 174, speed: 57 },
     mage: { damage: 18, range: 247.5, health: 150, speed: 48 },
@@ -129,7 +129,7 @@ test("ranged enemy damage and range are thirty percent lower without reducing th
     assert.equal(spec.damage, before.damage * 0.7);
     assert.equal(spec.attackRange, before.range * 0.7);
     assert.equal(spec.health, before.health);
-    assert.equal(spec.speed, before.speed);
+    assert.equal(spec.speed, before.speed * 0.8);
   }
   const a = new Enemy("archer"),
     b = new Enemy("archer", undefined, 1.5, 2);
@@ -140,7 +140,7 @@ test("other enemies lose ten percent of combat stats while rewards and collision
   const e = ENEMIES.basic;
   assert.equal(e.health, Math.round(36 * 0.9));
   assert.equal(e.damage, 12 * 0.9);
-  assert.equal(e.speed, 39 * 0.9);
+  assert.equal(e.speed, 39 * 0.9 * 0.8);
   assert.equal(e.attackRange, 51 * 0.9);
   assert.equal(e.attackInterval, 1.35 / 0.9);
   assert.equal(e.reward, 11);

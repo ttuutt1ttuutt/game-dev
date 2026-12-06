@@ -74,7 +74,7 @@ test("experience shop charges shared XP and cannot mint unaffordable tiles", () 
   assert.throws(() => g.buyTile(1));
   g.experience = 1000;
   g.buyNumberBox(1);
-  assert.equal(g.experience, 965);
+  assert.equal(g.experience, 930);
   assert.equal(
     Object.entries(g.tiles.bag)
       .filter(([key]) => key.startsWith("n:"))
@@ -83,7 +83,7 @@ test("experience shop charges shared XP and cannot mint unaffordable tiles", () 
   );
   assert.throws(() => g.buyTile("+"));
   g.buySymbolPack(1);
-  assert.equal(g.experience, 865);
+  assert.equal(g.experience, 730);
   assert.throws(() => g.buyTile(50));
 });
 test("retry restores loose/slotted tiles and resources, while a full restart resets them", () => {

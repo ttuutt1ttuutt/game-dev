@@ -77,13 +77,13 @@ test("defensive camps guard their area and are excluded from wave completion", (
   assert.equal(g.waves.active, false);
   assert.equal(camp.cleared, false);
 });
-test("defeating all five camp troops awards one RP and 100–150 XP only once", () => {
+test("defeating all five camp troops awards one RP and 200–300 XP only once", () => {
   const { g } = campSession(true);
   g.startWave();
   for (const e of g.camps.camps[0].members) e.health = 0;
   g.update(0);
   assert.equal(g.research.points, 1);
-  assert.ok(g.experience >= 100 && g.experience <= 150);
+  assert.ok(g.experience >= 200 && g.experience <= 300);
   const xp = g.experience;
   g.update(0);
   assert.equal(g.experience, xp);
